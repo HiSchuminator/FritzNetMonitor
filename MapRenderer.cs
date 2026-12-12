@@ -38,6 +38,8 @@ public static class MapRenderer
     public static event Action? Toggled;
     /// <summary>Rechtsklick auf Adapter/Repeater: Geräte zuordnen.</summary>
     public static event Action<MapNode>? AssignRequested;
+    /// <summary>Rechtsklick auf ein ausgeschaltetes Gerät: Wake-on-LAN senden.</summary>
+    public static event Action<MapNode>? WakeRequested;
 
     const int AutoCollapseAbove = 6;   // mehr angeschlossene Geräte als hier: standardmäßig eingeklappt
 
@@ -262,6 +264,13 @@ public static class MapRenderer
             var mi = new MenuItem { Header = "Geräte diesem " + (n.Kind == NodeKind.Powerline ? "Powerline-Adapter" : "Repeater") + " zuordnen …" };
             mi.Click += (_, _) => AssignRequested?.Invoke(n);
             cm.Items.Add(mi); card.ContextMenu = cm;
+        }
+        else if (n.Net != null && !n.Online && n.Net.Mac.Length > 0 && n.Kind != NodeKind.Box)
+        {
+            var cm = new ContextMenu();
+            var mw = new MenuItem { Header = "⏻ Aufwecken (Wake-on-LAN) …" };
+            mw.Click += (_, _) => WakeRequested?.Invoke(n);
+            cm.Items.Add(mw); card.ContextMenu = cm;
         }
         card.MouseLeftButtonUp += (_, e) => { Select(card); NodeClicked?.Invoke(n); e.Handled = true; };
         Canvas.SetLeft(card, n.X); Canvas.SetTop(card, n.Y);

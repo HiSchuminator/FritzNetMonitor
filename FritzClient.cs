@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
@@ -264,6 +264,25 @@ public class FritzClient : IDisposable
         catch (Exception ex) { AppEnv.Log("GetTotalBytes: " + ex.Message); }
         w.Connected = w.Status.Equals("Connected", StringComparison.OrdinalIgnoreCase);
         return w;
+    }
+
+    /// <summary>Rohe data.lua-Antwort einer Seite der Weboberfläche (JSON) oder null.</summary>
+    public async Task<string?> GetDataLuaAsync(string page, string xhrId = "all")
+    {
+        try
+        {
+            if (_sid.Length == 0) _sid = await LoginAsync();
+            for (int attempt = 0; attempt < 2; attempt++)
+            {
+                var resp = await _http.PostAsync($"http://{_host}/data.lua", new FormUrlEncodedContent(new Dictionary<string, string>
+                    { ["xhr"] = "1", ["sid"] = _sid, ["lang"] = "de", ["page"] = page, ["xhrId"] = xhrId, ["no_sidrenew"] = "" }));
+                var txt = await resp.Content.ReadAsStringAsync();
+                if (!txt.TrimStart().StartsWith("{")) { _sid = await LoginAsync(); continue; }
+                return txt;
+            }
+        }
+        catch { }
+        return null;
     }
 
     /// <summary>DOCSIS-Kabelwerte (nur Kabel-Boxen) aus der Weboberfläche. Felder je nach Firmware – tolerant geparst.</summary>

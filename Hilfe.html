@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -307,8 +307,21 @@ li{margin:3px 0}
 <h2 class="sec" id="startseite">Startseite</h2>
 <p>Nach dem Anmelden öffnet die App standardmäßig die <b>Netzwerk-Karte</b>. Unter <b>Einstellungen → Startseite</b> lässt sich stattdessen eine andere Seite oder „Zuletzt geöffnete Seite“ wählen.</p>
 
+<h2 class="sec" id="sicherung">Sicherung &amp; PC-Wechsel</h2>
+<p><b>Einstellungen → Sicherung erstellen …</b> speichert Einstellungen, Gerätenamen, Räume und Raumpläne (auf Wunsch auch Verlauf, Ereignisse und Geschwindigkeitstests) in einer ZIP-Datei. <b>Sicherung einspielen …</b> stellt sie wieder her – auch im Einrichtungsassistenten beim ersten Start auf einem neuen PC. Vor dem Einspielen legt die App automatisch eine Sicherheitskopie des aktuellen Stands an und startet danach neu.</p>
+<p class="note">Kennwörter sind nicht enthalten; sie müssen am neuen PC einmal neu eingegeben werden.</p>
+
+<h2 class="sec" id="alleboxen">Alle Boxen im Überblick</h2>
+<p>Über das Box-Menü (links unten) oder <b>Einstellungen → Alle Boxen im Überblick …</b> zeigt ein Fenster alle gespeicherten FRITZ!Boxen nebeneinander mit Status, Geräte- und WLAN-Zahl, Internet, Kabelwerten und erkannten Problemen. „Öffnen“ wechselt zur jeweiligen Box.</p>
+
+<h2 class="sec" id="wol">Gerät aufwecken (Wake-on-LAN)</h2>
+<p>Rechtsklick auf ein ausgeschaltetes Gerät (z. B. das NAS) in der Netzwerk-Karte → <b>Aufwecken (Wake-on-LAN)</b>. Nach Rückfrage sendet die App das Signal und meldet, sobald das Gerät online ist. Das Gerät muss Wake-on-LAN im BIOS/in der Netzwerkkarte aktiviert haben.</p>
+
+<h2 class="sec" id="wlanumgebung">WLAN-Funkumgebung</h2>
+<p>Auf der Seite <b>Analyse</b> zeigt die Karte „WLAN-Funkumgebung“ je Frequenzband die Nachbarnetze pro Kanal (aus der letzten Messung der FRITZ!Box) und eine Kanalempfehlung. Es werden nur Kanäle und Signalstärken ausgewertet, keine Netzwerknamen. Eine neue Messung startet man in der FRITZ!Box unter WLAN → Funkkanal.</p>
+
 <h2 class="sec" id="updates">Updates</h2>
-<p>Die App kann auf neue Versionen prüfen. Unter <b>Einstellungen → Updates</b> tragen Sie eine <b>Quelle</b> ein: einen Ordner oder eine Netzfreigabe (z. B. auf dem NAS) oder eine https-Adresse, in der die Dateien <code>version.json</code> und <code>FritzNetMonitor-Setup.exe</code> liegen. Beide Dateien erzeugt <code>installer\build-installer.ps1</code> im Ordner <code>installer\Output</code>.</p>
+<p>Die App kann auf neue Versionen prüfen. Unter <b>Einstellungen → Updates</b> tragen Sie eine <b>Quelle</b> ein: einen Ordner oder eine Netzfreigabe (z. B. auf dem NAS) eine Adresse der Form <code>github:Besitzer/Repository</code> (die Releases dieses Repositories; bei privaten Repositories zusätzlich ein <b>Zugriffstoken</b> mit Lesezugriff, das unter Einstellungen im Windows-Tresor gespeichert wird; bei installierter Version wird das Update dann ohne Assistent eingespielt) oder eine https-Adresse, in der die Dateien <code>version.json</code> und <code>FritzNetMonitor-Setup.exe</code> liegen. Beide Dateien erzeugt <code>installer\build-installer.ps1</code> im Ordner <code>installer\Output</code>.</p>
 <ul>
 <li>Beim Start wird höchstens alle 12 Stunden geprüft; <b>Jetzt prüfen</b> startet die Prüfung sofort.</li>
 <li>Ist eine neuere Version vorhanden, fragt die App nach. Erst nach „Ja“ wird das Setup geholt und gestartet; die App beendet sich dafür.</li>

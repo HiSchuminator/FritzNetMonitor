@@ -58,6 +58,9 @@ public static class FirstRunWizard
         p1.Children.Add(Wiz.Labeled("Benutzer", user));
         p1.Children.Add(Wiz.Labeled("Kennwort", pw));
         p1.Children.Add(Wiz.Card(Wiz.Text("Hinweis: In der FRITZ!Box muss unter Heimnetz → Netzwerk → Netzwerkeinstellungen die Option „Zugriff für Anwendungen zulassen“ aktiviert sein. Der Benutzer braucht das Recht „FRITZ!Box Einstellungen“.", muted: true, size: 12, margin: new Thickness(0))));
+        var restoreBtn = Dlg.Btn("Vorhandene Sicherung einspielen …"); restoreBtn.Margin = new Thickness(0, 4, 0, 0); restoreBtn.HorizontalAlignment = HorizontalAlignment.Left; restoreBtn.Style = (Style)Application.Current.FindResource("Ghost");
+        restoreBtn.Click += (_, _) => Backup.RestoreInteractive(win);
+        p1.Children.Add(restoreBtn);
         var okMsg = "";
 
         async Task<string?> TestConnection()

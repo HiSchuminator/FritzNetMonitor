@@ -13,7 +13,8 @@ public partial class App : Application
             // Installations-Assistent: ohne Hauptfenster (base.OnStartup würde MainWindow öffnen)
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             ApplyTheme(e.Args);
-            SetupWizard.Run(e.Args.Contains("--dry"), e.Args.Contains("--fresh"));
+            if (e.Args.Contains("--silent")) SetupWizard.RunSilent();
+            else SetupWizard.Run(e.Args.Contains("--dry"), e.Args.Contains("--fresh"));
             Shutdown(); return;
         }
         base.OnStartup(e);
@@ -21,7 +22,8 @@ public partial class App : Application
         if (ut >= 0 && ut + 1 < e.Args.Length)
         {
             var (info, src, err) = Task.Run(() => Updater.CheckAsync(e.Args[ut + 1])).GetAwaiter().GetResult();
-            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "update-test.txt"), $"installed={Updater.Current}; new={(info?.Version ?? "none")}; source={src}; error={err}");
+            var dl = Environment.GetEnvironmentVariable("FNM_UPDATE_DL") == "1" ? "; " + Task.Run(() => Updater.SelfTestDownloadAsync(e.Args[ut + 1])).GetAwaiter().GetResult() : "";
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "update-test.txt"), $"installed={Updater.Current}; new={(info?.Version ?? "none")}; source={src}; error={err}{dl}");
             Shutdown(); return;
         }
         ApplyTheme(e.Args);

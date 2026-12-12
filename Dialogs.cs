@@ -82,9 +82,11 @@ public static class Prompt
     }
 }
 
+public class SettingsExtras { public Action? Backup, Restore, Boxes; }
+
 public static class SettingsDialog
 {
-    public static void Show(Window owner, Action onChanged, Action markAllKnown, Action clearHistory, Action? checkUpdate = null, Action? runWizard = null, Action? providerReport = null)
+    public static void Show(Window owner, Action onChanged, Action markAllKnown, Action clearHistory, Action? checkUpdate = null, Action? runWizard = null, Action? providerReport = null, SettingsExtras? extras = null)
     {
         var s = AppSettingsStore.Current;
         var w = Dlg.Base(owner, "Einstellungen", 440);
@@ -112,8 +114,9 @@ public static class SettingsDialog
         theme.SelectedIndex = s.Theme == "light" ? 1 : s.Theme == "dark" ? 2 : 0;
         var updOn = C("Beim Start nach Updates suchen", s.UpdateCheck);
         var updSrc = new TextBox { Text = s.UpdateSource, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(22, 0, 0, 4), ToolTip = "Ordner/Netzfreigabe oder https-Adresse, in der version.json und FritzNetMonitor-Setup.exe liegen" };
+        var updTok = new PasswordBox { Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(22, 0, 0, 4), ToolTip = "Nur für private GitHub-Repositories: Token mit Lesezugriff auf die Releases. Wird im Windows-Tresor gespeichert. Leer = unverändert." };
         var updBtn = Dlg.Btn("Jetzt prüfen"); updBtn.Margin = new Thickness(22, 0, 0, 0); updBtn.HorizontalAlignment = HorizontalAlignment.Left;
-        updBtn.Click += (_, _) => { s.UpdateSource = updSrc.Text.Trim(); AppSettingsStore.Save(); w.DialogResult = false; checkUpdate?.Invoke(); };
+        updBtn.Click += (_, _) => { s.UpdateSource = updSrc.Text.Trim(); if (updTok.Password.Length > 0 && !SecretStore.IsLocked) SecretStore.Write(Updater.TokenTarget, updTok.Password); AppSettingsStore.Save(); w.DialogResult = false; checkUpdate?.Invoke(); };
         var startKeys = new List<string> { "last" }; var startCombo = new ComboBox { Width = 230, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) };
         startCombo.Items.Add("Zuletzt geöffnete Seite");
         foreach (var kv in MainWindow.PageTitles.Where(k => k.Key != "HelpTab")) { startKeys.Add(kv.Key); startCombo.Items.Add(kv.Value); }
@@ -135,7 +138,9 @@ public static class SettingsDialog
         p.Children.Add(ollama);
         p.Children.Add(new TextBlock { Text = "Es werden nur Messwerte und Gerätenamen gesendet (keine MAC-Adressen, keine öffentliche IP), nur auf Knopfdruck. Bei einer Adresse außerhalb dieses PCs verlassen diese Angaben den Rechner.", TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Gray, FontSize = 11, Margin = new Thickness(0, 0, 0, 2) });
         p.Children.Add(new TextBlock { Text = "Updates", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
-        p.Children.Add(updOn); p.Children.Add(updSrc); p.Children.Add(updBtn);
+        p.Children.Add(updOn); p.Children.Add(updSrc);
+        p.Children.Add(new TextBlock { Text = "Quelle: Ordner/Freigabe, https-Adresse einer version.json oder github:Besitzer/Repository (Releases). Zugriffstoken nur für private Repositories:", FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Gray, Margin = new Thickness(22, 0, 0, 3) });
+        p.Children.Add(updTok); p.Children.Add(updBtn);
         p.Children.Add(new TextBlock { Text = "Internet-Anschluss (für den Provider-Bericht)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
         var prov = new TextBox { Text = s.Provider, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(0, 0, 0, 4), ToolTip = "Name des Providers (nur im Bericht)" };
         var bookDown = new TextBox { Text = s.BookedDown > 0 ? s.BookedDown.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) : "", Width = 70, Padding = new Thickness(4, 2, 4, 2) };
@@ -165,6 +170,18 @@ public static class SettingsDialog
         var hist = Dlg.Btn("Verlauf löschen");
         hist.Click += (_, _) => { if (MessageBox.Show(w, "Den gesamten gespeicherten Verlauf löschen?", "Verlauf löschen", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) clearHistory(); };
         row.Children.Add(known); row.Children.Add(hist); p.Children.Add(row);
+        if (extras != null)
+        {
+            var bk = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+            var b1 = Dlg.Btn("Sicherung erstellen …"); b1.Margin = new Thickness(0); b1.Style = (Style)Application.Current.FindResource("Ghost"); b1.ToolTip = "Einstellungen, Namen, Räume und Raumpläne (optional Verlauf) als ZIP sichern – z. B. für einen PC-Wechsel";
+            b1.Click += (_, _) => { w.DialogResult = false; extras.Backup?.Invoke(); };
+            var b2 = Dlg.Btn("Sicherung einspielen …"); b2.Style = (Style)Application.Current.FindResource("Ghost");
+            b2.Click += (_, _) => { w.DialogResult = false; extras.Restore?.Invoke(); };
+            bk.Children.Add(b1); bk.Children.Add(b2); p.Children.Add(bk);
+            var b3 = Dlg.Btn("Alle Boxen im Überblick …"); b3.Margin = new Thickness(0, 8, 0, 0); b3.HorizontalAlignment = HorizontalAlignment.Left; b3.Style = (Style)Application.Current.FindResource("Ghost");
+            b3.Click += (_, _) => { w.DialogResult = false; extras.Boxes?.Invoke(); };
+            p.Children.Add(b3);
+        }
         if (runWizard != null)
         {
             var wz = Dlg.Btn("Einrichtungsassistent …"); wz.Margin = new Thickness(0, 8, 0, 0); wz.HorizontalAlignment = HorizontalAlignment.Left; wz.Style = (Style)Application.Current.FindResource("Ghost");

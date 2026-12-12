@@ -107,6 +107,16 @@ public partial class MainWindow
             L("   " + sbAi.ToString().Replace("\n", " ").Trim());
         });
 
+        await Step("WLAN-Funkumgebung", async () =>
+        {
+            await RefreshWlanEnvAsync();
+            var e = _wlanEnv;
+            if (e == null) { L("Keine Daten."); return; }
+            L($"Messung vom {e.ScanTime:dd.MM.yyyy HH:mm}, Kanalwahl '{e.SelectMode}', Bandsteuerung {e.BandSteering}");
+            foreach (var b in e.Bands) L($"   {b.Label}: eigener Kanal {b.OwnChannel}, Breite '{b.Width}', Nachbarnetze {b.Env.Count}, empfohlen {b.Best}, Belegung " + string.Join(" ", b.Scores.Where(x => x.Value > 0).OrderBy(x => x.Key).Select(x => $"{x.Key}:{x.Value:0.#}")));
+            foreach (var (sev, tx) in e.Advice) L($"   [{sev}] {tx}");
+        });
+
         await Step("Hardware-Erkennung", () => { Hardware.Refresh(); L(Hardware.Current.Text); return Task.CompletedTask; });
 
         File.WriteAllText(Path.Combine(AppEnv.Dir, "selftest.txt"), sb.ToString(), new UTF8Encoding(true));

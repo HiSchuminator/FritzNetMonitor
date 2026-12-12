@@ -1,4 +1,6 @@
 ﻿using System.Diagnostics;
+using System.IO.Compression;
+using System.Net;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
@@ -12,13 +14,76 @@ public class UpdateInfo
     public string Version { get; set; } = "";
     public string Setup { get; set; } = "FritzNetMonitor-Setup.exe";   // Dateiname relativ zur Quelle, oder vollständige https-Adresse
     public string Notes { get; set; } = "";
+    public string AssetApi { get; set; } = "";      // GitHub: API-Adresse der Setup-Datei
+    public string PortableApi { get; set; } = "";   // GitHub: API-Adresse des Portable-ZIP (für das leise Update)
 }
 
 /// <summary>Update-Prüfung: Quelle = Ordner/Netzfreigabe oder https-Adresse mit version.json. Installiert nur nach Rückfrage.</summary>
 public static class Updater
 {
     public static Version Current => Assembly.GetExecutingAssembly().GetName().Version ?? new Version(1, 0, 0);
-    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(20) };
+    static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
+
+    /// <summary>Windows-Tresor-Eintrag für das GitHub-Zugriffstoken (nur für private Repositories nötig).</summary>
+    public const string TokenTarget = "FritzNetMonitor:updatetoken";
+    static string? Token
+    {
+        get
+        {
+            var env = Environment.GetEnvironmentVariable("FNM_UPDATE_TOKEN"); if (!string.IsNullOrEmpty(env)) return env;
+            try { return SecretStore.IsLocked ? null : SecretStore.Read(TokenTarget); } catch { return null; }
+        }
+    }
+
+    static HttpRequestMessage Gh(string url, string accept)
+    {
+        var r = new HttpRequestMessage(HttpMethod.Get, url);
+        r.Headers.UserAgent.ParseAdd("FritzNetMonitor"); r.Headers.Accept.ParseAdd(accept);
+        r.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        var t = Token; if (!string.IsNullOrEmpty(t)) r.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", t);
+        return r;
+    }
+
+    /// <summary>Neuestes Release eines GitHub-Repositories (Quelle "github:Besitzer/Repository").</summary>
+    static async Task<UpdateInfo> GithubLatest(string repo)
+    {
+        using var resp = await Http.SendAsync(Gh($"https://api.github.com/repos/{repo}/releases/latest", "application/vnd.github+json"));
+        if (resp.StatusCode == HttpStatusCode.NotFound) throw new Exception("Repository oder Release nicht gefunden. Bei privaten Repositories ist ein Zugriffstoken mit Lesezugriff nötig.");
+        if (resp.StatusCode == HttpStatusCode.Unauthorized) throw new Exception("Das Zugriffstoken ist ungültig oder abgelaufen.");
+        resp.EnsureSuccessStatusCode();
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+        var body = root.TryGetProperty("body", out var b) ? b.GetString() ?? "" : "";
+        body = System.Text.RegularExpressions.Regex.Replace(body, @"[#*`]", "").Trim();
+        var info = new UpdateInfo { Version = (root.GetProperty("tag_name").GetString() ?? "").TrimStart('v', 'V'), Notes = body.Length > 700 ? body[..700] + " …" : body };
+        if (root.TryGetProperty("assets", out var assets))
+            foreach (var a in assets.EnumerateArray())
+            {
+                var name = a.GetProperty("name").GetString() ?? ""; var url = a.GetProperty("url").GetString() ?? "";
+                if (name.Equals("FritzNetMonitor-Setup.exe", StringComparison.OrdinalIgnoreCase)) info.AssetApi = url;
+                else if (name.Equals("FritzNetMonitor-Portable.zip", StringComparison.OrdinalIgnoreCase)) info.PortableApi = url;
+            }
+        return info;
+    }
+
+    /// <summary>Testhilfe (--update-test mit FNM_UPDATE_DL=1): lädt das Portable-ZIP des neuesten GitHub-Releases und meldet die Größe.</summary>
+    public static async Task<string> SelfTestDownloadAsync(string source)
+    {
+        try
+        {
+            var info = await GithubLatest(source.Substring(7).Trim().Trim('/'));
+            var bytes = await GhDownload(info.PortableApi);
+            return $"release={info.Version}; portable={bytes.Length} Bytes; zip={(bytes.Length > 4 && bytes[0] == 'P' && bytes[1] == 'K')}";
+        }
+        catch (Exception ex) { return "FEHLER " + ex.Message; }
+    }
+
+    static async Task<byte[]> GhDownload(string api)
+    {
+        using var resp = await Http.SendAsync(Gh(api, "application/octet-stream"));
+        resp.EnsureSuccessStatusCode();
+        return await resp.Content.ReadAsByteArrayAsync();
+    }
 
     public static async Task<(UpdateInfo? info, string source, string? error)> CheckAsync(string source)
     {
@@ -26,6 +91,12 @@ public static class Updater
         if (source.Length == 0) return (null, source, "Keine Update-Quelle eingetragen.");
         try
         {
+            if (source.StartsWith("github:", StringComparison.OrdinalIgnoreCase))
+            {
+                var gi = await GithubLatest(source.Substring(7).Trim().Trim('/'));
+                if (!Version.TryParse(gi.Version, out var gv)) return (null, source, "Der Release-Tag ist keine Versionsnummer: " + gi.Version);
+                return (gv > Current ? gi : null, source, null);
+            }
             string json;
             if (source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
                 json = await Http.GetStringAsync(source.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? source : source.TrimEnd('/') + "/version.json");
@@ -48,6 +119,26 @@ public static class Updater
     {
         try
         {
+            if (source.StartsWith("github:", StringComparison.OrdinalIgnoreCase))
+            {
+                var gdir = Path.Combine(Path.GetTempPath(), "FritzNetMonitor-Update");
+                try { if (Directory.Exists(gdir)) Directory.Delete(gdir, true); } catch { }
+                Directory.CreateDirectory(gdir);
+                if (info.PortableApi.Length > 0 && !AppEnv.Portable)
+                {
+                    // leises Update: neue EXE entpacken und mit --setup --silent starten (ohne Assistent, Daten bleiben erhalten)
+                    var zip = Path.Combine(gdir, "update.zip");
+                    await File.WriteAllBytesAsync(zip, await GhDownload(info.PortableApi));
+                    var nd = Path.Combine(gdir, "new"); ZipFile.ExtractToDirectory(zip, nd, true);
+                    var exe = Path.Combine(nd, "FritzNetMonitor.exe");
+                    if (File.Exists(exe)) { Process.Start(new ProcessStartInfo(exe, "--setup --silent") { UseShellExecute = false, WorkingDirectory = nd }); return null; }
+                }
+                if (info.AssetApi.Length == 0) return "Im Release fehlt die Datei FritzNetMonitor-Setup.exe.";
+                var gs = Path.Combine(gdir, "FritzNetMonitor-Setup.exe");
+                await File.WriteAllBytesAsync(gs, await GhDownload(info.AssetApi));
+                Process.Start(new ProcessStartInfo(gs) { UseShellExecute = true });
+                return null;
+            }
             var dir = Path.Combine(Path.GetTempPath(), "FritzNetMonitor-Update"); Directory.CreateDirectory(dir);
             var target = Path.Combine(dir, "FritzNetMonitor-Setup.exe");
             if (info.Setup.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))

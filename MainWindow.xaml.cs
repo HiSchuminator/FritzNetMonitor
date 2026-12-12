@@ -28,6 +28,7 @@ public partial class MainWindow : Window
         InitPlan(); InitViews();
         GroupRoom.IsChecked = AppSettingsStore.Current.GroupByRoom; ApplyColumnVisibility();
         MapRenderer.NodeClicked += n => ShowDetail(DetailBuilder.FromMap(n, _shareAll));
+        MapRenderer.WakeRequested += n => Dispatcher.BeginInvoke(new Action(() => { if (n.Net != null) WakeDevice(n.Net); }));
         MapRenderer.AssignRequested += n => Dispatcher.BeginInvoke(new Action(() => AssignToAdapter(n)));
         MapRenderer.Toggled += () => Dispatcher.BeginInvoke(new Action(() => RenderMap()));
         _demo = Environment.GetCommandLineArgs().Contains("--demo");
@@ -57,7 +58,7 @@ public partial class MainWindow : Window
     void LoadDemo()
     {
         var (net, smart, mesh) = DemoData.Create();
-        _netAll = net; _zigAll = smart; _meshJson = mesh;
+        _netAll = net; _zigAll = smart; _meshJson = mesh; _wlanEnv = WlanEnv.Demo();
         foreach (var d in _netAll) d.Smb = d.IsOnline ? true : null;
         DemoData.Enrich(_netAll, _zigAll, out _wan);
         FinishRefresh();

@@ -25,6 +25,18 @@ public static class SetupWizard
     static string DesktopLnk => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "FritzNetMonitor.lnk");
     static string StartLnk => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "FritzNetMonitor.lnk");
 
+    /// <summary>Leises Update (--setup --silent): ersetzt die installierte Version ohne Assistent und startet sie neu. Verknüpfungen und Autostart bleiben, wie sie sind.</summary>
+    public static void RunSilent()
+    {
+        string installed = Path.Combine(DefaultInstall, ExeName);
+        if (!File.Exists(installed)) { MessageBox.Show("Das leise Update ist nur für eine installierte Version möglich. Bitte das Setup (FritzNetMonitor-Setup.exe) verwenden.", "FritzNetMonitor Update", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        var o = new Opts { Upgrade = true, Folder = DefaultInstall, StartMenu = true, Desktop = File.Exists(DesktopLnk) };
+        using (var rk = Registry.CurrentUser.OpenSubKey(RunKey)) o.Autostart = rk?.GetValue("FritzNetMonitor") != null;
+        var err = Install(o, new List<string>(), false, out var exe);
+        if (err != null) { MessageBox.Show(err, "FritzNetMonitor Update", MessageBoxButton.OK, MessageBoxImage.Error); return; }
+        try { Process.Start(new ProcessStartInfo(exe!) { WorkingDirectory = Path.GetDirectoryName(exe)!, UseShellExecute = false }); } catch { }
+    }
+
     /// <summary>Zeigt den Assistenten; Rückgabe = Pfad der zu startenden EXE oder null.</summary>
     public static void Run(bool dry, bool fresh = false)
     {

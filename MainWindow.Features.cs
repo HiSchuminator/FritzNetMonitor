@@ -40,6 +40,7 @@ public partial class MainWindow
             _wan.Docsis = await _client.GetDocsisAsync();
         }
         catch { }
+        await RefreshWlanEnvAsync();
         var gs = await _client.GetGuestAsync();
         _guestOn = gs?.on; _guestSsid = gs?.ssid ?? "";
     }
@@ -277,6 +278,25 @@ public partial class MainWindow
         MetaStore.SetInfo(key, alias, room, note, imp);
         if (MetaDialog.ViaResult != null) { MetaStore.SetVia(key, MetaDialog.ViaResult); _uplinkFor = null; }
         ReapplyMeta();
+    }
+
+    /// <summary>Wake-on-LAN (z. B. für ein NAS): nach Rückfrage senden und danach prüfen, ob das Gerät online kommt.</summary>
+    async void WakeDevice(NetDevice d)
+    {
+        if (d.Mac.Length == 0) { MessageBox.Show(this, "Für dieses Gerät ist keine MAC-Adresse bekannt.", "Wake-on-LAN"); return; }
+        if (!Confirm($"Wake-on-LAN-Signal an „{d.DisplayName}“ senden?\n\nDas Gerät muss Wake-on-LAN unterstützen und aktiviert haben.")) return;
+        bool sent = false;
+        await Safe(async () => { await DeviceId.WakeAsync(d.Mac); sent = true; });
+        if (!sent) return;
+        Tray.Notify("Aufwecken gesendet", $"{d.DisplayName}: Ich prüfe in 30 Sekunden, ob das Gerät online ist.");
+        for (int i = 0; i < 3; i++)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(i == 0 ? 30 : 45));
+            await RefreshAsync();
+            var nd = _netAll.FirstOrDefault(x => x.Key == d.Key);
+            if (nd?.IsOnline == true) { Tray.Notify("Gerät ist online", nd.DisplayName + " ist jetzt erreichbar."); return; }
+        }
+        Tray.Notify("Keine Antwort", $"{d.DisplayName} ist nach dem Aufwecken nicht online. Ist Wake-on-LAN im Gerät (BIOS/Netzwerkkarte) aktiviert?", true);
     }
 
     /// <summary>Rechtsklick auf einen Powerline-Adapter/Repeater: Geräte zuordnen (auch ausgeschaltete).</summary>
@@ -573,6 +593,9 @@ public partial class MainWindow
             AppSettingsStore.Current.BoxName = nn.Trim(); AppSettingsStore.Save(); UpdateBoxButton();
         };
         m.Items.Add(ren);
+        var ov = new MenuItem { Header = "Alle Boxen im Überblick …" };
+        ov.Click += (_, _) => BoxOverview.Show(this);
+        m.Items.Add(ov);
         m.Items.Add(new Separator());
         if (AppEnv.Profile.Length > 0)
         { var mi = new MenuItem { Header = "Standard-Box öffnen" }; mi.Click += (_, _) => Profiles.Open(""); m.Items.Add(mi); }
@@ -655,7 +678,7 @@ public partial class MainWindow
 
     // ================= Einstellungen =================
     void Settings_Click(object sender, RoutedEventArgs e) =>
-        SettingsDialog.Show(this, () => { }, () => { MetaStore.MarkAllKnown(); ReapplyMeta(); }, () => { History.Clear(); RenderHistory(); }, () => Dispatcher.BeginInvoke(new Action(CheckUpdateNow)), () => Dispatcher.BeginInvoke(new Action(async () => { var r = FirstRunWizard.Run(this); if (r != null) { HostBox.Text = r.Host; UserBox.Text = r.User; PwBox.Password = r.Password; RememberBox.IsChecked = r.Remember; await ConnectAsync(false); } })), ProviderReport_Click);
+        SettingsDialog.Show(this, () => { }, () => { MetaStore.MarkAllKnown(); ReapplyMeta(); }, () => { History.Clear(); RenderHistory(); }, () => Dispatcher.BeginInvoke(new Action(CheckUpdateNow)), () => Dispatcher.BeginInvoke(new Action(async () => { var r = FirstRunWizard.Run(this); if (r != null) { HostBox.Text = r.Host; UserBox.Text = r.User; PwBox.Password = r.Password; RememberBox.IsChecked = r.Remember; await ConnectAsync(false); } })), ProviderReport_Click, new SettingsExtras { Backup = () => Backup.ExportInteractive(this), Restore = () => Dispatcher.BeginInvoke(new Action(() => Backup.RestoreInteractive(this))), Boxes = () => Dispatcher.BeginInvoke(new Action(() => BoxOverview.Show(this))) });
 
     // ================= Export =================
     void Export_Click(object sender, RoutedEventArgs e)
