@@ -5,3 +5,5 @@ publish/
 *.user
 *.suo
 installer/Output/
+android/**/bin/
+android/**/obj/

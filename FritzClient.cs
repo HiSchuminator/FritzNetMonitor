@@ -15,11 +15,14 @@ public class FritzClient : IDisposable
     string _sid = "";
     static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
 
+    /// <summary>Plattformen (Android) können hier einen eigenen Handler für die Digest-Anmeldung liefern.</summary>
+    public static Func<NetworkCredential, HttpMessageHandler>? HandlerFactory { get; set; }
+
     public FritzClient(string host, string user, string password)
     {
         _host = host; _user = user; _password = password;
         _http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
-        var h = new HttpClientHandler { Credentials = new NetworkCredential(user, password) };
+        HttpMessageHandler h = HandlerFactory?.Invoke(new NetworkCredential(user, password)) ?? new HttpClientHandler { Credentials = new NetworkCredential(user, password) };
         _tr064 = new HttpClient(h) { Timeout = TimeSpan.FromSeconds(20) };
     }
 

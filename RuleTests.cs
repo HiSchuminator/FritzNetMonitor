@@ -228,7 +228,10 @@ public static class RuleTests
         HeatProfile.Remember(HeatProfile.Targets(hdevs, ""));
         T("Profil: alter Stand wird gemerkt (inkl. aus = null)", AppSettingsStore.Current.HeatPrevious.Count == 2 && AppSettingsStore.Current.HeatPrevious["1"] == 21 && AppSettingsStore.Current.HeatPrevious["2"] == null);
         AppSettingsStore.Current.HeatPrevious = new();
+        var keepProfiles = AppSettingsStore.Current.HeatProfiles;   // echte Einstellungen des Anwenders nicht verfälschen
+        AppSettingsStore.Current.HeatProfiles = new AppSettings().HeatProfiles;
         T("Profil: Standardtemperaturen", HeatProfile.Temp("Abwesend") == 17 && HeatProfile.Temp("Urlaub") == 12 && HeatProfile.Temp("Komfort") == 21);
+        AppSettingsStore.Current.HeatProfiles = keepProfiles;
 
         // ---------- Anwesenheit / Boost
         var bx = Hkr.Parse(System.Xml.Linq.XElement.Parse("<hkr><tist>40</tist><tsoll>40</tsoll><boostactive>1</boostactive><boostactiveendtime>1797000000</boostactiveendtime></hkr>"));

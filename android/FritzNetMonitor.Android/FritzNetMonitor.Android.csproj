@@ -1,0 +1,27 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FritzNetMonitor.Droid</RootNamespace>
+    <ApplicationId>de.fritznetmonitor.android</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidSupportedAbis>arm64-v8a</AndroidSupportedAbis>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <NoWarn>$(NoWarn);CA1416;CS8618</NoWarn>
+  </PropertyGroup>
+  <!-- Code der Windows-App, der unverändert mitbenutzt wird -->
+  <ItemGroup>
+    <Compile Include="..\..\FritzClient.cs" Link="Shared\FritzClient.cs" />
+    <Compile Include="..\..\Models.cs" Link="Shared\Models.cs" />
+    <Compile Include="..\..\WanModels.cs" Link="Shared\WanModels.cs" />
+    <Compile Include="..\..\Hkr.cs" Link="Shared\Hkr.cs" />
+    <Compile Include="..\..\Caps.cs" Link="Shared\Caps.cs" />
+    <Compile Include="..\..\SecurityInfo.cs" Link="Shared\SecurityInfo.cs" />
+  </ItemGroup>
+</Project>
