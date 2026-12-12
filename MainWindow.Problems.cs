@@ -11,12 +11,17 @@ public partial class MainWindow
     Border? _aiCard;
     TextBox? _aiOut, _aiQ;
     ComboBox? _aiModel;
-    TextBlock? _aiHw;
+    TextBlock? _aiHw, _aiCompare;
 
     sealed record AiOpt(string Name, ModelRating Rating, long Size)
     {
-        public override string ToString() => $"{Name} · {Size / 1e9:0.0} GB · {Rating.Label}";
+        public override string ToString() => $"{Name} · {Size / 1e9:0.0} GB · {Stars(Size)} · {Rating.Label}";
     }
+
+    /// <summary>Grobe Qualitätsstufe nach Modellgröße (je mehr Parameter, desto besser Ursachenanalyse und Deutsch).</summary>
+    static int Quality(long size) => size < 1.6e9 ? 1 : size < 2.6e9 ? 2 : size < 4.2e9 ? 3 : size < 6e9 ? 4 : 5;
+    static string Stars(long size) { int q = Quality(size); return new string('★', q) + new string('☆', 5 - q); }
+    static string QualityNote(int q) => q switch { 1 => "nur für sehr einfache Einordnung", 2 => "einfache Einordnung, Fehler und Lücken möglich", 3 => "solide Erklärungen", 4 => "gute, nachvollziehbare Analyse", _ => "sehr gute, ausführliche Analyse" };
     Button? _aiGo, _aiStop, _aiPull;
     CancellationTokenSource? _pullCts;
     TextBlock? _aiStatus;
@@ -37,9 +42,17 @@ public partial class MainWindow
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(95) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.Children.Add(new TextBlock { Text = icon[r.Sev], Foreground = Br(col[r.Sev]), FontWeight = FontWeights.Bold });
             var area = new TextBlock { Text = r.Area, Foreground = (Brush)FindResource("Muted") }; Grid.SetColumn(area, 1); g.Children.Add(area);
             var txt = new TextBlock { Text = r.Text, TextWrapping = TextWrapping.Wrap }; Grid.SetColumn(txt, 2); g.Children.Add(txt);
+            if (r.Sev >= 1)
+            {
+                var ask = new Button { Content = "✨ Mit KI analysieren", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(10, 0, 0, 0), FontSize = 11.5, Style = (Style)FindResource("Ghost"), ToolTip = "Übergibt diesen Punkt an die KI-Auswertung und analysiert ihn im Detail" };
+                var (pArea, pText) = (r.Area, r.Text);
+                ask.Click += (_, _) => AnalyzeProblem(pArea, pText);
+                Grid.SetColumn(ask, 3); g.Children.Add(ask);
+            }
             p.Children.Add(g);
         }
         p.Children.Add(new TextBlock { Text = "Automatische Auswertung nach festen Regeln (Richtwerte, keine Garantie). Die KI-Auswertung darunter erklärt die Zusammenhänge ausführlicher.", Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 6, 0, 0) });
@@ -59,6 +72,8 @@ public partial class MainWindow
         p.Children.Add(_aiStatus);
         _aiHw = new TextBlock { Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
         p.Children.Add(_aiHw);
+        _aiCompare = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10), FontSize = 12.5 };
+        p.Children.Add(_aiCompare);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         row.Children.Add(new TextBlock { Text = "Modell:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
         _aiModel = new ComboBox { Width = 430, Margin = new Thickness(0, 0, 10, 0) };
@@ -116,11 +131,27 @@ public partial class MainWindow
             bool haveBest = opts.Any(o => o.Rating.Rank >= 2 && o.Size >= best.gb * 0.8e9);
             string hint = rec == null ? (opts.Count == 0 ? "" : " Keines der installierten Modelle läuft auf diesem PC gut.") : $" Empfehlung für diesen PC: {rec.Name}.";
             if (haveBest) hint += " Das bestpassende Modell ist bereits installiert.";
-            else hint += $" Bestpassendes Modell für diesen PC: {best.name} (ca. {best.gb:0.#} GB).";
+            // Hinweis auf größere Modelle steht im Vergleich unter dem Status
             _aiStatus.Text = models.Count == 0 ? $"Ollama läuft, aber es ist noch kein Modell installiert. Bestpassendes Modell für diesen PC: {best.name} (ca. {best.gb:0.#} GB)." : $"Verbunden mit Ollama · {models.Count} Modell(e).{hint}";
             _aiBest = best.name; _aiBestGb = best.gb;
-            _aiPull!.Content = $"⬇ {best.name} installieren (≈ {best.gb:0.#} GB)";
-            _aiPull.Visibility = haveBest ? Visibility.Collapsed : Visibility.Visible;
+            // Vorhandene Modelle zuerst nutzen: Installation nur anbieten, wenn kein brauchbares Modell da ist oder das geplante spürbar besser wäre
+            var usable = opts.Where(o => o.Rating.Fits && o.Rating.Rank >= 1).OrderByDescending(o => o.Size).FirstOrDefault();
+            long bestSize = (long)(best.gb * 1e9);
+            bool installedAlready = opts.Any(o => o.Name == best.name);
+            bool upgrade = !installedAlready && (usable == null || Quality(bestSize) > Quality(usable.Size));
+            _aiPull!.Content = usable == null ? $"⬇ {best.name} installieren (≈ {best.gb:0.#} GB)" : $"⬇ Optional: {best.name} für bessere Qualität (≈ {best.gb:0.#} GB)";
+            _aiPull.Visibility = upgrade ? Visibility.Visible : Visibility.Collapsed;
+            var sb = new System.Text.StringBuilder();
+            if (opts.Count > 0)
+            {
+                sb.AppendLine("Vorhandene Modelle (werden zuerst genutzt):");
+                foreach (var o in opts.OrderByDescending(x => x.Size))
+                    sb.AppendLine($"  • {o.Name} – Qualität {Stars(o.Size)} ({QualityNote(Quality(o.Size))}) · {o.Rating.Label}");
+            }
+            if (usable != null && !upgrade) sb.AppendLine($"Einschätzung: {(rec ?? usable).Name} reicht für die Problemanalyse aus – eine Installation weiterer Modelle ist nicht nötig.");
+            else if (usable != null) { var br = Hardware.Rate(bestSize); sb.AppendLine($"Geplante Erweiterung (optional): {best.name} (≈ {best.gb:0.#} GB Download) – Qualität {Stars(bestSize)} ({QualityNote(Quality(bestSize))}) · {br.Label}. Gegenüber {usable.Name}: +{Quality(bestSize) - Quality(usable.Size)} Qualitätsstufe(n), dafür {(br.Tps < usable.Rating.Tps ? "etwa " + (100 - br.Tps / Math.Max(usable.Rating.Tps, 0.1) * 100).ToString("0") + " % langsamer" : "nicht langsamer")}. Das vorhandene Modell funktioniert weiterhin."); }
+            else { var br = Hardware.Rate(bestSize); sb.AppendLine($"Kein vorhandenes Modell läuft auf diesem PC brauchbar. Empfohlen: {best.name} (≈ {best.gb:0.#} GB) – Qualität {Stars(bestSize)} ({QualityNote(Quality(bestSize))}) · {br.Label}."); }
+            _aiCompare!.Text = sb.ToString().TrimEnd();
             _aiGo!.IsEnabled = models.Count > 0;
         }
         catch (Exception)
@@ -154,6 +185,17 @@ public partial class MainWindow
         catch (OperationCanceledException) { _aiStatus.Text = "Installation abgebrochen (bereits geladene Teile bleiben für einen späteren Versuch erhalten)."; }
         catch (Exception ex) { _aiStatus.Text = "Installation fehlgeschlagen: " + ex.Message; }
         finally { _aiStop.Click -= stopHandler; _aiStop.Visibility = Visibility.Collapsed; _aiPull.IsEnabled = true; _aiGo.IsEnabled = true; _pullCts = null; }
+    }
+
+    /// <summary>Einzelnen Punkt der Problemanalyse an die KI übergeben und gezielt analysieren lassen.</summary>
+    void AnalyzeProblem(string area, string text)
+    {
+        if (_aiQ == null || _aiGo == null || _aiCard == null) return;
+        _aiCard.BringIntoView();
+        if (_aiCts != null) { _aiStatus!.Text = "Die KI arbeitet noch – bitte Stopp drücken oder warten."; return; }
+        if (!_aiGo.IsEnabled || _aiModel?.SelectedItem == null) { _aiStatus!.Text = "Die KI-Auswertung ist nicht verfügbar (Ollama nicht erreichbar oder kein Modell installiert)."; return; }
+        _aiQ.Text = $"Analysiere genau dieses erkannte Problem im Detail: [{area}] {text}\nNenne mögliche Ursachen, was ich selbst prüfen kann und wann ich den Anbieter kontaktieren sollte.";
+        RunAi();
     }
 
     async void RunAi()

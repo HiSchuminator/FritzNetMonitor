@@ -93,6 +93,7 @@
                         <RadioButton x:Name="NavMap" Tag="MapTab" Style="{StaticResource NavBtn}" Content="🗺  Netzwerk-Karte" IsChecked="True" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavPlan" Tag="PlanTab" Style="{StaticResource NavBtn}" Content="🏠  Raumplan" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavNet" Tag="NetTab" Style="{StaticResource NavBtn}" Content="💻  Geräte" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavDrive" Tag="DriveTab" Style="{StaticResource NavBtn}" Content="🗄  Laufwerke" Checked="Nav_Checked"/>
                         <TextBlock Text="SMART HOME" Style="{StaticResource NavHead}"/>
                         <RadioButton x:Name="NavZig" Tag="ZigTab" Style="{StaticResource NavBtn}" Content="💡  Zigbee / Smart Home" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavPower" Tag="PowerTab" Style="{StaticResource NavBtn}" Content="⚡  Stromverbrauch" Checked="Nav_Checked"/>
@@ -101,8 +102,6 @@
                         <RadioButton x:Name="NavHist" Tag="HistTab" Style="{StaticResource NavBtn}" Content="📈  Verlauf" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavAna" Tag="AnalysisTab" Style="{StaticResource NavBtn}" Content="🔎  Analyse" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavLog" Tag="LogTab" Style="{StaticResource NavBtn}" Content="📋  Ereignisse" Checked="Nav_Checked"/>
-                        <TextBlock Text="WEITERES" Style="{StaticResource NavHead}"/>
-                        <RadioButton x:Name="NavDrive" Tag="DriveTab" Style="{StaticResource NavBtn}" Content="🗄  Laufwerke" Checked="Nav_Checked"/>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
