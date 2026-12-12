@@ -89,7 +89,7 @@ public class MainActivity : Activity
         var box = new LinearLayout(this) { Orientation = Orientation.Vertical }; box.SetPadding(Dp(20), Dp(8), Dp(20), 0);
         EditText Field(string hint, string value, bool pw = false) { var e = new EditText(this) { Hint = hint, Text = value }; e.SetSingleLine(true); if (pw) e.InputType = InputTypes.ClassText | InputTypes.TextVariationPassword; else e.InputType = InputTypes.ClassText | InputTypes.TextVariationUri; box.AddView(e); return e; }
         var host = Field("Adresse der FRITZ!Box", SecureStore.Get(this, "host") is { Length: > 0 } h ? h : "fritz.box");
-        var user = Field("Benutzername", SecureStore.Get(this, "user"));
+        var user = Field("Benutzername (leer lassen = automatisch erkennen)", SecureStore.Get(this, "user"));
         var pass = Field("Kennwort", "", true);
         box.AddView(Tv("Das Kennwort wird verschlüsselt auf diesem Gerät gespeichert (Android-Keystore) und nur an Ihre FRITZ!Box gesendet. Das Handy muss im Heimnetz sein.", 12, Muted, false));
         new AlertDialog.Builder(this)!.SetTitle("Verbindung zur FRITZ!Box")!.SetView(box)!
@@ -101,11 +101,13 @@ public class MainActivity : Activity
             })!.SetNegativeButton("Abbrechen", (_, _) => { })!.Show();
     }
 
-    void Connect()
+    async void Connect()
     {
         _client?.Dispose();
         var host = SecureStore.Get(this, "host"); var user = SecureStore.Get(this, "user"); var pw = SecureStore.Get(this, "pw");
         if (host.Length == 0 || pw.Length == 0) { ShowLogin(); return; }
+        // Die FRITZ!Box meldet den (ersten) Benutzernamen selbst – wie im Einrichtungsassistenten der Windows-App
+        if (user.Length == 0) { _status.Text = "Suche Benutzer …"; user = await FritzClient.GetFirstUserAsync(host); }
         _client = new FritzClient(host, user, pw);
         _ = LoadAsync();
     }

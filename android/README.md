@@ -9,7 +9,7 @@ Kleine Android-App, die direkt mit der FRITZ!Box im Heimnetz spricht (kein PC n�
 - **Heizung**: Ist/Soll, Batterie, nächster Wechsel; Temperatur setzen, Heizung aus, Boost – jede Aktion mit Rückfrage.
 - **Steckdosen**: Zustand, Leistung, ein-/ausschalten (mit Rückfrage).
 
-Das Handy muss im Heimnetz sein (Adresse z. B. `fritz.box`). Von unterwegs geht es nur, wenn die Box per VPN erreichbar ist. Das Kennwort wird mit einem Schlüssel im Android-Keystore verschlüsselt gespeichert; es gibt keine Cloud und keine Weitergabe.
+Das Handy muss im Heimnetz sein (Adresse z. B. `fritz.box`). Von unterwegs geht es nur, wenn die Box per VPN erreichbar ist. Der Benutzername wird bei Bedarf automatisch erkannt. Das Kennwort wird mit einem Schlüssel im Android-Keystore verschlüsselt gespeichert; es gibt keine Cloud und keine Weitergabe.
 
 ## Nicht enthalten (gegenüber der Windows-App)
 
