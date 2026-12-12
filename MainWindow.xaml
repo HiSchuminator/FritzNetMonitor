@@ -161,6 +161,12 @@
                 <TabControl.Resources>
                     <Style TargetType="TabItem"><Setter Property="Visibility" Value="Collapsed"/></Style>
                 </TabControl.Resources>
+                <!-- Hilfe -->
+                <TabItem x:Name="HelpTab" Header="Hilfe">
+                    <Border Style="{StaticResource CardBorder}" Margin="0,4,0,0" Padding="12,8,0,8">
+                        <ContentControl x:Name="HelpHost"/>
+                    </Border>
+                </TabItem>
                 <!-- Raumplan -->
                 <TabItem x:Name="PlanTab" Header="Raumplan">
                     <Border Style="{StaticResource CardBorder}" Margin="0,4,0,0" Padding="14,0,14,12">

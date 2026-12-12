@@ -392,10 +392,14 @@ public partial class MainWindow
         if (e.OriginalSource != Tabs) return;                    // nur das TabControl selbst, nicht Combos/Listen darin
         var name = (Tabs.SelectedItem as TabItem)?.Name;
         foreach (var rb in new[] { NavMap, NavPlan, NavNet, NavZig, NavInet, NavHist, NavAna, NavDrive })
-            if ((string?)rb.Tag == name && rb.IsChecked != true) rb.IsChecked = true;
+        {
+            bool on = (string?)rb.Tag == name;
+            if (rb.IsChecked != on) rb.IsChecked = on;
+        }
         // Kennzahlen nur dort, wo sie nützen; mehr Platz für Plan, Diagramme und Analyse
         StatRow.Visibility = name is "MapTab" or "NetTab" or "ZigTab" ? Visibility.Visible : Visibility.Collapsed;
         if (name == "PlanTab") _plan?.Redraw();
+        if (name == "HelpTab" && _help == null) { _help = new HelpView { OpenInBrowser = () => ShowHelpInBrowser() }; HelpHost.Content = _help; }
     }
 
     void UpdatePlan() => _plan?.Update(_netAll, _zigAll, _mapRoot);
@@ -456,8 +460,28 @@ public partial class MainWindow
     // ================= Hilfe =================
     void Help_Click(object sender, RoutedEventArgs e) => ShowHelp();
 
-    /// <summary>Hilfe-Seite aus der Exe in den Temp-Ordner schreiben und im Standardbrowser öffnen.</summary>
+    HelpView? _help;
+    string _tabBeforeHelp = "";
+
+    /// <summary>Hilfe in der App anzeigen, passend zum aktuellen Bereich (F1 / Hilfe-Button).</summary>
     void ShowHelp(string anchor = "")
+    {
+        if (MainView.Visibility != Visibility.Visible) { ShowHelpInBrowser(anchor); return; }
+        if (_help == null) { _help = new HelpView { OpenInBrowser = () => ShowHelpInBrowser() }; HelpHost.Content = _help; }
+        var cur = (Tabs.SelectedItem as TabItem)?.Name ?? "";
+        if (anchor.Length == 0)
+            anchor = cur switch
+            {
+                "MapTab" => "karte", "PlanTab" => "raumplan", "NetTab" => "geraete", "ZigTab" => "smart", "InetTab" => "internet",
+                "HistTab" => "verlauf", "AnalysisTab" => "analyse", "DriveTab" => "laufwerke", _ => ""
+            };
+        if (cur != "HelpTab") _tabBeforeHelp = cur;
+        Tabs.SelectedItem = HelpTab;
+        if (anchor.Length > 0) _help.Goto(anchor);
+    }
+
+    /// <summary>Hilfe-Seite aus der Exe in den Temp-Ordner schreiben und im Standardbrowser öffnen.</summary>
+    void ShowHelpInBrowser(string anchor = "")
     {
         try
         {
