@@ -1,0 +1,119 @@
+using Microsoft.Win32;
+
+namespace FritzNetMonitor;
+
+/// <summary>Infobereich-Symbol, Windows-Hinweise und Autostart.</summary>
+public static class Tray
+{
+    static System.Windows.Forms.NotifyIcon? _icon;
+    public static bool Exiting;
+
+    public static void Init(System.Windows.Window win, Action refresh)
+    {
+        if (_icon != null || AppEnv.Demo) return;
+        var stream = System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/app.ico"))?.Stream;
+        _icon = new System.Windows.Forms.NotifyIcon
+        {
+            Icon = stream != null ? new System.Drawing.Icon(stream) : System.Drawing.SystemIcons.Application,
+            Text = "FRITZ!Box Netzwerkübersicht", Visible = true
+        };
+        void Show() { win.Show(); if (win.WindowState == System.Windows.WindowState.Minimized) win.WindowState = System.Windows.WindowState.Maximized; win.Activate(); }
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        menu.Items.Add("Öffnen", null, (_, _) => Show());
+        menu.Items.Add("Jetzt aktualisieren", null, (_, _) => refresh());
+        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+        menu.Items.Add("Beenden", null, (_, _) => { Exiting = true; Dispose(); System.Windows.Application.Current.Shutdown(); });
+        _icon.ContextMenuStrip = menu;
+        _icon.DoubleClick += (_, _) => Show();
+        _icon.BalloonTipClicked += (_, _) => Show();
+    }
+
+    public static void SetTooltip(string text)
+    {
+        if (_icon != null) _icon.Text = text.Length > 63 ? text[..63] : text;
+    }
+
+    public static void Notify(string title, string text, bool warn = false)
+    {
+        _icon?.ShowBalloonTip(8000, title, text, warn ? System.Windows.Forms.ToolTipIcon.Warning : System.Windows.Forms.ToolTipIcon.Info);
+    }
+
+    public static void Dispose() { if (_icon != null) { _icon.Visible = false; _icon.Dispose(); _icon = null; } }
+
+    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    public static void ApplyAutostart(bool on)
+    {
+        try
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(RunKey, true);
+            if (k == null) return;
+            if (on) k.SetValue("FritzNetMonitor", "\"" + Environment.ProcessPath + "\" --tray");
+            else k.DeleteValue("FritzNetMonitor", false);
+        }
+        catch { }
+    }
+}
+
+/// <summary>Vergleicht zwei Aktualisierungen und meldet Änderungen.</summary>
+public class ChangeWatcher
+{
+    Dictionary<string, bool>? _net;
+    Dictionary<string, (bool present, bool batt)>? _smart;
+    bool? _inet;
+    readonly HashSet<string> _batteryNotified = new();
+    readonly Dictionary<string, int> _missing = new();
+
+    /// <summary>Stille Zeiten (z. B. 22:00–07:00, auch über Mitternacht).</summary>
+    public static bool Quiet(AppSettings s)
+    {
+        if (!s.QuietEnabled || !TimeSpan.TryParse(s.QuietFrom, out var a) || !TimeSpan.TryParse(s.QuietTo, out var b)) return false;
+        var n = DateTime.Now.TimeOfDay;
+        return a <= b ? n >= a && n < b : n >= a || n < b;
+    }
+
+    public void Check(List<NetDevice> net, List<SmartDevice> smart, WanInfo? wan, List<string> fresh)
+    {
+        var s = AppSettingsStore.Current;
+        var nowNet = net.Where(d => d.Key.Length > 0).GroupBy(d => d.Key).ToDictionary(g => g.Key, g => g.Any(x => x.IsOnline));
+        var nowSmart = smart.ToDictionary(d => d.Key, d => (d.IsPresent, d.BatteryLow));
+        var lines = new List<(string t, string x, bool warn)>();
+
+        if (_net != null)          // erster Durchlauf = Ausgangsbasis, keine Meldungen
+        {
+            if (s.NotifyOffline)
+            {
+                // Wenn Geräte als „wichtig“ markiert sind, gelten die Meldungen nur für diese.
+                bool onlyImportant = net.Any(d => d.IsImportant);
+                int need = s.OfflineConfirm ? 2 : 1;
+                var went = new List<string>();
+                foreach (var d in net)
+                {
+                    if (d.Key.Length == 0 || d.IsGuest) continue;
+                    if (d.IsOnline) { _missing.Remove(d.Key); continue; }
+                    bool wasOn = _net.TryGetValue(d.Key, out var was) && was;
+                    if (!wasOn && !_missing.ContainsKey(d.Key)) continue;
+                    _missing[d.Key] = _missing.GetValueOrDefault(d.Key) + 1;
+                    if (_missing[d.Key] == need && (!onlyImportant || d.IsImportant)) went.Add(d.DisplayName);
+                }
+                if (went.Count > 0) lines.Add(("Gerät offline", Join(went), false));
+            }
+            if (s.NotifyNew && fresh.Count > 0) lines.Add(("Neues Gerät im Netz", Join(fresh), true));
+            if (s.NotifyBattery)
+            {
+                foreach (var d in smart)
+                {
+                    if (d.BatteryLow && _batteryNotified.Add(d.Key)) lines.Add(("Batterie schwach", d.DisplayName, true));
+                    if (!d.BatteryLow) _batteryNotified.Remove(d.Key);
+                    if (!d.IsPresent && _smart != null && _smart.TryGetValue(d.Key, out var was) && was.present) lines.Add(("Smart-Home-Gerät nicht erreichbar", d.DisplayName, true));
+                }
+            }
+            if (s.NotifyInternet && wan != null && _inet != null && _inet != wan.Connected)
+                lines.Add((wan.Connected ? "Internet wieder verbunden" : "Internetverbindung getrennt", wan.Connected ? "Die FRITZ!Box ist wieder online." : (wan.LastError is { Length: > 0 } e && e != "ERROR_NONE" ? e : "Die FRITZ!Box hat keine Verbindung zum Internet."), !wan.Connected));
+        }
+        if (!Quiet(s)) foreach (var (t, x, w) in lines) Tray.Notify(t, x, w);
+        _net = nowNet; _smart = nowSmart; if (wan != null) _inet = wan.Connected;
+    }
+
+    static string Join(List<string> l) => l.Count <= 4 ? string.Join(", ", l) : string.Join(", ", l.Take(4)) + $" und {l.Count - 4} weitere";
+}

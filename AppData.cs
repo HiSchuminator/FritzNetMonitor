@@ -1,0 +1,222 @@
+using System.IO;
+using System.Text.Json;
+
+namespace FritzNetMonitor;
+
+public static class AppEnv
+{
+    /// <summary>Demo-Modus: nichts auf die Festplatte schreiben.</summary>
+    public static bool Demo;
+
+    /// <summary>Kleine Diagnosedatei (nur Fehlertexte, keine Kennwörter).</summary>
+    public static void Log(string msg)
+    {
+        if (Demo) return;
+        try { System.IO.File.AppendAllText(System.IO.Path.Combine(Dir, "debug.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {msg}\n"); } catch { }
+    }
+
+    /// <summary>Profilname (--profile NAME) für eine weitere FRITZ!Box; leer = Standardprofil.</summary>
+    public static readonly string Profile = ParseProfile();
+
+    static string ParseProfile()
+    {
+        var a = Environment.GetCommandLineArgs();
+        int i = Array.IndexOf(a, "--profile");
+        if (i < 0 || i + 1 >= a.Length) return "";
+        return new string(a[i + 1].Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').ToArray()).Trim();
+    }
+
+    public static string BaseDir
+    {
+        get
+        {
+            var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FritzNetMonitor");
+            Directory.CreateDirectory(d);
+            return d;
+        }
+    }
+
+    /// <summary>Datenordner: Standardprofil direkt, weitere Boxen in profiles\NAME.</summary>
+    public static string Dir
+    {
+        get
+        {
+            var d = Profile.Length == 0 ? BaseDir : Path.Combine(BaseDir, "profiles", Profile);
+            Directory.CreateDirectory(d);
+            return d;
+        }
+    }
+
+    public static string ProfilePrefix => Profile.Length == 0 ? "FritzNetMonitor:" : "FritzNetMonitor[" + Profile + "]:";
+}
+
+// ---------- Liste der FRITZ!Box-Profile ----------
+public static class Profiles
+{
+    static string FilePath => Path.Combine(AppEnv.BaseDir, "profiles.json");
+
+    public static List<string> Load()
+    {
+        try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<List<string>>(File.ReadAllText(FilePath)) ?? new(); }
+        catch { }
+        return new List<string>();
+    }
+
+    public static void Add(string name)
+    {
+        var l = Load();
+        if (!l.Contains(name, StringComparer.OrdinalIgnoreCase)) l.Add(name);
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(l));
+    }
+
+    public static void Remove(string name)
+    {
+        var l = Load(); l.RemoveAll(x => x.Equals(name, StringComparison.OrdinalIgnoreCase));
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(l));
+    }
+
+    public static void Open(string name)
+    {
+        var exe = Environment.ProcessPath;
+        if (exe == null) return;
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, name.Length == 0 ? "" : "--profile \"" + name + "\"") { UseShellExecute = true });
+    }
+}
+
+// ---------- Einstellungen der App ----------
+public class AppSettings
+{
+    public bool CloseToTray { get; set; } = true;
+    public bool Autostart { get; set; }
+    public bool NotifyOffline { get; set; } = true;
+    public bool NotifyNew { get; set; } = true;
+    public bool NotifyBattery { get; set; } = true;
+    public bool NotifyInternet { get; set; } = true;
+    public bool OfflineConfirm { get; set; } = true;       // Offline-Meldung erst nach 2 Aktualisierungen in Folge
+    public bool QuietEnabled { get; set; }
+    public string QuietFrom { get; set; } = "22:00";
+    public string QuietTo { get; set; } = "07:00";
+    public bool AutoReport { get; set; } = true;            // wöchentlicher HTML-Bericht
+    public string ReportDir { get; set; } = "";
+    public DateTime LastReport { get; set; }
+    public bool WidgetOpen { get; set; }
+    public double WidgetX { get; set; } = -1;
+    public double WidgetY { get; set; } = -1;
+}
+
+public static class AppSettingsStore
+{
+    static string FilePath => Path.Combine(AppEnv.Dir, "appsettings.json");
+    static AppSettings? _cache;
+
+    public static AppSettings Current => _cache ??= Load();
+
+    static AppSettings Load()
+    {
+        try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new(); }
+        catch { }
+        return new AppSettings();
+    }
+
+    public static void Save()
+    {
+        if (AppEnv.Demo) return;
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(Current, new JsonSerializerOptions { WriteIndented = true }));
+    }
+}
+
+// ---------- Eigene Namen, Räume, Notizen, "bekannt"-Status ----------
+public class DeviceMeta
+{
+    public string Alias { get; set; } = "";
+    public string Room { get; set; } = "";
+    public string Note { get; set; } = "";
+    public bool Known { get; set; }
+    public bool Important { get; set; }
+    public DateTime FirstSeen { get; set; } = DateTime.Now;
+}
+
+public class MetaFile
+{
+    public bool Initialized { get; set; }
+    public Dictionary<string, DeviceMeta> Devices { get; set; } = new();
+}
+
+public static class MetaStore
+{
+    static string FilePath => Path.Combine(AppEnv.Dir, "meta.json");
+    static MetaFile? _f;
+    static MetaFile F => _f ??= Load();
+
+    static MetaFile Load()
+    {
+        if (AppEnv.Demo) return new MetaFile();
+        try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<MetaFile>(File.ReadAllText(FilePath)) ?? new(); }
+        catch { }
+        return new MetaFile();
+    }
+
+    static void Save()
+    {
+        if (AppEnv.Demo) return;
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(F, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    /// <summary>
+    /// Überträgt Alias/Raum/Notiz/"Neu" auf die Geräte. Beim allerersten Lauf gelten alle vorhandenen Geräte
+    /// als bekannt (Ausgangsbasis). Gibt die Namen der neu aufgetauchten Geräte zurück.
+    /// </summary>
+    public static List<string> Sync(List<NetDevice> net, List<SmartDevice> smart)
+    {
+        bool baseline = !F.Initialized;
+        var fresh = new List<string>();
+        foreach (var d in net)
+        {
+            if (d.Key.Length == 0) continue;
+            if (!F.Devices.TryGetValue(d.Key, out var m))
+            {
+                m = new DeviceMeta { Known = baseline, FirstSeen = DateTime.Now };
+                F.Devices[d.Key] = m;
+                if (!baseline) fresh.Add(d.DisplayName);
+            }
+            d.Alias = m.Alias; d.Room = m.Room; d.Note = m.Note; d.IsNew = !m.Known; d.FirstSeen = m.FirstSeen; d.IsImportant = m.Important;
+        }
+        foreach (var s in smart)
+        {
+            if (!F.Devices.TryGetValue(s.Key, out var m))
+            {
+                m = new DeviceMeta { Known = baseline, FirstSeen = DateTime.Now };
+                F.Devices[s.Key] = m;
+                if (!baseline) fresh.Add(s.DisplayName);
+            }
+            s.Alias = m.Alias; s.Room = m.Room; s.Note = m.Note; s.IsNew = !m.Known; s.FirstSeen = m.FirstSeen; s.IsImportant = m.Important;
+        }
+        F.Initialized = true;
+        Save();
+        return fresh;
+    }
+
+    public static DeviceMeta Get(string key) => F.Devices.TryGetValue(key, out var m) ? m : new DeviceMeta { Known = true };
+
+    public static void SetInfo(string key, string alias, string room, string note, bool? important = null)
+    {
+        if (!F.Devices.TryGetValue(key, out var m)) F.Devices[key] = m = new DeviceMeta { Known = true };   // vom Nutzer bearbeitet = bekannt
+        m.Alias = alias.Trim(); m.Room = room.Trim(); m.Note = note.Trim();
+        if (important != null) m.Important = important.Value;
+        Save();
+    }
+
+    public static void MarkKnown(string key)
+    {
+        if (F.Devices.TryGetValue(key, out var m)) { m.Known = true; Save(); }
+    }
+
+    public static void MarkAllKnown()
+    {
+        foreach (var m in F.Devices.Values) m.Known = true;
+        Save();
+    }
+
+    public static IEnumerable<string> Rooms() =>
+        F.Devices.Values.Select(m => m.Room).Where(r => r.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(r => r);
+}

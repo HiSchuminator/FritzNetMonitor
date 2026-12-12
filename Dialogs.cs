@@ -1,0 +1,124 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace FritzNetMonitor;
+
+static class Dlg
+{
+    public static Button Btn(string text, bool def = false, bool cancel = false) =>
+        new() { Content = text, Padding = new Thickness(14, 5, 14, 5), IsDefault = def, IsCancel = cancel, Margin = new Thickness(8, 0, 0, 0) };
+
+    public static Window Base(Window? owner, string title, double width)
+    {
+        var w = new Window
+        {
+            Title = title, Width = width, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen, ShowInTaskbar = false
+        };
+        if (owner != null) w.Owner = owner;
+        return w;
+    }
+
+    public static TextBlock Label(string t) => new() { Text = t, Foreground = System.Windows.Media.Brushes.Gray, Margin = new Thickness(0, 4, 0, 2) };
+}
+
+/// <summary>Eigener Name, Raum und Notiz zu einem Gerät.</summary>
+public static class MetaDialog
+{
+    public static bool Show(Window owner, string title, string original, ref string alias, ref string room, ref string note, ref bool important)
+    {
+        var w = Dlg.Base(owner, "Gerät bearbeiten", 420);
+        var a = new TextBox { Text = alias, Padding = new Thickness(6, 4, 6, 4) };
+        var r = new ComboBox { IsEditable = true, Text = room, Padding = new Thickness(6, 4, 6, 4) };
+        foreach (var x in MetaStore.Rooms()) r.Items.Add(x);
+        var n = new TextBox { Text = note, Padding = new Thickness(6, 4, 6, 4), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 70, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var p = new StackPanel { Margin = new Thickness(18) };
+        p.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, FontSize = 15 });
+        p.Children.Add(new TextBlock { Text = "Originalname: " + original, Foreground = System.Windows.Media.Brushes.Gray, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap });
+        p.Children.Add(Dlg.Label("Eigener Name (wird in Karte und Listen angezeigt)")); p.Children.Add(a);
+        p.Children.Add(Dlg.Label("Raum / Ort")); p.Children.Add(r);
+        p.Children.Add(Dlg.Label("Notiz")); p.Children.Add(n);
+        var imp = new CheckBox { Content = "★ Wichtiges Gerät (Offline-Meldungen, oben im Verlauf)", IsChecked = important, Margin = new Thickness(0, 10, 0, 0) };
+        p.Children.Add(imp);
+        p.Children.Add(new TextBlock { Text = "Wird nur lokal auf diesem PC gespeichert.", Foreground = System.Windows.Media.Brushes.Gray, FontSize = 11, Margin = new Thickness(0, 6, 0, 10) });
+        var b = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var ok = Dlg.Btn("Speichern", def: true); ok.Click += (_, _) => w.DialogResult = true;
+        b.Children.Add(Dlg.Btn("Abbrechen", cancel: true)); b.Children.Add(ok);
+        p.Children.Add(b);
+        w.Content = p; w.Loaded += (_, _) => a.Focus();
+        if (w.ShowDialog() != true) return false;
+        alias = a.Text.Trim(); room = r.Text.Trim(); note = n.Text.Trim(); important = imp.IsChecked == true;
+        return true;
+    }
+}
+
+public static class Prompt
+{
+    public static string? Ask(Window owner, string title, string label, string initial)
+    {
+        var w = Dlg.Base(owner, title, 340);
+        var t = new TextBox { Text = initial, Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(0, 2, 0, 12) };
+        var p = new StackPanel { Margin = new Thickness(18) };
+        p.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap }); p.Children.Add(t);
+        var b = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var ok = Dlg.Btn("OK", def: true); ok.Click += (_, _) => w.DialogResult = true;
+        b.Children.Add(Dlg.Btn("Abbrechen", cancel: true)); b.Children.Add(ok);
+        p.Children.Add(b); w.Content = p; w.Loaded += (_, _) => { t.Focus(); t.SelectAll(); };
+        return w.ShowDialog() == true ? t.Text.Trim() : null;
+    }
+}
+
+public static class SettingsDialog
+{
+    public static void Show(Window owner, Action onChanged, Action markAllKnown, Action clearHistory)
+    {
+        var s = AppSettingsStore.Current;
+        var w = Dlg.Base(owner, "Einstellungen", 440);
+        CheckBox C(string t, bool v) => new() { Content = t, IsChecked = v, Margin = new Thickness(0, 3, 0, 3) };
+        var auto = C("Mit Windows starten (im Infobereich, ohne Fenster)", s.Autostart);
+        var tray = C("Beim Schließen im Infobereich weiterlaufen (Überwachung bleibt aktiv)", s.CloseToTray);
+        var nOff = C("Gerät geht offline", s.NotifyOffline);
+        var nNew = C("Neues, unbekanntes Gerät im Netz", s.NotifyNew);
+        var nBat = C("Batterie schwach / Smart-Home-Gerät nicht erreichbar", s.NotifyBattery);
+        var nNet = C("Internetverbindung getrennt / wieder da", s.NotifyInternet);
+        var confirm = C("Offline erst melden, wenn das Gerät 2 Aktualisierungen in Folge fehlt (weniger Fehlalarme)", s.OfflineConfirm);
+        var quiet = C("Stille Zeiten (keine Hinweise):", s.QuietEnabled);
+        var qFrom = new TextBox { Text = s.QuietFrom, Width = 56, Padding = new Thickness(4, 2, 4, 2) };
+        var qTo = new TextBox { Text = s.QuietTo, Width = 56, Padding = new Thickness(4, 2, 4, 2) };
+        var quietRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(22, 0, 0, 4) };
+        quietRow.Children.Add(new TextBlock { Text = "von ", VerticalAlignment = VerticalAlignment.Center }); quietRow.Children.Add(qFrom);
+        quietRow.Children.Add(new TextBlock { Text = "  bis ", VerticalAlignment = VerticalAlignment.Center }); quietRow.Children.Add(qTo);
+        quietRow.Children.Add(new TextBlock { Text = "  Uhr (hh:mm)", VerticalAlignment = VerticalAlignment.Center, Foreground = System.Windows.Media.Brushes.Gray });
+        var rep = C("Wöchentlichen HTML-Bericht automatisch speichern", s.AutoReport);
+        var repDir = new TextBox { Text = s.ReportDir, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(22, 0, 0, 4), ToolTip = "Zielordner (leer = Dokumente\\FritzNetMonitor-Berichte)" };
+        var p = new StackPanel { Margin = new Thickness(18) };
+        p.Children.Add(new TextBlock { Text = "Einstellungen", FontWeight = FontWeights.SemiBold, FontSize = 16, Margin = new Thickness(0, 0, 0, 8) });
+        p.Children.Add(auto); p.Children.Add(tray);
+        p.Children.Add(new TextBlock { Text = "Benachrichtigungen (Windows-Hinweis)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        p.Children.Add(nOff); p.Children.Add(nNew); p.Children.Add(nBat); p.Children.Add(nNet);
+        p.Children.Add(confirm); p.Children.Add(quiet); p.Children.Add(quietRow);
+        p.Children.Add(new TextBlock { Text = "Bericht", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        p.Children.Add(rep); p.Children.Add(repDir);
+        p.Children.Add(new TextBlock { Text = "Daten", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6) });
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var known = Dlg.Btn("Alle als bekannt markieren"); known.Margin = new Thickness(0); known.Click += (_, _) => { markAllKnown(); MessageBox.Show(w, "Alle Geräte sind jetzt als bekannt markiert."); };
+        var hist = Dlg.Btn("Verlauf löschen");
+        hist.Click += (_, _) => { if (MessageBox.Show(w, "Den gesamten gespeicherten Verlauf löschen?", "Verlauf löschen", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) clearHistory(); };
+        row.Children.Add(known); row.Children.Add(hist); p.Children.Add(row);
+        var b = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
+        var ok = Dlg.Btn("Speichern", def: true); ok.Click += (_, _) => w.DialogResult = true;
+        b.Children.Add(Dlg.Btn("Abbrechen", cancel: true)); b.Children.Add(ok); p.Children.Add(b);
+        w.Content = p;
+        if (w.ShowDialog() != true) return;
+        s.Autostart = auto.IsChecked == true; s.CloseToTray = tray.IsChecked == true;
+        s.NotifyOffline = nOff.IsChecked == true; s.NotifyNew = nNew.IsChecked == true;
+        s.NotifyBattery = nBat.IsChecked == true; s.NotifyInternet = nNet.IsChecked == true;
+        s.OfflineConfirm = confirm.IsChecked == true; s.QuietEnabled = quiet.IsChecked == true;
+        if (TimeSpan.TryParse(qFrom.Text, out _)) s.QuietFrom = qFrom.Text.Trim();
+        if (TimeSpan.TryParse(qTo.Text, out _)) s.QuietTo = qTo.Text.Trim();
+        s.AutoReport = rep.IsChecked == true; s.ReportDir = repDir.Text.Trim();
+        AppSettingsStore.Save();
+        Tray.ApplyAutostart(s.Autostart);
+        onChanged();
+    }
+}
