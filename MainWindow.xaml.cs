@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _tick.Tick += Tick;
+        InitPlan();
         MapRenderer.NodeClicked += n => ShowDetail(DetailBuilder.FromMap(n, _shareAll));
         _demo = Environment.GetCommandLineArgs().Contains("--demo");
         AppEnv.Demo = _demo;
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             if (_demo) { LoadDemo(); return; }
+            InitQuickAccess();
             Tray.Init(this, () => Dispatcher.Invoke(() => _ = RefreshAsync()));
             if (Environment.GetCommandLineArgs().Contains("--tray")) Hide();      // Autostart: still im Infobereich starten
             await StartupAsync();
@@ -66,6 +68,8 @@ public partial class MainWindow : Window
         StatZigOk.Text = z.Count(s => s.IsPresent && !s.BatteryLow).ToString();
         StatZigBad.Text = z.Count(s => !s.IsPresent || s.BatteryLow).ToString();
         RenderMap(true);
+        UpdatePlan(); LoadDemoPlan();
+        { var a = Environment.GetCommandLineArgs(); int ti = Array.IndexOf(a, "--tab"); if (ti >= 0 && ti + 1 < a.Length) SelectTab(a[ti + 1]); }
 
         // Testhilfe: --png <datei> rendert die Karte in eine Bilddatei und beendet die App
         var args = Environment.GetCommandLineArgs();
@@ -146,6 +150,7 @@ public partial class MainWindow : Window
     bool _fullscreen;
     void Window_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.F1) { ShowHelp(); e.Handled = true; return; }
         if (e.Key == Key.F11 || (e.Key == Key.Escape && _fullscreen))
         {
             _fullscreen = e.Key == Key.F11 && !_fullscreen;
@@ -235,6 +240,8 @@ public partial class MainWindow : Window
             LoginView.Visibility = Visibility.Collapsed;
             MainView.Visibility = Visibility.Visible;
             SubText.Text = $"Verbunden mit {_host}";
+            if (AppEnv.Profile.Length > 0) { TitleText.Text = "Netzwerkübersicht · " + AppEnv.Profile; Title = "FRITZ!Box Netzwerkübersicht – " + AppEnv.Profile; }
+            if (AppSettingsStore.Current.WidgetOpen && _widget == null) OpenWidget();
             SecurityButton.Content = SecretStore.MasterEnabled ? "🔒  Master aktiv" : "🔓  Sicherheit";
             _tick.Start();
             await RefreshAsync();
@@ -325,6 +332,8 @@ public partial class MainWindow : Window
             FinishRefresh();
             RenderMap();
             RefreshDetail();
+            AutoReportIfDue();
+            UpdateWidget(); UpdatePlan();
             LastUpdate.Text = "Letzte Aktualisierung: " + DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss");
         }
         finally

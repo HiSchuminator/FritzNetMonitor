@@ -1,0 +1,521 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+
+namespace FritzNetMonitor;
+
+// ---------- Daten ----------
+public class PlanPos { public double X { get; set; } public double Y { get; set; } }
+public class PlanPt { public double X { get; set; } public double Y { get; set; } public int Sig { get; set; } public string Info { get; set; } = ""; }
+
+public class PlanFloor
+{
+    public string Name { get; set; } = "Etage";
+    public string ImageFile { get; set; } = "";
+    public Dictionary<string, PlanPos> Pos { get; set; } = new();
+    public List<PlanPt> Pts { get; set; } = new();
+    public double? MetersWide { get; set; }          // wie viele Meter die Planbreite misst (Maßstab)
+}
+
+public class PlanFile { public List<PlanFloor> Floors { get; set; } = new(); public int Active { get; set; } }
+
+public static class PlanStore
+{
+    static string FilePath => System.IO.Path.Combine(AppEnv.Dir, "plan.json");
+    public static string ImageDir { get { var d = System.IO.Path.Combine(AppEnv.Dir, "plans"); Directory.CreateDirectory(d); return d; } }
+    static PlanFile? _f;
+    public static PlanFile F => _f ??= Load();
+
+    static PlanFile Load()
+    {
+        if (AppEnv.Demo) return new PlanFile();
+        try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<PlanFile>(File.ReadAllText(FilePath)) ?? new(); } catch { }
+        return new PlanFile();
+    }
+
+    public static void Save()
+    {
+        if (AppEnv.Demo) return;
+        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(F, new JsonSerializerOptions { WriteIndented = true })); } catch { }
+    }
+
+    public static string FullPath(PlanFloor f) => System.IO.Path.IsPathRooted(f.ImageFile) ? f.ImageFile : System.IO.Path.Combine(ImageDir, f.ImageFile);
+}
+
+/// <summary>Misst die WLAN-Signalstärke dieses PCs (Windows: netsh wlan show interfaces).</summary>
+public static class WifiProbe
+{
+    public static (int sig, string info)? Read()
+    {
+        try
+        {
+            var psi = new ProcessStartInfo("netsh", "wlan show interfaces") { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+            using var p = Process.Start(psi)!;
+            var o = p.StandardOutput.ReadToEnd(); p.WaitForExit(4000);
+            var m = Regex.Match(o, @"^\s*Signal\s*:\s*(\d+)\s*%", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            if (!m.Success) return null;
+            var ssid = Regex.Match(o, @"^\s*SSID\s*:\s*(.+)$", RegexOptions.Multiline).Groups[1].Value.Trim();
+            var ch = Regex.Match(o, @"^\s*(Channel|Kanal)\s*:\s*(\d+)", RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            string band = ch.Success ? (int.Parse(ch.Groups[2].Value) > 14 ? "5 GHz" : "2,4 GHz") : "";
+            return (int.Parse(m.Groups[1].Value), $"{ssid} {band}".Trim());
+        }
+        catch { return null; }
+    }
+}
+
+// ---------- Ansicht ----------
+public class PlanView : Grid
+{
+    enum Mode { Move, Place, Scale, Measure }
+
+    readonly ComboBox _floors = new() { MinWidth = 150, Margin = new Thickness(0, 0, 8, 0) };
+    readonly ListBox _unplaced = new() { BorderThickness = new Thickness(0), Background = Brushes.Transparent };
+    readonly Grid _stage = new() { Background = Brushes.White, ClipToBounds = true };
+    readonly Image _img = new() { Stretch = Stretch.Fill };
+    readonly Image _heat = new() { Stretch = Stretch.Fill, IsHitTestVisible = false, Opacity = 0.85 };
+    readonly Canvas _lines = new() { IsHitTestVisible = false };
+    readonly Canvas _markers = new();
+    readonly Canvas _top = new();
+    readonly TextBlock _hint = new() { Foreground = Brushes.Gray, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), FontSize = 12 };
+    readonly CheckBox _cLines = new() { Content = "Verbindungen", IsChecked = true, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+    readonly CheckBox _cCircles = new() { Content = "WLAN-Kreise", IsChecked = true, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+    readonly CheckBox _cNames = new() { Content = "Namen", IsChecked = true, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+    readonly CheckBox _cHeat = new() { Content = "Heatmap", IsChecked = true, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+
+    Mode _mode = Mode.Move;
+    string? _placeKey;
+    readonly List<Point> _scalePts = new();
+    BitmapImage? _bmp;
+    double _w, _h;                       // Anzeigegröße des Plans
+
+    List<NetDevice> _net = new(); List<SmartDevice> _smart = new(); MapNode? _root;
+    readonly Dictionary<string, MapNode> _nodes = new();
+    public Action<string>? ShowKey;
+    public Window? OwnerWindow;
+    readonly Dictionary<string, FrameworkElement> _marks = new();
+
+    PlanFloor? Floor => PlanStore.F.Floors.Count == 0 ? null : PlanStore.F.Floors[Math.Clamp(PlanStore.F.Active, 0, PlanStore.F.Floors.Count - 1)];
+
+    static Brush B(string h) => (Brush)new BrushConverter().ConvertFromString(h)!;
+
+    public PlanView()
+    {
+        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
+        ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        // Werkzeugleiste
+        var bar = new WrapPanel { Margin = new Thickness(0, 8, 0, 8) };
+        SetColumnSpan(bar, 2);
+        Button Btn(string t, Action a, string tip = "")
+        {
+            var b = new Button { Content = t, Style = (Style)Application.Current.FindResource("Ghost"), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), ToolTip = tip };
+            b.Click += (_, _) => a(); return b;
+        }
+        bar.Children.Add(_floors);
+        bar.Children.Add(Btn("＋ Plan laden", AddFloor, "Grundriss als Bild (PNG/JPG) hinzufügen"));
+        bar.Children.Add(Btn("✎", RenameFloor, "Plan umbenennen"));
+        bar.Children.Add(Btn("🗑", RemoveFloor, "Plan entfernen"));
+        bar.Children.Add(new Border { Width = 12 });
+        foreach (var c in new[] { _cLines, _cCircles, _cNames, _cHeat }) { c.Checked += (_, _) => Redraw(); c.Unchecked += (_, _) => Redraw(); bar.Children.Add(c); }
+        bar.Children.Add(Btn("📏 Maßstab", () => StartMode(Mode.Scale, "Maßstab: zwei Punkte auf dem Plan anklicken, deren Abstand Sie kennen (z. B. eine Wandlänge)."), "Maßstab setzen"));
+        bar.Children.Add(Btn("📶 Messen", () => StartMode(Mode.Measure, "Messen: Stellen Sie sich mit dem Laptop an eine Stelle und klicken Sie dort auf den Plan. Die WLAN-Stärke dieses PCs wird gemessen. Mit Esc beenden."), "Messpunkt für die Heatmap setzen"));
+        bar.Children.Add(Btn("Messpunkte löschen", ClearPts));
+        bar.Children.Add(Btn("⭳ Bild", SavePng, "Plan mit Geräten als PNG speichern"));
+        Children.Add(bar);
+
+        // linke Liste
+        var left = new DockPanel { Margin = new Thickness(0, 0, 12, 0) };
+        SetRow(left, 1);
+        var cap = new StackPanel(); DockPanel.SetDock(cap, Dock.Top);
+        cap.Children.Add(new TextBlock { Text = "Noch nicht platziert", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        cap.Children.Add(_hint);
+        left.Children.Add(cap);
+        left.Children.Add(_unplaced);
+        Children.Add(left);
+        _unplaced.SelectionChanged += (_, _) =>
+        {
+            if (_unplaced.SelectedItem is ListBoxItem li && li.Tag is string k) { _placeKey = k; StartMode(Mode.Place, "Jetzt auf den Plan klicken, um „" + li.Content + "“ zu platzieren."); }
+        };
+
+        // Bühne
+        var host = new Border { Style = (Style)Application.Current.FindResource("CardBorder"), Padding = new Thickness(0) };
+        SetRow(host, 1); SetColumn(host, 1);
+        var area = new Grid();
+        area.SizeChanged += (_, e) => Layout(area.ActualWidth, area.ActualHeight);
+        _stage.HorizontalAlignment = HorizontalAlignment.Center; _stage.VerticalAlignment = VerticalAlignment.Center;
+        _stage.Children.Add(_img); _stage.Children.Add(_heat); _stage.Children.Add(_lines); _stage.Children.Add(_markers); _stage.Children.Add(_top);
+        _stage.MouseLeftButtonDown += Stage_Click;
+        area.Children.Add(_stage);
+        host.Child = area;
+        Children.Add(host);
+        _area = area;
+
+        _floors.SelectionChanged += (_, _) =>
+        {
+            if (_floors.SelectedIndex >= 0 && _floors.SelectedIndex != PlanStore.F.Active) { PlanStore.F.Active = _floors.SelectedIndex; PlanStore.Save(); LoadFloor(); }
+        };
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) StartMode(Mode.Move, ""); };
+        Focusable = true;
+        LoadFloors();
+    }
+
+    readonly Grid _area;
+
+    // ---------- Daten übernehmen ----------
+    public void Update(List<NetDevice> net, List<SmartDevice> smart, MapNode? root)
+    {
+        _net = net; _smart = smart; _root = root;
+        _nodes.Clear();
+        void Walk(MapNode n) { if (n.Net != null) _nodes[n.Net.Key] = n; else if (n.Smart != null) _nodes[n.Smart.Key] = n; foreach (var c in n.Children) Walk(c); }
+        if (root != null) Walk(root);
+        RebuildList(); Redraw();
+    }
+
+    void StartMode(Mode m, string hint)
+    {
+        _mode = m; _scalePts.Clear();
+        if (m != Mode.Place) { _placeKey = null; _unplaced.SelectedIndex = -1; }
+        _hint.Text = hint.Length > 0 ? hint : "Geräte per Maus verschieben. Gerät in der Liste wählen und auf den Plan klicken, um es zu platzieren.";
+        _stage.Cursor = m == Mode.Move ? Cursors.Arrow : Cursors.Cross;
+        if (m == Mode.Move) _hint.Text = "Geräte per Maus verschieben. Gerät in der Liste wählen und auf den Plan klicken, um es zu platzieren.";
+        Redraw();
+    }
+
+    // ---------- Pläne ----------
+    void LoadFloors()
+    {
+        _floors.Items.Clear();
+        foreach (var f in PlanStore.F.Floors) _floors.Items.Add(f.Name);
+        if (PlanStore.F.Floors.Count > 0) _floors.SelectedIndex = Math.Clamp(PlanStore.F.Active, 0, PlanStore.F.Floors.Count - 1);
+        LoadFloor();
+    }
+
+    void LoadFloor()
+    {
+        _bmp = null; _img.Source = null;
+        var f = Floor;
+        if (f != null)
+        {
+            try
+            {
+                var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.UriSource = new Uri(PlanStore.FullPath(f)); b.EndInit(); b.Freeze();
+                _bmp = b; _img.Source = b;
+            }
+            catch { }
+        }
+        _hint.Text = f == null ? "Noch kein Plan. „＋ Plan laden“ wählt ein Bild Ihres Grundrisses." : "Geräte per Maus verschieben. Gerät in der Liste wählen und auf den Plan klicken, um es zu platzieren.";
+        Layout(_area.ActualWidth, _area.ActualHeight); RebuildList();
+    }
+
+    void AddFloor()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Bilder (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp", Title = "Grundriss auswählen" };
+        if (dlg.ShowDialog(OwnerWindow) != true) return;
+        var name = Prompt.Ask(OwnerWindow!, "Name des Plans", "Name (z. B. Erdgeschoss):", System.IO.Path.GetFileNameWithoutExtension(dlg.FileName));
+        if (name == null) return;
+        var file = Guid.NewGuid().ToString("N") + System.IO.Path.GetExtension(dlg.FileName);
+        File.Copy(dlg.FileName, System.IO.Path.Combine(PlanStore.ImageDir, file), true);
+        PlanStore.F.Floors.Add(new PlanFloor { Name = name.Length > 0 ? name : "Etage " + (PlanStore.F.Floors.Count + 1), ImageFile = file });
+        PlanStore.F.Active = PlanStore.F.Floors.Count - 1; PlanStore.Save(); LoadFloors();
+    }
+
+    void RenameFloor()
+    {
+        var f = Floor; if (f == null) return;
+        var n = Prompt.Ask(OwnerWindow!, "Plan umbenennen", "Neuer Name:", f.Name);
+        if (string.IsNullOrWhiteSpace(n)) return;
+        f.Name = n; PlanStore.Save(); LoadFloors();
+    }
+
+    void RemoveFloor()
+    {
+        var f = Floor; if (f == null) return;
+        if (MessageBox.Show(OwnerWindow, $"Plan „{f.Name}“ mit allen Positionen und Messpunkten entfernen?", "Plan entfernen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        try { if (!System.IO.Path.IsPathRooted(f.ImageFile)) File.Delete(PlanStore.FullPath(f)); } catch { }
+        PlanStore.F.Floors.Remove(f); PlanStore.F.Active = 0; PlanStore.Save(); LoadFloors();
+    }
+
+    void ClearPts()
+    {
+        var f = Floor; if (f == null || f.Pts.Count == 0) return;
+        if (MessageBox.Show(OwnerWindow, "Alle Messpunkte dieses Plans löschen?", "Messpunkte", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        f.Pts.Clear(); PlanStore.Save(); Redraw();
+    }
+
+    // ---------- Layout ----------
+    void Layout(double aw, double ah)
+    {
+        if (_bmp == null || aw < 50 || ah < 50) { _stage.Width = 0; _stage.Height = 0; Redraw(); return; }
+        double s = Math.Min(aw / _bmp.PixelWidth, ah / _bmp.PixelHeight);
+        _w = Math.Max(10, _bmp.PixelWidth * s); _h = Math.Max(10, _bmp.PixelHeight * s);
+        _stage.Width = _w; _stage.Height = _h;
+        Redraw();
+    }
+
+    string KeyName(string key) => _net.FirstOrDefault(d => d.Key == key)?.DisplayName ?? _smart.FirstOrDefault(s => s.Key == key)?.DisplayName ?? key;
+
+    MapNode NodeFor(string key)
+    {
+        if (_nodes.TryGetValue(key, out var n)) return n;
+        var d = _net.FirstOrDefault(x => x.Key == key); var s = _smart.FirstOrDefault(x => x.Key == key);
+        return new MapNode { Name = d?.DisplayName ?? s?.DisplayName ?? key, Net = d, Smart = s, Kind = s != null ? (s.Radio == "DECT" ? NodeKind.Dect : NodeKind.Zigbee) : NodeKind.Client, Model = d?.Model ?? "" };
+    }
+
+    void RebuildList()
+    {
+        _unplaced.Items.Clear();
+        var f = Floor;
+        var keys = _net.Where(d => d.IsOnline && d.Key.Length > 0).Select(d => d.Key).Concat(_smart.Select(s => s.Key)).Distinct();
+        foreach (var k in keys.Where(k => f == null || !f.Pos.ContainsKey(k)).OrderBy(KeyName, StringComparer.OrdinalIgnoreCase))
+            _unplaced.Items.Add(new ListBoxItem { Content = KeyName(k), Tag = k, Padding = new Thickness(6, 3, 6, 3) });
+    }
+
+    // ---------- Zeichnen ----------
+    Point Px(PlanPos p) => new(p.X * _w, p.Y * _h);
+
+    public void Redraw()
+    {
+        var f = Floor;
+        _lines.Children.Clear(); _top.Children.Clear(); _marks.Clear(); _markers.Children.Clear(); _heat.Source = null;
+        if (f == null || _bmp == null || _w < 20) return;
+
+        DrawHeat(f);
+        DrawLinesAndCircles(f);
+        foreach (var (key, pos) in f.Pos.ToList())
+        {
+            if (!_net.Any(d => d.Key == key) && !_smart.Any(s => s.Key == key)) continue;   // Gerät nicht mehr bekannt
+            var node = NodeFor(key);
+            var online = node.Net?.IsOnline ?? node.Smart?.IsPresent ?? true;
+            var g = new Grid { Opacity = online ? 1 : 0.5, Cursor = Cursors.Hand, ToolTip = node.Name + (online ? "" : " (offline)") };
+            g.Children.Add(new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = node.Kind == NodeKind.Box ? B("#2563EB") : Brushes.White, BorderBrush = node.IsNew ? B("#F97316") : B("#CBD5E1"), BorderThickness = new Thickness(node.IsNew ? 2 : 1),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 6, ShadowDepth = 1, Opacity = 0.25 } });
+            var ic = IconSet.Badge(node, 26); ic.HorizontalAlignment = HorizontalAlignment.Center; ic.VerticalAlignment = VerticalAlignment.Center;
+            g.Children.Add(ic);
+            if (_cNames.IsChecked == true)
+                g.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(215, 255, 255, 255)), CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(0, 40, 0, 0),
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
+                    Child = new TextBlock { Text = node.Name, FontSize = 10.5, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis } });
+            g.Width = 130; g.Height = 56; g.HorizontalAlignment = HorizontalAlignment.Left; g.VerticalAlignment = VerticalAlignment.Top;
+            if (g.Children[0] is FrameworkElement circle) { circle.HorizontalAlignment = HorizontalAlignment.Center; circle.VerticalAlignment = VerticalAlignment.Top; }
+            ic.VerticalAlignment = VerticalAlignment.Top; ic.Margin = new Thickness(0, 4, 0, 0);
+            Place(g, pos);
+            Wire(g, key);
+            _markers.Children.Add(g); _marks[key] = g;
+        }
+        // Messpunkte und Maßstabspunkte
+        foreach (var p in f.Pts)
+        {
+            var dot = new Ellipse { Width = 9, Height = 9, Fill = Brushes.White, Stroke = B("#111827"), StrokeThickness = 1.2, ToolTip = $"{p.Sig} % {p.Info}" };
+            Canvas.SetLeft(dot, p.X * _w - 4.5); Canvas.SetTop(dot, p.Y * _h - 4.5); _top.Children.Add(dot);
+        }
+        foreach (var sp in _scalePts)
+        {
+            var dot = new Ellipse { Width = 10, Height = 10, Fill = B("#DC2626") };
+            Canvas.SetLeft(dot, sp.X * _w - 5); Canvas.SetTop(dot, sp.Y * _h - 5); _top.Children.Add(dot);
+        }
+        if (f.MetersWide is double mw && _cNames.IsChecked == true)
+        {
+            var sb = new TextBlock { Text = $"Maßstab: Planbreite ≈ {mw:0.#} m", FontSize = 10.5, Foreground = Brushes.Gray, Background = new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)) };
+            Canvas.SetLeft(sb, 6); Canvas.SetTop(sb, _h - 20); _top.Children.Add(sb);
+        }
+    }
+
+    static void Place(FrameworkElement g, PlanPos p, double w = 0, double h = 0) { }
+
+    void Place(Grid g, PlanPos pos)
+    {
+        Canvas.SetLeft(g, pos.X * _w - 65); Canvas.SetTop(g, pos.Y * _h - 21);
+    }
+
+    bool _dragMoved;
+    void Wire(Grid g, string key)
+    {
+        Point start = default; bool down = false;
+        g.MouseLeftButtonDown += (_, e) =>
+        {
+            if (_mode != Mode.Move) return;
+            down = true; _dragMoved = false; start = e.GetPosition(_stage); g.CaptureMouse(); e.Handled = true;
+        };
+        g.MouseMove += (_, e) =>
+        {
+            if (!down || Floor == null) return;
+            var p = e.GetPosition(_stage);
+            if (!_dragMoved && (Math.Abs(p.X - start.X) > 3 || Math.Abs(p.Y - start.Y) > 3)) _dragMoved = true;
+            if (!_dragMoved) return;
+            var pos = Floor.Pos[key]; pos.X = Math.Clamp(p.X / _w, 0.01, 0.99); pos.Y = Math.Clamp(p.Y / _h, 0.01, 0.99);
+            Place(g, pos); _lines.Children.Clear(); DrawLinesAndCircles(Floor);
+        };
+        g.MouseLeftButtonUp += (_, e) =>
+        {
+            if (!down) return; down = false; g.ReleaseMouseCapture(); e.Handled = true;
+            if (_dragMoved) PlanStore.Save(); else ShowKey?.Invoke(key);
+        };
+        var menu = new ContextMenu();
+        var rm = new MenuItem { Header = "Vom Plan entfernen" };
+        rm.Click += (_, _) => { Floor?.Pos.Remove(key); PlanStore.Save(); RebuildList(); Redraw(); };
+        menu.Items.Add(rm);
+        g.ContextMenu = menu;
+    }
+
+    void DrawLinesAndCircles(PlanFloor f)
+    {
+        if (_cCircles.IsChecked == true)
+            foreach (var (key, pos) in f.Pos)
+            {
+                var d = _net.FirstOrDefault(x => x.Key == key);
+                if (d?.Signal is not int sig || !d.IsOnline) continue;
+                var c = Px(pos); double r = 30;
+                var col = sig >= 70 ? "#16A34A" : sig >= 40 ? "#EAB308" : "#DC2626";
+                var el = new Ellipse
+                {
+                    Width = r * 2, Height = r * 2, Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(col)) { Opacity = 0.22 },
+                    Stroke = B(col), StrokeThickness = 1.6, ToolTip = $"{d.DisplayName}: WLAN {sig} % ({d.SignalQuality}) {d.Band}"
+                };
+                Canvas.SetLeft(el, c.X - r); Canvas.SetTop(el, c.Y - 4 - r + 17); _lines.Children.Add(el);
+                var tb = new TextBlock { Text = sig + " %", FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = B(col) };
+                Canvas.SetLeft(tb, c.X + 14); Canvas.SetTop(tb, c.Y - 28); _lines.Children.Add(tb);
+            }
+
+        if (_cLines.IsChecked != true || _root == null) return;
+        void Walk(MapNode parent)
+        {
+            string? pk = parent.Net?.Key ?? parent.Smart?.Key;
+            foreach (var ch in parent.Children)
+            {
+                string? ck = ch.Net?.Key ?? ch.Smart?.Key;
+                if (pk != null && ck != null && f.Pos.TryGetValue(pk, out var a) && f.Pos.TryGetValue(ck, out var b))
+                {
+                    var (brush, dash, w) = ConnTypes.Style(string.IsNullOrEmpty(ch.Conn) ? "Sonstige" : ch.Conn);
+                    var pa = Px(a); var pb = Px(b);
+                    var ln = new Line { X1 = pa.X, Y1 = pa.Y + 0, X2 = pb.X, Y2 = pb.Y + 0, Stroke = brush, StrokeThickness = w, StrokeDashArray = dash == null ? null : new DoubleCollection(dash), StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+                    _lines.Children.Add(ln);
+                    if (f.MetersWide is double mw)
+                    {
+                        double m = Math.Sqrt(Math.Pow((a.X - b.X) * mw, 2) + Math.Pow((a.Y - b.Y) * mw * _h / _w, 2));
+                        var tb = new TextBlock { Text = $"{m:0.#} m", FontSize = 10, Foreground = brush, Background = new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)) };
+                        Canvas.SetLeft(tb, (pa.X + pb.X) / 2 - 12); Canvas.SetTop(tb, (pa.Y + pb.Y) / 2 - 8); _lines.Children.Add(tb);
+                    }
+                }
+                Walk(ch);
+            }
+        }
+        Walk(_root);
+    }
+
+    void DrawHeat(PlanFloor f)
+    {
+        if (_cHeat.IsChecked != true || f.Pts.Count == 0) return;
+        int cols = 90, rows = Math.Max(10, (int)Math.Round(cols * _h / _w));
+        var wb = new WriteableBitmap(cols, rows, 96, 96, PixelFormats.Bgra32, null);
+        var buf = new byte[cols * rows * 4];
+        double aspect = _h / _w;
+        for (int y = 0; y < rows; y++)
+            for (int x = 0; x < cols; x++)
+            {
+                double px = (x + 0.5) / cols, py = (y + 0.5) / rows, num = 0, den = 0, near = 9;
+                foreach (var p in f.Pts)
+                {
+                    double dx = px - p.X, dy = (py - p.Y) * aspect, d2 = dx * dx + dy * dy + 1e-5;
+                    double wgt = 1 / (d2 * d2); num += wgt * p.Sig; den += wgt; near = Math.Min(near, Math.Sqrt(d2));
+                }
+                double sig = num / den;
+                double t = Math.Clamp((sig - 20) / 60, 0, 1);                 // 20 % rot … 80 % grün
+                var c = FromHsv(t * 120, 0.85, 0.95);
+                double alpha = 150 * Math.Exp(-near / 0.22);                  // weit von Messpunkten entfernt ausblenden
+                int i = (y * cols + x) * 4;
+                buf[i] = c.B; buf[i + 1] = c.G; buf[i + 2] = c.R; buf[i + 3] = (byte)Math.Clamp(alpha, 0, 255);
+            }
+        wb.WritePixels(new Int32Rect(0, 0, cols, rows), buf, cols * 4, 0);
+        RenderOptions.SetBitmapScalingMode(_heat, BitmapScalingMode.Linear);
+        _heat.Source = wb;
+    }
+
+    static Color FromHsv(double h, double s, double v)
+    {
+        double c = v * s, x = c * (1 - Math.Abs(h / 60 % 2 - 1)), m = v - c;
+        (double r, double g, double b) = h switch { < 60 => (c, x, 0.0), < 120 => (x, c, 0.0), _ => (0.0, c, x) };
+        return Color.FromRgb((byte)((r + m) * 255), (byte)((g + m) * 255), (byte)((b + m) * 255));
+    }
+
+    // ---------- Klicks auf den Plan ----------
+    void Stage_Click(object sender, MouseButtonEventArgs e)
+    {
+        var f = Floor; if (f == null || _w < 20) return;
+        var p = e.GetPosition(_stage); double fx = Math.Clamp(p.X / _w, 0, 1), fy = Math.Clamp(p.Y / _h, 0, 1);
+        switch (_mode)
+        {
+            case Mode.Place when _placeKey != null:
+                f.Pos[_placeKey] = new PlanPos { X = fx, Y = fy }; PlanStore.Save();
+                StartMode(Mode.Move, ""); RebuildList(); break;
+            case Mode.Scale:
+                _scalePts.Add(new Point(fx, fy)); Redraw();
+                if (_scalePts.Count == 2)
+                {
+                    double len = Math.Sqrt(Math.Pow(_scalePts[0].X - _scalePts[1].X, 2) + Math.Pow((_scalePts[0].Y - _scalePts[1].Y) * _h / _w, 2));   // in Planbreiten
+                    var txt = Prompt.Ask(OwnerWindow!, "Maßstab", "Wie lang ist diese Strecke in Metern?", "5");
+                    if (txt != null && double.TryParse(txt.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var m) && m > 0 && len > 0.001)
+                    { f.MetersWide = m / len; PlanStore.Save(); }
+                    StartMode(Mode.Move, "");
+                }
+                break;
+            case Mode.Measure:
+                var r = WifiProbe.Read();
+                if (r == null) { MessageBox.Show(OwnerWindow, "Dieser PC ist nicht per WLAN verbunden – die Signalstärke kann nicht gemessen werden.", "Messen", MessageBoxButton.OK, MessageBoxImage.Information); break; }
+                f.Pts.Add(new PlanPt { X = fx, Y = fy, Sig = r.Value.sig, Info = r.Value.info }); PlanStore.Save(); Redraw();
+                _hint.Text = $"Gemessen: {r.Value.sig} % ({r.Value.info}). Weitere Stelle anklicken oder Esc zum Beenden.";
+                break;
+        }
+    }
+
+    // ---------- Export ----------
+    void SavePng()
+    {
+        if (_bmp == null || _w < 20) return;
+        var dlg = new Microsoft.Win32.SaveFileDialog { FileName = $"Raumplan_{DateTime.Now:yyyyMMdd_HHmm}.png", Filter = "PNG-Bild (*.png)|*.png" };
+        if (dlg.ShowDialog(OwnerWindow) != true) return;
+        SaveTo(dlg.FileName);
+        MessageBox.Show(OwnerWindow, "Gespeichert:\n" + dlg.FileName, "Export");
+    }
+
+    public void SaveTo(string path)
+    {
+        _stage.Measure(new Size(_w, _h)); _stage.Arrange(new Rect(0, 0, _w, _h));
+        var rtb = new RenderTargetBitmap((int)Math.Ceiling(_w * 2), (int)Math.Ceiling(_h * 2), 192, 192, PixelFormats.Pbgra32);
+        rtb.Render(_stage);
+        var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rtb));
+        using var fs = File.Create(path); enc.Save(fs);
+    }
+
+    // ---------- Demo ----------
+    public void LoadDemoFloor(string imagePath)
+    {
+        PlanStore.F.Floors.Clear();
+        var f = new PlanFloor { Name = "Erdgeschoss", ImageFile = imagePath, MetersWide = 14 };
+        double[] xy(double a, double b) => new[] { a, b };
+        var spots = new Dictionary<string, double[]>
+        {
+            ["FRITZ!Box 6690 Pro"] = xy(0.14, 0.50), ["FRITZ!Repeater 6000 Büro"] = xy(0.80, 0.22), ["Synology-NAS"] = xy(0.14, 0.78), ["Desktop-Heiko"] = xy(0.30, 0.20),
+            ["Wohnzimmer-TV"] = xy(0.34, 0.70), ["Brother-Drucker"] = xy(0.55, 0.20), ["iPhone-Heiko"] = xy(0.45, 0.50), ["ThinkPad-Büro"] = xy(0.86, 0.12),
+            ["Büro-PC"] = xy(0.70, 0.12), ["Pixel-Büro"] = xy(0.90, 0.32), ["Sonos-Büro"] = xy(0.74, 0.34), ["Galaxy-S24"] = xy(0.58, 0.78), ["FRITZ!Powerline 1260E Flur"] = xy(0.50, 0.40),
+        };
+        foreach (var d in _net)
+            if (spots.TryGetValue(d.Name, out var s)) f.Pos[d.Key] = new PlanPos { X = s[0], Y = s[1] };
+        var rnd = new Random(3);
+        foreach (var (x, y) in new[] { (0.12, 0.45), (0.25, 0.45), (0.38, 0.45), (0.52, 0.50), (0.66, 0.40), (0.80, 0.30), (0.88, 0.18), (0.30, 0.78), (0.52, 0.80), (0.74, 0.70), (0.90, 0.62), (0.20, 0.20) })
+        {
+            double dist = Math.Sqrt(Math.Pow(x - 0.14, 2) + Math.Pow((y - 0.5) * 0.6, 2));
+            f.Pts.Add(new PlanPt { X = x, Y = y, Sig = (int)Math.Clamp(98 - dist * 95 + rnd.Next(-6, 6), 8, 99), Info = "Demo" });
+        }
+        PlanStore.F.Floors.Add(f); PlanStore.F.Active = 0;
+        LoadFloors();
+    }
+}

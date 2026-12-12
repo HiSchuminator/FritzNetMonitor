@@ -7,6 +7,9 @@ public static class Tray
 {
     static System.Windows.Forms.NotifyIcon? _icon;
     public static bool Exiting;
+    public static Func<List<string>>? OnlineProvider;
+    public static Func<bool?>? GuestState;
+    public static Action? ToggleGuest, ToggleWidget;
 
     public static void Init(System.Windows.Window win, Action refresh)
     {
@@ -19,10 +22,25 @@ public static class Tray
         };
         void Show() { win.Show(); if (win.WindowState == System.Windows.WindowState.Minimized) win.WindowState = System.Windows.WindowState.Maximized; win.Activate(); }
         var menu = new System.Windows.Forms.ContextMenuStrip();
-        menu.Items.Add("Öffnen", null, (_, _) => Show());
-        menu.Items.Add("Jetzt aktualisieren", null, (_, _) => refresh());
-        menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-        menu.Items.Add("Beenden", null, (_, _) => { Exiting = true; Dispose(); System.Windows.Application.Current.Shutdown(); });
+        menu.Opening += (_, _) =>
+        {
+            menu.Items.Clear();
+            menu.Items.Add("Öffnen", null, (_, _) => Show());
+            menu.Items.Add("Jetzt aktualisieren", null, (_, _) => refresh());
+            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            var names = OnlineProvider?.Invoke() ?? new List<string>();
+            var sub = new System.Windows.Forms.ToolStripMenuItem($"Wer ist online? ({names.Count})");
+            foreach (var n in names.Take(30)) sub.DropDownItems.Add(new System.Windows.Forms.ToolStripMenuItem(n) { Enabled = false });
+            if (names.Count > 30) sub.DropDownItems.Add(new System.Windows.Forms.ToolStripMenuItem($"… und {names.Count - 30} weitere") { Enabled = false });
+            if (names.Count == 0) sub.Enabled = false;
+            menu.Items.Add(sub);
+            var g = GuestState?.Invoke();
+            if (g != null && ToggleGuest != null)
+                menu.Items.Add(g.Value ? "Gastzugang ist AN – ausschalten …" : "Gastzugang ist AUS – einschalten …", null, (_, _) => ToggleGuest());
+            if (ToggleWidget != null) menu.Items.Add("Widget ein/aus", null, (_, _) => ToggleWidget());
+            menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
+            menu.Items.Add("Beenden", null, (_, _) => { Exiting = true; Dispose(); System.Windows.Application.Current.Shutdown(); });
+        };
         _icon.ContextMenuStrip = menu;
         _icon.DoubleClick += (_, _) => Show();
         _icon.BalloonTipClicked += (_, _) => Show();

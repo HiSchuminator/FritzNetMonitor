@@ -15,6 +15,15 @@ public class Snap
     public bool? Inet { get; set; }
     public long? Down { get; set; }                    // aktuelle Rate Byte/s
     public long? Up { get; set; }
+    // Kabelsignal (DOCSIS), falls vorhanden
+    public double? DsMin { get; set; }
+    public double? DsMax { get; set; }
+    public double? UsMax { get; set; }
+    public double? Mer { get; set; }                   // schlechteste Signalqualität (dB)
+    public long? Uncorr { get; set; }                  // Summe nicht korrigierbarer Fehler (Zähler)
+    public long? Corr { get; set; }
+    // WLAN-Signal je Gerät (nur Geräte direkt an der FRITZ!Box)
+    public Dictionary<string, int>? Sig { get; set; }
 }
 
 /// <summary>Verlauf: pro Aktualisierung eine Zeile in history.jsonl (30 Tage).</summary>
@@ -52,6 +61,19 @@ public static class History
                     .Concat(smart.Where(d => d.IsPresent).Select(d => d.Key)).ToList(),
             Inet = wan == null ? null : wan.Connected, Down = wan?.RateDown, Up = wan?.RateUp
         };
+        var sig = net.Where(d => d.Signal != null && d.Key.Length > 0).GroupBy(d => d.Key).ToDictionary(g => g.Key, g => g.First().Signal!.Value);
+        if (sig.Count > 0) s.Sig = sig;
+        if (wan?.Docsis is { Available: true } dx)
+        {
+            var dp = dx.Ds.Where(c => c.Power != null).Select(c => c.Power!.Value).ToList();
+            var up = dx.Us.Where(c => c.Power != null).Select(c => c.Power!.Value).ToList();
+            var mq = dx.Ds.Where(c => c.Quality != null).Select(c => c.Quality!.Value).ToList();
+            if (dp.Count > 0) { s.DsMin = dp.Min(); s.DsMax = dp.Max(); }
+            if (up.Count > 0) s.UsMax = up.Max();
+            if (mq.Count > 0) s.Mer = mq.Min();
+            if (dx.Ds.Any(c => c.NonCorrErr != null)) s.Uncorr = dx.Ds.Sum(c => c.NonCorrErr ?? 0);
+            if (dx.Ds.Any(c => c.CorrErr != null)) s.Corr = dx.Ds.Sum(c => c.CorrErr ?? 0);
+        }
         All.Add(s);
         if (AppEnv.Demo) return;
         try
@@ -162,6 +184,63 @@ public static class History
             if (sg.Count == 1) { c.Children.Add(Dot(sg[0])); continue; }
             var pl = new Polyline { Stroke = B("#2563EB"), StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round, Points = new PointCollection(sg) };
             c.Children.Add(pl);
+        }
+    }
+
+    /// <summary>Mehrlinien-Diagramm für beliebige Messwerte. delta = Zuwachs je Messung (für Fehlerzähler).</summary>
+    public static void DrawSeries(Canvas c, TimeSpan range, string unit, bool delta, params (Func<Snap, double?> F, string Color, string Label)[] series)
+    {
+        c.Children.Clear();
+        double w = c.ActualWidth, h = c.ActualHeight;
+        if (w < 120 || h < 60) return;
+        var from = DateTime.Now - range;
+        var pts = All.Where(s => s.T >= from).OrderBy(s => s.T).ToList();
+        const double L = 46, Bm = 20, T = 8, R = 90;
+        double pw = w - L - R, ph = h - Bm - T;
+        double X(DateTime t) => L + (t - from).TotalSeconds / range.TotalSeconds * pw;
+
+        var lines = new List<List<(DateTime t, double v)>>();
+        foreach (var (f, _, _) in series)
+        {
+            var l = new List<(DateTime, double)>(); double? prev = null;
+            foreach (var p in pts)
+            {
+                var v = f(p);
+                if (v == null) { prev = null; continue; }
+                if (delta) { var d = prev == null ? 0 : Math.Max(0, v.Value - prev.Value); prev = v; l.Add((p.T, d)); }
+                else l.Add((p.T, v.Value));
+            }
+            lines.Add(l);
+        }
+        var all = lines.SelectMany(l => l.Select(x => x.v)).ToList();
+        if (all.Count == 0)
+        {
+            var tb = new TextBlock { Text = "Noch keine Messwerte – sie entstehen mit jeder Aktualisierung.", Foreground = B("#6B7280") };
+            Canvas.SetLeft(tb, L + 8); Canvas.SetTop(tb, T + ph / 2 - 8); c.Children.Add(tb); return;
+        }
+        double lo = delta ? 0 : all.Min() - 1, hi = all.Max() + 1;
+        if (delta && hi < 4) hi = 4;
+        double Y(double v) => T + ph - (v - lo) / (hi - lo) * ph;
+        for (int g = 0; g <= 3; g++)
+        {
+            double v = lo + (hi - lo) * g / 3, y = Y(v);
+            c.Children.Add(new Line { X1 = L, X2 = L + pw, Y1 = y, Y2 = y, Stroke = B("#E5E7EB"), StrokeThickness = 1 });
+            var tb = new TextBlock { Text = v.ToString(hi - lo > 20 ? "0" : "0.#") + " " + unit, FontSize = 10, Foreground = B("#6B7280") };
+            Canvas.SetLeft(tb, 2); Canvas.SetTop(tb, y - 7); c.Children.Add(tb);
+        }
+        for (int i = 0; i <= 5; i++)
+        {
+            var t = from + TimeSpan.FromSeconds(range.TotalSeconds * i / 5);
+            var tb = new TextBlock { Text = t.ToString(range.TotalHours <= 24 ? "HH:mm" : "dd.MM."), FontSize = 10, Foreground = B("#6B7280") };
+            Canvas.SetLeft(tb, X(t) - 14); Canvas.SetTop(tb, h - 16); c.Children.Add(tb);
+        }
+        for (int k = 0; k < series.Length; k++)
+        {
+            var pl = new Polyline { Stroke = B(series[k].Color), StrokeThickness = delta ? 1.5 : 2, StrokeLineJoin = PenLineJoin.Round };
+            foreach (var (t, v) in lines[k]) pl.Points.Add(new Point(X(t), Y(v)));
+            if (pl.Points.Count == 1) c.Children.Add(Dot(pl.Points[0])); else c.Children.Add(pl);
+            var lb = new TextBlock { Text = "━ " + series[k].Label, FontSize = 11, Foreground = B(series[k].Color) };
+            Canvas.SetLeft(lb, w - R + 8); Canvas.SetTop(lb, T + k * 16); c.Children.Add(lb);
         }
     }
 

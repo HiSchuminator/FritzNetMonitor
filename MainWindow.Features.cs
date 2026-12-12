@@ -40,6 +40,28 @@ public partial class MainWindow
             _wan.Docsis = await _client.GetDocsisAsync();
         }
         catch { }
+        var gs = await _client.GetGuestAsync();
+        _guestOn = gs?.on; _guestSsid = gs?.ssid ?? "";
+    }
+
+    bool? _guestOn; string _guestSsid = "";
+
+    /// <summary>Tray-Menü: Gastzugang umschalten (mit Rückfrage).</summary>
+    async void ToggleGuestAccess()
+    {
+        if (_client == null || _guestOn == null) return;
+        bool on = _guestOn.Value;
+        if (!Confirm(on ? $"Gastzugang „{_guestSsid}“ ausschalten?\n\nAngemeldete Gäste werden getrennt."
+                        : $"Gastzugang „{_guestSsid}“ einschalten?\n\nDas Gastnetz ist dann für Besucher erreichbar.")) return;
+        await Safe(async () => { await _client.SetGuestAsync(!on); _guestOn = !on; });
+    }
+
+    void InitQuickAccess()
+    {
+        Tray.OnlineProvider = () => _netAll.Where(d => d.IsOnline).Select(d => d.DisplayName).OrderBy(x => x, StringComparer.OrdinalIgnoreCase).ToList();
+        Tray.GuestState = () => _guestOn;
+        Tray.ToggleGuest = () => Dispatcher.Invoke(ToggleGuestAccess);
+        Tray.ToggleWidget = () => Dispatcher.Invoke(() => Widget_Click(this, new RoutedEventArgs()));
     }
 
     /// <summary>Nach Abruf: Namen/Räume/„Neu“ anwenden, Verlauf speichern, Änderungen melden, Anzeigen füllen.</summary>
@@ -52,6 +74,7 @@ public partial class MainWindow
         _watcher.Check(_netAll, _zigAll, _wan, fresh);
         RenderInet();
         RenderHistory();
+        RenderAnalysis();
         var online = _netAll.Count(d => d.IsOnline);
         Tray.SetTooltip($"FRITZ!Box · {online} online" + (_wan != null && _wan.Status.Length > 0 ? " · Internet " + (_wan.Connected ? "ok" : "getrennt") : ""));
         SubText.Text = $"Verbunden mit {_host}" + (_wan != null && _wan.Status.Length > 0 ? " · Internet: " + (_wan.Connected ? "verbunden" : "GETRENNT") : "");
@@ -151,7 +174,44 @@ public partial class MainWindow
         var rows = dx.Ds.Select(c => new { Richtung = "Down", Typ = c.Type, Frequenz = c.Frequency, Modulation = c.Modulation, Pegel = c.Power?.ToString("0.#") ?? "", Qualität = c.Quality?.ToString("0.#") ?? "", Fehler = c.NonCorrErr?.ToString() ?? "" })
             .Concat(dx.Us.Select(c => new { Richtung = "Up", Typ = c.Type, Frequenz = c.Frequency, Modulation = c.Modulation, Pegel = c.Power?.ToString("0.#") ?? "", Qualität = "", Fehler = "" })).ToList();
         var grid = new DataGrid { ItemsSource = rows, MaxHeight = 320, AutoGenerateColumns = true, IsReadOnly = true };
-        InetPanel.Children.Add(new Border { Style = (Style)FindResource("CardBorder"), Padding = new Thickness(14), Child = grid });
+        InetPanel.Children.Add(new Border { Style = (Style)FindResource("CardBorder"), Padding = new Thickness(14), Child = grid, Margin = new Thickness(0, 0, 0, 12) });
+        AddCableHistory();
+    }
+
+    int _cableRange;
+
+    /// <summary>Verlauf des Kabelsignals: belegt Störungen mit Uhrzeit (z. B. für den Kabelanbieter).</summary>
+    void AddCableHistory()
+    {
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var combo = new ComboBox { Width = 140, SelectedIndex = _cableRange };
+        foreach (var t in new[] { "Letzte 24 Stunden", "Letzte 7 Tage", "Letzte 30 Tage" }) combo.Items.Add(t);
+        DockPanel.SetDock(combo, Dock.Right); head.Children.Add(combo);
+        head.Children.Add(new TextBlock { Text = "Verlauf Kabelsignal", FontWeight = FontWeights.SemiBold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
+        var p = new StackPanel();
+        p.Children.Add(head);
+        var charts = new List<(Canvas cv, Action draw)>();
+        void Chart(string title, Action<Canvas, TimeSpan> draw)
+        {
+            p.Children.Add(new TextBlock { Text = title, Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 8, 0, 2), FontSize = 12 });
+            var cv = new Canvas { Height = 130, Background = Brushes.White };
+            TimeSpan Span() => _cableRange == 1 ? TimeSpan.FromDays(7) : _cableRange == 2 ? TimeSpan.FromDays(30) : TimeSpan.FromHours(24);
+            cv.SizeChanged += (_, _) => draw(cv, Span());
+            charts.Add((cv, () => draw(cv, Span())));
+            p.Children.Add(cv);
+        }
+        Chart("Downstream-Pegel in dBmV (niedrigster und höchster Kanal)", (cv, s) =>
+            History.DrawSeries(cv, s, "dBmV", false, (x => x.DsMin, "#2563EB", "min"), (x => x.DsMax, "#0D9488", "max")));
+        Chart("Upstream-Pegel in dBmV (höchster Kanal)", (cv, s) =>
+            History.DrawSeries(cv, s, "dBmV", false, (x => x.UsMax, "#CA8A04", "max")));
+        Chart("Signalqualität in dB (schlechtester Kanal, höher = besser)", (cv, s) =>
+            History.DrawSeries(cv, s, "dB", false, (x => x.Mer, "#7C3AED", "min")));
+        Chart("Neue nicht korrigierbare Fehler je Messung (Anstiege = Störungen)", (cv, s) =>
+            History.DrawSeries(cv, s, "", true, (x => x.Uncorr is long u ? u : null, "#DC2626", "Fehler")));
+        Chart("Datenrate in Mbit/s (Empfang / Senden, Momentwert)", (cv, s) =>
+            History.DrawSeries(cv, s, "Mbit/s", false, (x => x.Down is long d ? d * 8 / 1e6 : null, "#2563EB", "Empf."), (x => x.Up is long u ? u * 8 / 1e6 : null, "#F97316", "Senden")));
+        combo.SelectionChanged += (_, _) => { _cableRange = combo.SelectedIndex; foreach (var (_, d) in charts) d(); };
+        InetPanel.Children.Add(new Border { Style = (Style)FindResource("CardBorder"), Padding = new Thickness(16), Child = p });
     }
 
     // ================= Verlauf =================
@@ -167,8 +227,10 @@ public partial class MainWindow
         History.DrawChart(HistChart, span);
         var names = _netAll.Where(d => d.Key.Length > 0).GroupBy(d => d.Key).ToDictionary(g => g.Key, g => g.First().DisplayName);
         foreach (var s in _zigAll) names[s.Key] = s.DisplayName;
+        var imp = new HashSet<string>(_netAll.Where(d => d.IsImportant).Select(d => d.Key).Concat(_zigAll.Where(s => s.IsImportant).Select(s => s.Key)));
+        foreach (var k in imp) if (names.ContainsKey(k)) names[k] = "★ " + names[k];
         HistList.Children.Clear();
-        var list = History.Compute(span, names);
+        var list = History.Compute(span, names).OrderByDescending(a => imp.Contains(a.Key)).ToList();
         int n = History.All.Count(s => s.T >= DateTime.Now - span);
         HistNote.Text = n == 0 ? "Der Verlauf füllt sich mit jeder Aktualisierung (alle 5 Minuten, solange die App läuft – auch im Infobereich)."
             : $"{n} Messpunkte · grün = online, grau = offline, leer = App war nicht aktiv. Sortiert nach geringster Verfügbarkeit.";
@@ -206,6 +268,13 @@ public partial class MainWindow
         ReapplyMeta();
     }
 
+    void ToggleImportant(string key)
+    {
+        var m = MetaStore.Get(key);
+        MetaStore.SetInfo(key, m.Alias, m.Room, m.Note, !m.Important);
+        ReapplyMeta();
+    }
+
     bool NeedClient()
     {
         if (_client != null) return true;
@@ -229,6 +298,7 @@ public partial class MainWindow
         {
             info.Actions.Add(("✎ Bearbeiten", () => { EditMeta(d.Key, d.DisplayName, d.Name.Length > 0 ? d.Name : d.Ip); return Task.CompletedTask; }));
             if (d.IsNew) info.Actions.Add(("✓ Als bekannt markieren", () => { MetaStore.MarkKnown(d.Key); ReapplyMeta(); return Task.CompletedTask; }));
+            info.Actions.Add((d.IsImportant ? "☆ Nicht mehr wichtig" : "★ Als wichtig markieren", () => { ToggleImportant(d.Key); return Task.CompletedTask; }));
             info.Actions.Add(("🔍 Identifizieren", async () =>
             {
                 DetailStatus.Text = "Prüfe …";
@@ -260,6 +330,7 @@ public partial class MainWindow
         {
             info.Actions.Add(("✎ Bearbeiten", () => { EditMeta(s.Key, s.DisplayName, s.Name); return Task.CompletedTask; }));
             if (s.IsNew) info.Actions.Add(("✓ Als bekannt markieren", () => { MetaStore.MarkKnown(s.Key); ReapplyMeta(); return Task.CompletedTask; }));
+            info.Actions.Add((s.IsImportant ? "☆ Nicht mehr wichtig" : "★ Als wichtig markieren", () => { ToggleImportant(s.Key); return Task.CompletedTask; }));
             if (s.HasSwitch && s.IsPresent)
             {
                 bool on = s.SwitchOn == true;
@@ -288,6 +359,170 @@ public partial class MainWindow
                 })));
             }
         }
+    }
+
+    // ================= Navigation & Raumplan =================
+    PlanView? _plan;
+
+    void InitPlan()
+    {
+        _plan = new PlanView { OwnerWindow = this };
+        _plan.ShowKey = key =>
+        {
+            var d = _netAll.FirstOrDefault(x => x.Key == key);
+            if (d != null) { ShowDetail(DetailBuilder.FromNet(d, _shareAll)); return; }
+            var s = _zigAll.FirstOrDefault(x => x.Key == key);
+            if (s != null) ShowDetail(DetailBuilder.FromSmart(s));
+        };
+        PlanHost.Content = _plan;
+    }
+
+    void Nav_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton rb && rb.Tag is string name && FindName(name) is TabItem t && Tabs != null) Tabs.SelectedItem = t;
+    }
+
+    void SelectTab(string name)
+    {
+        if (FindName(name) is TabItem t) Tabs.SelectedItem = t;
+    }
+
+    void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (e.OriginalSource != Tabs) return;                    // nur das TabControl selbst, nicht Combos/Listen darin
+        var name = (Tabs.SelectedItem as TabItem)?.Name;
+        foreach (var rb in new[] { NavMap, NavPlan, NavNet, NavZig, NavInet, NavHist, NavAna, NavDrive })
+            if ((string?)rb.Tag == name && rb.IsChecked != true) rb.IsChecked = true;
+        // Kennzahlen nur dort, wo sie nützen; mehr Platz für Plan, Diagramme und Analyse
+        StatRow.Visibility = name is "MapTab" or "NetTab" or "ZigTab" ? Visibility.Visible : Visibility.Collapsed;
+        if (name == "PlanTab") _plan?.Redraw();
+    }
+
+    void UpdatePlan() => _plan?.Update(_netAll, _zigAll, _mapRoot);
+
+    /// <summary>Demo: einfachen Grundriss zeichnen und mit Beispielpositionen laden.</summary>
+    void LoadDemoPlan()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "FritzNetMonitor-demoplan.png");
+        const int W = 1400, H = 840;
+        var dv = new DrawingVisual();
+        using (var dc = dv.RenderOpen())
+        {
+            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, W, H));
+            var wall = new Pen(new SolidColorBrush(Color.FromRgb(55, 65, 81)), 7);
+            var thin = new Pen(new SolidColorBrush(Color.FromRgb(107, 114, 128)), 4);
+            dc.DrawRectangle(null, wall, new Rect(30, 30, W - 60, H - 60));
+            dc.DrawLine(thin, new Point(560, 30), new Point(560, 330)); dc.DrawLine(thin, new Point(560, 420), new Point(560, H - 30));
+            dc.DrawLine(thin, new Point(30, 440), new Point(380, 440)); dc.DrawLine(thin, new Point(450, 440), new Point(560, 440));
+            dc.DrawLine(thin, new Point(900, 30), new Point(900, 250)); dc.DrawLine(thin, new Point(900, 340), new Point(900, 560));
+            dc.DrawLine(thin, new Point(560, 560), new Point(W - 30, 560));
+            void Lbl(string t, double x, double y) => dc.DrawText(new FormattedText(t, System.Globalization.CultureInfo.GetCultureInfo("de-DE"), FlowDirection.LeftToRight,
+                new Typeface("Segoe UI"), 22, new SolidColorBrush(Color.FromRgb(156, 163, 175)), 1.0), new Point(x, y));
+            Lbl("Büro", 1100, 60); Lbl("Küche", 640, 60); Lbl("Wohnzimmer", 150, 60); Lbl("Flur", 640, 590); Lbl("Schlafen", 150, 480); Lbl("Bad", 1060, 600);
+        }
+        var rtb = new RenderTargetBitmap(W, H, 96, 96, PixelFormats.Pbgra32); rtb.Render(dv);
+        var enc = new PngBitmapEncoder(); enc.Frames.Add(BitmapFrame.Create(rtb));
+        using (var fs = File.Create(path)) enc.Save(fs);
+        _plan?.LoadDemoFloor(path);
+    }
+
+    // ================= Mini-Widget =================
+    WidgetWindow? _widget;
+
+    void Widget_Click(object sender, RoutedEventArgs e)
+    {
+        if (_widget != null) { _widget.Close(); return; }
+        OpenWidget();
+    }
+
+    void OpenWidget()
+    {
+        _widget = new WidgetWindow
+        {
+            OpenMain = () => { Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Maximized; Activate(); },
+        };
+        _widget.Closed2 = () => { _widget = null; AppSettingsStore.Current.WidgetOpen = false; AppSettingsStore.Save(); };
+        AppSettingsStore.Current.WidgetOpen = true; AppSettingsStore.Save();
+        _widget.Show();
+        UpdateWidget();
+    }
+
+    void UpdateWidget()
+    {
+        _widget?.UpdateData(_netAll.Count(d => d.IsOnline), _netAll.Count(d => !d.IsOnline), _wan,
+            _netAll.Where(d => !d.IsOnline && d.IsImportant).Select(d => d.DisplayName).ToList(), DateTime.Now);
+    }
+
+    // ================= Hilfe =================
+    void Help_Click(object sender, RoutedEventArgs e) => ShowHelp();
+
+    /// <summary>Hilfe-Seite aus der Exe in den Temp-Ordner schreiben und im Standardbrowser öffnen.</summary>
+    void ShowHelp(string anchor = "")
+    {
+        try
+        {
+            using var s = typeof(MainWindow).Assembly.GetManifestResourceStream("Hilfe.html");
+            if (s == null) { MessageBox.Show(this, "Die Hilfedatei ist in dieser Version nicht enthalten."); return; }
+            var dir = Path.Combine(Path.GetTempPath(), "FritzNetMonitor"); Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, "Hilfe.html");
+            using (var f = File.Create(file)) s.CopyTo(f);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file + (anchor.Length > 0 ? "#" + anchor : "")) { UseShellExecute = true });
+        }
+        catch (Exception ex) { MessageBox.Show(this, "Hilfe konnte nicht geöffnet werden: " + ex.Message); }
+    }
+
+    // ================= Mehrere FRITZ!Boxen =================
+    void Box_Click(object sender, RoutedEventArgs e)
+    {
+        var m = new ContextMenu { PlacementTarget = BoxButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        string cur = AppEnv.Profile.Length == 0 ? "Standard" : AppEnv.Profile;
+        m.Items.Add(new MenuItem { Header = "Aktuell: " + cur + " (" + _host + ")", IsEnabled = false });
+        m.Items.Add(new Separator());
+        if (AppEnv.Profile.Length > 0)
+        { var mi = new MenuItem { Header = "Standard-Box öffnen" }; mi.Click += (_, _) => Profiles.Open(""); m.Items.Add(mi); }
+        foreach (var p in Profiles.Load().Where(x => !x.Equals(AppEnv.Profile, StringComparison.OrdinalIgnoreCase)))
+        { var name = p; var mi = new MenuItem { Header = name + " öffnen" }; mi.Click += (_, _) => Profiles.Open(name); m.Items.Add(mi); }
+        m.Items.Add(new Separator());
+        var add = new MenuItem { Header = "Weitere FRITZ!Box hinzufügen …" };
+        add.Click += (_, _) =>
+        {
+            var name = Prompt.Ask(this, "Weitere FRITZ!Box", "Name für die neue Box (z. B. Büro oder Ferienhaus):", "");
+            if (string.IsNullOrWhiteSpace(name)) return;
+            name = new string(name.Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').ToArray()).Trim();
+            if (name.Length == 0) return;
+            Profiles.Add(name); Profiles.Open(name);
+        };
+        m.Items.Add(add);
+        if (AppEnv.Profile.Length > 0)
+        {
+            var rm = new MenuItem { Header = "Dieses Profil aus der Liste entfernen" };
+            rm.Click += (_, _) =>
+            {
+                if (!Confirm($"Profil „{AppEnv.Profile}“ aus der Liste entfernen?\n\nDie gespeicherten Daten bleiben auf dem PC erhalten und können im Ordner %AppData%\\FritzNetMonitor\\profiles gelöscht werden.")) return;
+                Profiles.Remove(AppEnv.Profile);
+            };
+            m.Items.Add(rm);
+        }
+        m.IsOpen = true;
+    }
+
+    // ================= Wochenbericht =================
+    void AutoReportIfDue()
+    {
+        var s = AppSettingsStore.Current;
+        if (_demo || !s.AutoReport) return;
+        if (s.LastReport == default) { s.LastReport = DateTime.Now; AppSettingsStore.Save(); return; }   // erster Start: Zeitraum beginnt jetzt
+        if (DateTime.Now - s.LastReport < TimeSpan.FromDays(7)) return;
+        try
+        {
+            var dir = s.ReportDir.Length > 0 ? s.ReportDir : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "FritzNetMonitor-Berichte");
+            Directory.CreateDirectory(dir);
+            var file = Path.Combine(dir, $"Netzwerkbericht_{(AppEnv.Profile.Length > 0 ? AppEnv.Profile + "_" : "")}{DateTime.Now:yyyyMMdd}.html");
+            WriteHtml(file);
+            s.LastReport = DateTime.Now; AppSettingsStore.Save();
+            Tray.Notify("Wochenbericht gespeichert", file);
+        }
+        catch (Exception ex) { AppEnv.Log("Wochenbericht: " + ex.Message); }
     }
 
     // ================= Einstellungen =================

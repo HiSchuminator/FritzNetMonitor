@@ -16,11 +16,97 @@
             <Setter Property="FontSize" Value="30"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
+        <!-- Seitenleiste -->
+        <Style x:Key="NavBtn" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="nav"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" CornerRadius="8" Padding="12,9" Margin="0,1" Background="Transparent">
+                            <ContentPresenter x:Name="Cp" TextElement.FontWeight="SemiBold"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#F1F5F9"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#EAF1FF"/>
+                                <Setter TargetName="Cp" Property="TextElement.Foreground" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="NavHead" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="12,16,0,4"/>
+        </Style>
+        <Style x:Key="SideBtn" TargetType="Button">
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="8" Padding="12,7" Margin="0,1" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Left" TextElement.FontWeight="SemiBold"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#F1F5F9"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Grid>
         <!-- ================= Hauptansicht ================= -->
-        <Grid x:Name="MainView" Visibility="Collapsed" Margin="24,20,24,0">
+        <Grid x:Name="MainView" Visibility="Collapsed">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="208"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Seitenleiste -->
+        <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="12,18,12,14">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,6">
+                    <Border Width="34" Height="34" CornerRadius="10" Background="{StaticResource Accent}" Margin="0,0,10,0">
+                        <TextBlock Text="◉" Foreground="White" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="FritzNetMonitor" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Border Height="1" Background="{StaticResource Line}" Margin="0,8,0,6"/>
+                    <Button x:Name="BoxButton" Content="📡  Box ▾" Style="{StaticResource SideBtn}" Click="Box_Click" ToolTip="Zwischen mehreren FRITZ!Boxen wechseln"/>
+                    <Button Content="🖼  Widget" Style="{StaticResource SideBtn}" Click="Widget_Click" ToolTip="Kleines schwebendes Fenster mit dem Wichtigsten"/>
+                    <Button x:Name="SecurityButton" Content="🔓  Sicherheit" Style="{StaticResource SideBtn}" Click="Security_Click"/>
+                    <Button Content="?  Hilfe" Style="{StaticResource SideBtn}" Click="Help_Click" ToolTip="Hilfe (F1)"/>
+                    <Button Content="⎋  Abmelden" Style="{StaticResource SideBtn}" Click="Logout_Click"/>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <TextBlock Text="ÜBERSICHT" Style="{StaticResource NavHead}"/>
+                        <RadioButton x:Name="NavMap" Tag="MapTab" Style="{StaticResource NavBtn}" Content="🗺  Netzwerk-Karte" IsChecked="True" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavPlan" Tag="PlanTab" Style="{StaticResource NavBtn}" Content="🏠  Raumplan" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavNet" Tag="NetTab" Style="{StaticResource NavBtn}" Content="💻  Geräte" Checked="Nav_Checked"/>
+                        <TextBlock Text="SMART HOME" Style="{StaticResource NavHead}"/>
+                        <RadioButton x:Name="NavZig" Tag="ZigTab" Style="{StaticResource NavBtn}" Content="💡  Zigbee / Smart Home" Checked="Nav_Checked"/>
+                        <TextBlock Text="INTERNET" Style="{StaticResource NavHead}"/>
+                        <RadioButton x:Name="NavInet" Tag="InetTab" Style="{StaticResource NavBtn}" Content="🌐  Internet &amp; Kabel" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavHist" Tag="HistTab" Style="{StaticResource NavBtn}" Content="📈  Verlauf" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavAna" Tag="AnalysisTab" Style="{StaticResource NavBtn}" Content="🔎  Analyse" Checked="Nav_Checked"/>
+                        <TextBlock Text="WEITERES" Style="{StaticResource NavHead}"/>
+                        <RadioButton x:Name="NavDrive" Tag="DriveTab" Style="{StaticResource NavBtn}" Content="🗄  Laufwerke" Checked="Nav_Checked"/>
+                    </StackPanel>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+
+        <Grid x:Name="MainBody" Grid.Column="1" Margin="24,20,24,0">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -31,7 +117,6 @@
             <!-- Kopfzeile -->
             <DockPanel Grid.Row="0" Margin="0,0,0,18">
                 <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="⟳   Jetzt aktualisieren" Click="Refresh_Click"/>
-                <Button x:Name="SecurityButton" DockPanel.Dock="Right" Content="🔓  Sicherheit" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Security_Click"/>
                 <Button DockPanel.Dock="Right" Content="⚙  Einstellungen" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Settings_Click"/>
                 <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="⭳  Export" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Export_Click">
                     <Button.ContextMenu>
@@ -42,11 +127,7 @@
                         </ContextMenu>
                     </Button.ContextMenu>
                 </Button>
-                <Button DockPanel.Dock="Right" Content="Abmelden" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Logout_Click"/>
                 <StackPanel Orientation="Horizontal">
-                    <Border Width="42" Height="42" CornerRadius="12" Background="{StaticResource Accent}" Margin="0,0,14,0">
-                        <TextBlock Text="◉" Foreground="White" FontSize="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="TitleText" Text="Netzwerkübersicht" FontSize="22" FontWeight="SemiBold"/>
                         <TextBlock x:Name="SubText" Foreground="{StaticResource Muted}"/>
@@ -55,7 +136,7 @@
             </DockPanel>
 
             <!-- Kennzahlen -->
-            <UniformGrid Grid.Row="1" Rows="1" Margin="-6,0,-6,14">
+            <UniformGrid x:Name="StatRow" Grid.Row="1" Rows="1" Margin="-6,0,-6,14">
                 <Border Style="{StaticResource CardBorder}" Margin="6" Padding="18,14">
                     <StackPanel><TextBlock Text="Netzwerk · online" Style="{StaticResource StatLabel}"/>
                         <TextBlock x:Name="StatOnline" Text="–" Style="{StaticResource StatValue}" Foreground="#16A34A"/></StackPanel></Border>
@@ -76,7 +157,16 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TabControl Grid.Column="0">
+            <TabControl x:Name="Tabs" Grid.Column="0" SelectionChanged="Tabs_SelectionChanged">
+                <TabControl.Resources>
+                    <Style TargetType="TabItem"><Setter Property="Visibility" Value="Collapsed"/></Style>
+                </TabControl.Resources>
+                <!-- Raumplan -->
+                <TabItem x:Name="PlanTab" Header="Raumplan">
+                    <Border Style="{StaticResource CardBorder}" Margin="0,4,0,0" Padding="14,0,14,12">
+                        <ContentControl x:Name="PlanHost"/>
+                    </Border>
+                </TabItem>
                 <!-- Netzwerk-Karte -->
                 <TabItem x:Name="MapTab" Header="Netzwerk-Karte">
                     <Border Style="{StaticResource CardBorder}" Margin="0,8,0,0" Padding="0">
@@ -193,6 +283,13 @@
                     </Border>
                 </TabItem>
 
+                <!-- Analyse: WLAN + Sicherheit -->
+                <TabItem x:Name="AnalysisTab" Header="Analyse">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
+                        <StackPanel x:Name="AnalysisPanel" Margin="0,0,4,12"/>
+                    </ScrollViewer>
+                </TabItem>
+
                 <!-- Laufwerke -->
                 <TabItem x:Name="DriveTab" Header="Laufwerke">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,8,0,0">
@@ -259,6 +356,7 @@
                     <TextBlock x:Name="NextUpdate" Foreground="{StaticResource Muted}" Margin="8,0,0,0"/>
                 </StackPanel>
             </DockPanel>
+        </Grid>
         </Grid>
 
         <!-- ================= Anmeldung ================= -->

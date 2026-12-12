@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>FritzNetMonitor – Hilfe</title>
+<style>
+:root{--ac:#2563EB;--mu:#6B7280;--ln:#E4E8F0;--bg:#F5F7FB}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.6 "Segoe UI",Arial,sans-serif;color:#111827;background:var(--bg)}
+.wrap{display:flex;max-width:1180px;margin:0 auto}
+nav{position:sticky;top:0;align-self:flex-start;height:100vh;overflow:auto;width:260px;padding:28px 16px;border-right:1px solid var(--ln);background:#fff}
+nav h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);margin:18px 0 6px}
+nav a{display:block;padding:4px 8px;border-radius:6px;color:#1F2937;text-decoration:none;font-size:14px}
+nav a:hover{background:#EFF6FF;color:var(--ac)}
+main{flex:1;padding:34px 44px 80px;min-width:0}
+h1{margin:0 0 4px;font-size:30px}
+h2.sec{margin:46px 0 8px;padding-top:12px;border-top:1px solid var(--ln);font-size:23px}
+h3{margin:24px 0 6px;font-size:17px}
+p.lead{color:var(--mu);margin-top:0}
+.card{background:#fff;border:1px solid var(--ln);border-radius:12px;padding:14px 20px;margin:12px 0}
+.tip{background:#EFF6FF;border-left:4px solid var(--ac);padding:10px 16px;border-radius:6px;margin:12px 0}
+.warn{background:#FFFBEB;border-left:4px solid #F59E0B;padding:10px 16px;border-radius:6px;margin:12px 0}
+code,kbd{background:#F3F4F6;border:1px solid var(--ln);border-radius:5px;padding:1px 6px;font-size:13px}
+table{border-collapse:collapse;width:100%;background:#fff;border:1px solid var(--ln);margin:10px 0}
+th,td{padding:7px 10px;border-bottom:1px solid #F0F1F4;text-align:left;vertical-align:top;font-size:14px}
+th{background:#F9FAFB}
+ol,ul{padding-left:22px}
+li{margin:3px 0}
+.sw{display:inline-block;width:26px;height:0;border-top-width:3px;border-top-color:#000;vertical-align:middle;margin-right:6px}
+@media(max-width:820px){nav{display:none}main{padding:22px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <strong>FritzNetMonitor</strong>
+  <h2>Start</h2>
+  <a href="#start">Erste Schritte</a><a href="#fritz">FRITZ!Box vorbereiten</a><a href="#login">Anmelden &amp; Kennwörter</a><a href="#ueberblick">Fensteraufbau</a>
+  <h2>Funktionen</h2>
+  <a href="#karte">Netzwerk-Karte</a><a href="#raumplan">Raumplan</a><a href="#geraete">Netzwerkgeräte</a><a href="#detail">Detailfenster</a><a href="#meta">Eigene Namen &amp; Räume</a>
+  <a href="#neu">Neue Geräte</a><a href="#ident">Gerät identifizieren</a><a href="#smart">Smart Home / Zigbee</a><a href="#steuern">Schalten &amp; Steuern</a>
+  <a href="#internet">Internet &amp; Kabel</a><a href="#verlauf">Verlauf</a><a href="#analyse">Analyse (WLAN, Sicherheit)</a><a href="#laufwerke">Laufwerke &amp; Freigaben</a>
+  <h2>Komfort</h2>
+  <a href="#meldungen">Meldungen &amp; Infobereich</a><a href="#widget">Widget</a><a href="#export">Export &amp; Bericht</a><a href="#boxen">Mehrere Boxen</a><a href="#einstellungen">Einstellungen</a>
+  <h2>Hilfe</h2>
+  <a href="#sicherheit">Sicherheit &amp; Datenschutz</a><a href="#problem">Fehlerbehebung</a><a href="#kommando">Kommandozeile</a><a href="#dateien">Dateien &amp; Ordner</a>
+</nav>
+<main>
+<h1>FritzNetMonitor – Hilfe</h1>
+<p class="lead">Netzwerkübersicht für Ihre FRITZ!Box: Geräte, Status, Karte, Smart Home, Internet, Verlauf und mehr. Taste <kbd>F1</kbd> öffnet diese Seite jederzeit.</p>
+
+<h2 class="sec" id="start">Erste Schritte</h2>
+<ol>
+<li>Die FRITZ!Box vorbereiten (nächster Abschnitt, einmalig).</li>
+<li>FritzNetMonitor starten. Die Adresse steht standardmäßig auf <code>fritz.box</code>, der Benutzer wird vorgeschlagen.</li>
+<li>Kennwort eingeben und <b>Verbinden</b> klicken. Mit „Anmeldedaten merken“ muss das nur einmal geschehen.</li>
+<li>Nach wenigen Sekunden erscheinen die Kennzahlen oben und die Netzwerk-Karte. Danach aktualisiert sich alles alle 5 Minuten selbst; <b>Jetzt aktualisieren</b> startet sofort.</li>
+</ol>
+<div class="tip">Die App startet immer im Vollbild. <kbd>F11</kbd> schaltet den echten Vollbildmodus ein/aus (mit <kbd>Esc</kbd> zurück). Die Darstellung passt sich beim Verändern der Fenstergröße automatisch an.</div>
+
+<h2 class="sec" id="fritz">FRITZ!Box vorbereiten</h2>
+<p>In der Benutzeroberfläche der FRITZ!Box (Browser, <code>fritz.box</code>):</p>
+<ol>
+<li><b>Heimnetz → Netzwerk → Netzwerkeinstellungen → Weitere Einstellungen</b>: Haken bei <b>Zugriff für Anwendungen zulassen</b> (TR-064) setzen.</li>
+<li><b>System → FRITZ!Box-Benutzer</b>: Einen Benutzer mit Kennwort verwenden, der die Rechte <b>FRITZ!Box Einstellungen</b> und für Smart-Home-Funktionen <b>Smart Home</b> hat. Ein eigener Benutzer nur für die App ist empfehlenswert.</li>
+</ol>
+<div class="warn">Ohne „Zugriff für Anwendungen“ meldet die App <i>„TR-064 verweigert den Zugriff“</i>. Ohne das Recht „Smart Home“ bleibt der Smart-Home-Tab leer bzw. zeigt einen Hinweis.</div>
+
+<h2 class="sec" id="login">Anmelden &amp; Kennwörter</h2>
+<table>
+<tr><th>Thema</th><th>So funktioniert es</th></tr>
+<tr><td>Speicherort</td><td>Kennwörter liegen im <b>Windows-Tresor</b> (Anmeldeinformationsverwaltung), nicht im Klartext in einer Datei.</td></tr>
+<tr><td>Master-Kennwort</td><td>Über <b>Sicherheit</b> in der Kopfzeile lässt sich ein Master-Kennwort setzen, ändern oder entfernen (mindestens 8 Zeichen). Dann werden alle gespeicherten Kennwörter zusätzlich mit AES-256 verschlüsselt und beim Start abgefragt. Wer das Master-Kennwort vergisst, kann alles zurücksetzen („Vergessen …“) und muss die Kennwörter neu eingeben.</td></tr>
+<tr><td>Abmelden</td><td>Entfernt die gespeicherte FRITZ!Box-Anmeldung. Gerätezugangsdaten für Freigaben bleiben erhalten.</td></tr>
+</table>
+
+<h2 class="sec" id="ueberblick">Fensteraufbau</h2>
+<ul>
+<li><b>Seitenleiste links:</b> die Bereiche <i>Netzwerk-Karte, Raumplan, Geräte, Zigbee / Smart Home, Internet &amp; Kabel, Verlauf, Analyse, Laufwerke</i>. Unten in der Seitenleiste: Box (Wechsel zwischen FRITZ!Boxen), Widget, Sicherheit, Hilfe, Abmelden.</li>
+<li><b>Kopfzeile:</b> Export, Einstellungen, Jetzt aktualisieren. Darunter steht der Verbindungsstatus.</li>
+<li><b>Kennzahlen:</b> Geräte online/offline, Zigbee verbunden/mit Problemen – sichtbar in Karte, Geräte und Smart Home; in den übrigen Bereichen ausgeblendet, damit mehr Platz bleibt.</li>
+<li><b>Detailfenster</b> rechts: öffnet sich, wenn Sie ein Gerät anklicken.</li>
+<li><b>Fußzeile:</b> Zeitpunkt der letzten Aktualisierung und Countdown bis zur nächsten.</li>
+</ul>
+
+<h2 class="sec" id="karte">Netzwerk-Karte</h2>
+<p>Zeigt das Heimnetz wie das Mesh der FRITZ!Box: links die FRITZ!Box, daneben Repeater, Powerline-Adapter und die Geräte, gruppiert nach Verbindungsart.</p>
+<h3>Linien und Farben</h3>
+<table>
+<tr><th>Verbindung</th><th>Darstellung</th></tr>
+<tr><td>LAN</td><td>blaue durchgehende Linie</td></tr>
+<tr><td>WLAN</td><td>grüne gestrichelte Linie</td></tr>
+<tr><td>Powerline</td><td>gelbe gestrichelte Linie</td></tr>
+<tr><td>Zigbee / DECT</td><td>violette / orange gepunktete Linie</td></tr>
+<tr><td>Offline, Sonstige</td><td>graue gestrichelte Linie</td></tr>
+</table>
+<p>Die Legende oben links zeigt nur die Arten, die gerade vorkommen. <b>Unbekannte Verbindungsarten</b> (z. B. nach einem Wechsel der Box) bekommen automatisch einen eigenen Namen, eine eigene Farbe und einen eigenen Linienstil.</p>
+<h3>Bedienung</h3>
+<ul>
+<li><b>Karte anklicken:</b> öffnet das Detailfenster; die Karte wird hervorgehoben.</li>
+<li><b>Zoom:</b> Tasten <b>−</b> / <b>+</b>, <kbd>Strg</kbd> + Mausrad, <b>Einpassen</b> passt alles ins Fenster.</li>
+<li><b>Offline-Geräte</b>: Häkchen blendet nicht verbundene Geräte ein.</li>
+<li><b>Orange Umrandung</b> = neues, noch nicht bestätigtes Gerät. <b>Grauer Punkt</b> = offline, <b>gelber Punkt</b> = Warnung (z. B. Batterie schwach), <b>grüner Punkt</b> = in Ordnung.</li>
+<li>Lange Namen werden umbrochen und nie mit „…“ abgeschnitten.</li>
+</ul>
+
+<h2 class="sec" id="raumplan">Raumplan</h2>
+<p>Legen Sie Ihren Grundriss als Bild hinter das Netzwerk: Geräte werden an ihrem echten Standort gezeigt, mit Verbindungslinien und WLAN-Stärke.</p>
+<h3>Einrichten</h3>
+<ol>
+<li><b>＋ Plan laden</b>: Bild des Grundrisses wählen (PNG/JPG, auch ein Foto oder eine Skizze) und benennen, z. B. „Erdgeschoss“. Mehrere Pläne (Etagen) sind möglich; Umschalten über die Auswahlliste, ✎ benennt um, 🗑 entfernt.</li>
+<li>Links stehen die <b>noch nicht platzierten Geräte</b>. Gerät anklicken, dann auf die passende Stelle im Plan klicken.</li>
+<li>Platzierte Geräte lassen sich mit der Maus <b>verschieben</b>; Position wird automatisch gespeichert. Ein Klick öffnet das Detailfenster, Rechtsklick → „Vom Plan entfernen“.</li>
+</ol>
+<h3>Was der Plan zeigt</h3>
+<ul>
+<li><b>Verbindungen:</b> Linien wie in der Netzwerk-Karte (LAN blau, WLAN grün gestrichelt, Powerline gelb …) zwischen den platzierten Geräten.</li>
+<li><b>WLAN-Kreise:</b> Kreis um ein WLAN-Gerät, grün ab 70 %, gelb ab 40 %, sonst rot, mit der Prozentzahl. Gemessen wird, wie stark die FRITZ!Box das Gerät empfängt – der Kreis ist ein Qualitätsindikator, <b>kein</b> Funkradius.</li>
+<li><b>Namen</b> ein/aus, <b>Verbindungen</b> ein/aus, <b>Heatmap</b> ein/aus.</li>
+</ul>
+<h3>Maßstab</h3>
+<p><b>📏 Maßstab</b>: zwei Punkte im Plan anklicken, deren Abstand Sie kennen (z. B. eine Wandlänge), und die Länge in Metern eingeben. Danach zeigen die Verbindungslinien Entfernungen in Metern. Praktisch, um zu prüfen, wie weit ein Repeater von der Box entfernt ist.</p>
+<h3>WLAN-Heatmap durch Messpunkte</h3>
+<ol>
+<li>Laptop per WLAN verbinden, <b>📶 Messen</b> wählen.</li>
+<li>An eine Stelle in der Wohnung gehen und dort denselben Punkt im Plan anklicken. Die Signalstärke <b>dieses PCs</b> wird gemessen und als Punkt gespeichert.</li>
+<li>Weitere Stellen wiederholen (je Raum 1–2 Punkte genügen). Mit <kbd>Esc</kbd> beenden.</li>
+</ol>
+<p>Aus den Messpunkten wird eine Heatmap berechnet: <b>grün</b> = gutes, <b>rot</b> = schwaches Signal. Bereiche weit entfernt von Messpunkten bleiben unkoloriert. So finden Sie Funklöcher und den besten Standort für einen Repeater. „Messpunkte löschen“ setzt zurück. Hinweis: Die Messung gilt für das WLAN-Netz, mit dem der PC gerade verbunden ist; Wände, Möbel und Tageszeit beeinflussen sie.</p>
+<p><b>⭳ Bild</b> speichert den Plan samt Geräten, Linien, Kreisen und Heatmap als PNG.</p>
+<div class="tip">Pläne und Positionen liegen lokal in <code>%AppData%\FritzNetMonitor\plan.json</code> und <code>plans\</code>.</div>
+
+<h2 class="sec" id="geraete">Netzwerkgeräte</h2>
+<p>Tabelle aller bekannten Geräte mit Status, Name, Raum, IP, MAC, Verbindung, WLAN-Signal und -Band, Dateifreigabe und Hinweis („Neu“, „Gastnetz“, „Wichtig“).</p>
+<ul>
+<li><b>Filter:</b> Suche nach Name, eigenem Namen, Raum, IP oder MAC. <b>Nur online</b> blendet Offline-Geräte aus.</li>
+<li><b>Klick auf eine Zeile</b> öffnet das Detailfenster. <b>Doppelklick</b> öffnet die Zugangsdaten für Dateifreigaben des Geräts.</li>
+<li><b>Rechtsklick:</b> „Name / Raum / Notiz bearbeiten …“ und „Zugangsdaten für Freigaben …“.</li>
+<li>Spaltenköpfe anklicken sortiert.</li>
+</ul>
+
+<h2 class="sec" id="detail">Detailfenster</h2>
+<p>Zeigt alles, was die App zu einem Gerät weiß: Eigene Angaben, Allgemein, Netzwerk (IP, MAC, Adressvergabe, Lease), Verbindung, WLAN (SSID, Band, Signalstärke, Datenrate), Identifikation, Internet &amp; Updates, Freigaben und – bei Mesh-Geräten – Topologie (Rolle, verbunden mit, angeschlossene Geräte).</p>
+<ul>
+<li><b>Rechtsklick auf einen Wert</b> kopiert ihn in die Zwischenablage.</li>
+<li>Unter <b>Aktionen</b> stehen je nach Gerät: Bearbeiten, Als bekannt markieren, Als wichtig markieren, Identifizieren, Aufwecken (WoL), Internet sperren/erlauben, Ein-/Ausschalten, Temperatur setzen.</li>
+<li>Das Fenster bleibt bei jeder Aktualisierung offen und füllt sich mit frischen Daten. Mit <b>✕</b> schließen.</li>
+</ul>
+
+<h2 class="sec" id="meta">Eigene Namen, Räume und Notizen</h2>
+<ol>
+<li>Gerät auswählen → <b>✎ Bearbeiten</b> (oder Rechtsklick in der Liste).</li>
+<li>Eigenen Namen, Raum und Notiz eintragen; optional <b>★ Wichtiges Gerät</b> ankreuzen. <b>Speichern</b>.</li>
+</ol>
+<p>Der eigene Name erscheint in Karte, Listen, Suche, Verlauf und Meldungen. Der Originalname der FRITZ!Box bleibt unverändert; alles liegt nur lokal auf Ihrem PC.</p>
+<h3>Wichtige Geräte (★)</h3>
+<p>Sobald mindestens ein Gerät als wichtig markiert ist, gelten <b>Offline-Meldungen nur für wichtige Geräte</b> (z. B. NAS, Kamera). Wichtige Geräte stehen im Verlauf oben, und das Widget zeigt sie als „Offline“-Warnung.</p>
+
+<h2 class="sec" id="neu">Neue Geräte erkennen</h2>
+<p>Beim allerersten Start gelten alle vorhandenen Geräte als bekannt. Taucht später ein neues Gerät auf, wird es <b>orange umrandet</b>, in Listen mit „● Neu“ markiert, und die App meldet es (Einstellung „Neues, unbekanntes Gerät“).</p>
+<ul>
+<li><b>✓ Als bekannt markieren</b> im Detailfenster nimmt die Markierung weg. Auch das Bearbeiten (Name/Raum) gilt als „bekannt“.</li>
+<li><b>Einstellungen → Alle als bekannt markieren</b> bestätigt alle auf einmal.</li>
+</ul>
+
+<h2 class="sec" id="ident">Gerät identifizieren</h2>
+<p>Für unbekannte Geräte: im Detailfenster <b>🔍 Identifizieren</b>. Die App kombiniert mehrere Hinweise und nennt eine <b>Vermutung</b>:</p>
+<table>
+<tr><th>Hinweis</th><th>Bedeutung</th></tr>
+<tr><td>Hersteller (MAC)</td><td>Aus den ersten 3 Bytes der MAC-Adresse. Dazu wird <b>nur diese Herstellerkennung</b> an den Dienst <code>api.macvendors.com</code> gesendet, nie die vollständige MAC. Das Ergebnis wird lokal gemerkt. Offline entfällt dieser Punkt.</td></tr>
+<tr><td>Zufällige MAC</td><td>Smartphones und neuere PCs nutzen „private“ Adressen pro WLAN. Daraus lässt sich kein Hersteller ablesen.</td></tr>
+<tr><td>Name/Modell</td><td>Muster wie „iPhone“, „Galaxy“, „ESP_…“, „Echo“, „Drucker“.</td></tr>
+<tr><td>Offene Dienste</td><td>Kurzer Test typischer Ports: Drucker (9100/631), Kamera (554), NAS (5000/5001), Chromecast (8008/8009), Apple (7000/62078), Windows (445/3389), SSH/Telnet u. a.</td></tr>
+<tr><td>Weboberfläche, Rechnername</td><td>Titelzeile und Servername der Webseite des Geräts, Rückwärtsauflösung des Namens.</td></tr>
+</table>
+<div class="tip"><b>Praktischer Trick:</b> Gerät kurz ausschalten oder aus dem WLAN nehmen und sehen, welcher Eintrag auf „Offline“ springt.</div>
+<p>Die Prüfung läuft nur auf Knopfdruck und nur im eigenen Netz. Unter <b>Analyse</b> gibt es „Alle Online-Geräte prüfen“.</p>
+
+<h2 class="sec" id="smart">Smart Home / Zigbee</h2>
+<p>Zeigt alle an der FRITZ!Box angelernten Smart-Home-Geräte (DECT, Zigbee, HAN-FUN): Status, Name, Raum, Funk, Typ, Modell, Batterie und Messwerte (Temperatur, Luftfeuchte, Schaltzustand, Leistung).</p>
+<ul>
+<li>Steht dort <i>„Keine Smart-Home-Geräte angelernt“</i>, sind an der Box noch keine Geräte hinterlegt. Anlernen geschieht an der FRITZ!Box (<b>Smart Home → Geräte und Gruppen</b>).</li>
+<li><b>Batterie schwach</b> und <b>nicht erreichbar</b> werden als Warnung gezeigt und gemeldet.</li>
+<li>Die Kennzahl „Zigbee · Probleme“ zählt solche Geräte.</li>
+</ul>
+
+<h2 class="sec" id="steuern">Schalten &amp; Steuern</h2>
+<p>Im Detailfenster unter <b>Aktionen</b>. <b>Jede Aktion fragt vorher nach.</b> Im Demo-Modus sind Aktionen an der Box nicht möglich.</p>
+<table>
+<tr><th>Aktion</th><th>Wirkung</th></tr>
+<tr><td>⏻ Einschalten / Ausschalten</td><td>Schaltet eine Steckdose (DECT-Steckdose). Angeschlossene Geräte werden vom Strom getrennt bzw. versorgt.</td></tr>
+<tr><td>🌡 Temperatur setzen</td><td>Soll-Temperatur eines Heizkörperreglers, 8 – 28 °C in halben Grad.</td></tr>
+<tr><td>⏻ Aufwecken (WoL)</td><td>Sendet ein Wake-on-LAN-Signal an das Gerät. Es muss WoL unterstützen und aktiviert haben.</td></tr>
+<tr><td>⛔ Internet sperren / 🌐 erlauben</td><td>Sperrt den Internetzugang eines Geräts in der FRITZ!Box (Heimnetz bleibt nutzbar). Rückgängig mit derselben Schaltfläche.</td></tr>
+</table>
+<div class="warn">Sperren Sie nie das Gerät, mit dem Sie gerade arbeiten, ohne zu wissen, wie Sie es zurücknehmen. Alternativ ist die Sperre in der FRITZ!Box unter <b>Internet → Filter → Zugangsprofile</b> / <b>Heimnetz → Netzwerk</b> aufhebbar.</div>
+
+<h2 class="sec" id="internet">Internet &amp; Kabel</h2>
+<h3>Internetverbindung</h3>
+<p>Status (verbunden/getrennt), Online-Dauer, öffentliche IP, Zugangsart, Leitungsstatus, aktuelle Datenrate (Empfang/Senden), maximale Rate und Datenmenge seit der Verbindung. Ist die Verbindung getrennt, steht dort der letzte Fehler.</p>
+<h3>Kabel-Signalqualität (DOCSIS)</h3>
+<p>Nur bei Kabel-Boxen (z. B. 6690 Cable): Anzahl der Downstream-/Upstream-Kanäle, Pegel, Signalqualität (MER/MSE), korrigierte und <b>nicht korrigierbare Fehler</b> sowie eine grobe Bewertung.</p>
+<table>
+<tr><th>Wert</th><th>Richtwert</th></tr>
+<tr><td>Downstream-Pegel</td><td>etwa −10 … +10 dBmV</td></tr>
+<tr><td>Upstream-Pegel</td><td>höchstens etwa 52 dBmV</td></tr>
+<tr><td>Nicht korrigierbare Fehler</td><td>ein Zähler seit dem Start der Box; <b>stetig steigend</b> deutet auf Störungen hin</td></tr>
+</table>
+<h3>Verlauf des Kabelsignals</h3>
+<p>Unter den Werten stehen Diagramme für Downstream-/Upstream-Pegel, Signalqualität, neue Fehler je Messung und Datenrate (24 Stunden, 7 oder 30 Tage). Damit lassen sich Störungen mit Uhrzeit belegen, z. B. gegenüber dem Kabelanbieter.</p>
+<div class="tip">Die Richtwerte sind nur grobe Orientierung. Maßgeblich sind die Angaben Ihres Anbieters.</div>
+
+<h2 class="sec" id="verlauf">Verlauf</h2>
+<p>Bei jeder Aktualisierung speichert die App einen Messpunkt (30 Tage lang, lokal).</p>
+<ul>
+<li><b>Diagramm oben:</b> Anzahl der Geräte online. <b>Rote Bereiche</b> = Internet war getrennt. Lücken = die App lief nicht.</li>
+<li><b>Zeitstreifen je Gerät:</b> grün = online, grau = offline, leer = keine Daten. Rechts stehen Verfügbarkeit in Prozent, Anzahl der Wechsel und der letzte Zeitpunkt online.</li>
+<li>Sortierung: wichtige Geräte (★) zuerst, danach nach geringster Verfügbarkeit.</li>
+<li>Zeitraum über das Auswahlfeld: 24 Stunden, 7 Tage, 30 Tage.</li>
+<li><b>Einstellungen → Verlauf löschen</b> entfernt alle gespeicherten Daten.</li>
+</ul>
+
+<h2 class="sec" id="analyse">Analyse: WLAN und Sicherheit</h2>
+<h3>WLAN-Auswertung</h3>
+<p>Listet die Geräte, die direkt an der FRITZ!Box funken, nach Signalstärke (schwächste zuerst) mit Band, Datenrate und Bewertung:</p>
+<ul>
+<li><b>schwach:</b> unter 40 %. <b>dauerhaft schwach:</b> auch im Mittel der letzten Stunde → Standort ändern oder Repeater einsetzen.</li>
+<li><b>2,4 GHz trotz gutem Signal:</b> Das Gerät wäre auf 5 GHz ggf. schneller.</li>
+</ul>
+<div class="tip">Gemessen wird, wie stark die FRITZ!Box das Gerät empfängt. Geräte an Repeatern erscheinen hier nicht, weil die Box deren Signal nicht meldet.</div>
+<h3>Sicherheitsüberblick</h3>
+<p>Neue unbestätigte Geräte, Geräte im Gastnetz, gesperrter Internetzugang, gemeldete Firmware-Updates, Anzahl zufälliger MAC-Adressen und Geräte mit offenem Fernzugriff (SSH, Telnet, Remotedesktop – nur sichtbar nach einer Prüfung). <b>Alle Online-Geräte prüfen</b> startet die Prüfung für alle Online-Geräte nacheinander (4 gleichzeitig).</p>
+
+<h2 class="sec" id="laufwerke">Laufwerke &amp; Freigaben</h2>
+<ul>
+<li><b>Eingebundene Netzlaufwerke dieses PCs:</b> Laufwerksbuchstabe, Netzwerkpfad, frei/gesamt, Antwortzeit, Erreichbarkeit.</li>
+<li><b>Freigaben anderer Computer:</b> Die App fragt die SMB-Freigaben der Online-Geräte ab. Standardmäßig mit Ihrem Windows-Konto.</li>
+<li><b>Zugangsdaten je Gerät:</b> Doppelklick auf ein Gerät (Reiter Netzwerkgeräte) → Benutzer/Kennwort für dessen Freigaben (z. B. NAS). Das Kennwort wird verschlüsselt im Windows-Tresor gespeichert.</li>
+<li>Meldungen wie „Freigaben nicht lesbar (Zugriff verweigert)“ bedeuten: Anmeldung fehlt oder falsch. „Nicht erreichbar“: Gerät/Dienst antwortet nicht.</li>
+</ul>
+
+<h2 class="sec" id="meldungen">Meldungen &amp; Infobereich</h2>
+<p>Die App läuft nach dem Schließen des Fensters im <b>Infobereich</b> der Taskleiste weiter (Symbol unten rechts, ggf. unter „^“). Doppelklick öffnet das Fenster.</p>
+<h3>Rechtsklick auf das Symbol</h3>
+<ul>
+<li><b>Öffnen</b>, <b>Jetzt aktualisieren</b></li>
+<li><b>Wer ist online?</b> – Untermenü mit allen Online-Geräten</li>
+<li><b>Gastzugang an/aus</b> – schaltet das Gastnetz der FRITZ!Box um (mit Rückfrage)</li>
+<li><b>Widget ein/aus</b></li>
+<li><b>Beenden</b> – beendet die App vollständig (Überwachung stoppt)</li>
+</ul>
+<h3>Windows-Hinweise gibt es bei</h3>
+<table>
+<tr><th>Ereignis</th><th>Hinweis</th></tr>
+<tr><td>Gerät offline</td><td>Standardmäßig erst, wenn es in <b>2 Aktualisierungen hintereinander</b> fehlt (weniger Fehlalarme bei Handys). Gilt nur für wichtige Geräte, wenn welche markiert sind.</td></tr>
+<tr><td>Neues Gerät</td><td>Unbekanntes Gerät im Netz.</td></tr>
+<tr><td>Batterie schwach / Smart-Home-Gerät nicht erreichbar</td><td>Je Gerät einmal gemeldet.</td></tr>
+<tr><td>Internet getrennt / wieder da</td><td>Aus dem Status der FRITZ!Box.</td></tr>
+</table>
+<p><b>Stille Zeiten</b> (Einstellungen): In dieser Zeit, z. B. 22:00–07:00, gibt es keine Hinweise.</p>
+<div class="tip">Damit die Überwachung dauerhaft läuft: <b>Einstellungen → Mit Windows starten</b>. Die App startet dann ohne Fenster im Infobereich.</div>
+
+<h2 class="sec" id="widget">Widget</h2>
+<p>Ein kleines Fenster, das immer im Vordergrund bleibt: Internetstatus, Anzahl Geräte online/offline, Verlaufslinie der letzten 24 Stunden, aktuelle Datenrate und eine Warnung, wenn ein wichtiges Gerät offline ist.</p>
+<ul>
+<li><b>Öffnen:</b> Schaltfläche <b>Widget</b> in der Kopfzeile oder Rechtsklick auf das Infobereich-Symbol.</li>
+<li><b>Verschieben:</b> mit gedrückter Maustaste ziehen. Die Position wird gemerkt.</li>
+<li><b>Doppelklick</b> öffnet das Hauptfenster, <b>✕</b> schließt das Widget. War es offen, erscheint es beim nächsten Start wieder.</li>
+</ul>
+
+<h2 class="sec" id="export">Export &amp; Bericht</h2>
+<p><b>⭳ Export</b> in der Kopfzeile:</p>
+<table>
+<tr><th>Format</th><th>Inhalt</th></tr>
+<tr><td>Karte als Bild (PNG)</td><td>Die gesamte Netzwerk-Karte in voller Größe.</td></tr>
+<tr><td>Geräteliste (CSV)</td><td>Alle Geräte inkl. eigener Namen, Räume, Notizen, Signal; mit Excel (Trennzeichen Semikolon) zu öffnen.</td></tr>
+<tr><td>Bericht (HTML)</td><td>Eine Seite mit Kennzahlen, Karte, Geräte- und Smart-Home-Tabelle – zum Archivieren oder Mailen.</td></tr>
+</table>
+<h3>Wochenbericht automatisch</h3>
+<p>Mit <b>Einstellungen → Wöchentlichen HTML-Bericht automatisch speichern</b> legt die App alle 7 Tage einen Bericht ab, standardmäßig in <code>Dokumente\FritzNetMonitor-Berichte</code> (Ordner einstellbar). Der erste Bericht entsteht 7 Tage nach der Aktivierung.</p>
+
+<h2 class="sec" id="boxen">Mehrere FRITZ!Boxen</h2>
+<p>Über <b>📡 Box ▾</b> in der Kopfzeile:</p>
+<ol>
+<li><b>Weitere FRITZ!Box hinzufügen …</b>, einen Namen vergeben (z. B. „Büro“).</li>
+<li>Es öffnet sich ein <b>eigenes Fenster</b> für diese Box mit der Anmeldemaske. Adresse, Benutzer und Kennwort eingeben.</li>
+<li>Jede Box hat eigene Daten: Zugangsdaten, Namen, Räume, Verlauf und Master-Kennwort sind getrennt.</li>
+</ol>
+<p>Zwischen den Boxen wechseln Sie über dasselbe Menü („… öffnen“). Mit „Profil entfernen“ verschwindet der Eintrag aus der Liste; die Daten bleiben auf dem PC und können im Ordner <code>%AppData%\FritzNetMonitor\profiles</code> gelöscht werden.</p>
+
+<h2 class="sec" id="einstellungen">Einstellungen</h2>
+<table>
+<tr><th>Option</th><th>Wirkung</th></tr>
+<tr><td>Mit Windows starten</td><td>Startet die App bei der Anmeldung ohne Fenster im Infobereich.</td></tr>
+<tr><td>Beim Schließen im Infobereich weiterlaufen</td><td>Das Schließen-Kreuz versteckt das Fenster, die Überwachung läuft weiter. Aus = Kreuz beendet die App.</td></tr>
+<tr><td>Benachrichtigungen</td><td>Offline, Neu, Batterie/Smart Home, Internet – einzeln abschaltbar.</td></tr>
+<tr><td>Offline erst nach 2 Aktualisierungen</td><td>Verhindert Fehlalarme.</td></tr>
+<tr><td>Stille Zeiten</td><td>Zeitraum ohne Hinweise (auch über Mitternacht).</td></tr>
+<tr><td>Wochenbericht</td><td>Automatischer HTML-Bericht, optional mit eigenem Ordner.</td></tr>
+<tr><td>Alle als bekannt markieren / Verlauf löschen</td><td>Zurücksetzen der „Neu“-Markierungen bzw. des Verlaufs.</td></tr>
+</table>
+
+<h2 class="sec" id="sicherheit">Sicherheit &amp; Datenschutz</h2>
+<ul>
+<li>Die App kommuniziert mit Ihrer <b>FRITZ!Box im lokalen Netz</b> (Port 80 und 49000). Für Netzwerkdaten, Karte, Smart Home und Internetstatus ist <b>keine Internetverbindung nötig</b>.</li>
+<li>Einziger Aufruf ins Internet: die Herstellersuche beim Identifizieren (nur die Herstellerkennung, auf Knopfdruck).</li>
+<li>Kennwörter liegen im Windows-Tresor, optional zusätzlich mit Master-Kennwort verschlüsselt. Sie werden nie im Klartext gespeichert oder angezeigt.</li>
+<li>Namen, Räume, Notizen, Verlauf und Einstellungen liegen lokal im Ordner <code>%AppData%\FritzNetMonitor</code>.</li>
+<li>Schalt-Aktionen (Steckdose, Heizung, Internet sperren, Gastzugang, WoL) werden vor der Ausführung bestätigt.</li>
+<li>Geräteprüfungen (Ports) nur im eigenen Netz verwenden.</li>
+</ul>
+
+<h2 class="sec" id="problem">Fehlerbehebung</h2>
+<table>
+<tr><th>Problem</th><th>Lösung</th></tr>
+<tr><td>„Anmeldung fehlgeschlagen“</td><td>Benutzer und Kennwort prüfen (Groß-/Kleinschreibung). Bei einer Box mit Zwei-Faktor-Bestätigung zuerst die Bestätigung an der Box abwarten.</td></tr>
+<tr><td>„TR-064 verweigert den Zugriff“</td><td>In der FRITZ!Box „Zugriff für Anwendungen zulassen“ aktivieren (siehe Abschnitt FRITZ!Box vorbereiten); Benutzerrechte prüfen.</td></tr>
+<tr><td>fritz.box nicht erreichbar</td><td>Statt <code>fritz.box</code> die IP-Adresse der Box eintragen (meist <code>192.168.178.1</code>). Passiert, wenn der PC einen anderen DNS-Server nutzt.</td></tr>
+<tr><td>Smart-Home-Liste leer</td><td>Entweder sind keine Geräte angelernt, oder dem Benutzer fehlt das Recht „Smart Home“.</td></tr>
+<tr><td>Keine Kabelwerte</td><td>Nur Kabel-Boxen liefern DOCSIS-Daten. Bei DSL/Glasfaser ist das normal.</td></tr>
+<tr><td>Karte zeigt nur vereinfachte Darstellung</td><td>Die Mesh-Liste war nicht abrufbar; alle Geräte hängen dann direkt an der Box. Mesh-Übersicht der Box und Benutzerrechte prüfen.</td></tr>
+<tr><td>Keine WLAN-Signale bei einem Gerät</td><td>Das Gerät hängt an einem Repeater oder per LAN. Nur Geräte direkt an der Box melden Signalwerte.</td></tr>
+<tr><td>Freigaben „nicht lesbar“</td><td>Zugangsdaten für das Gerät hinterlegen (Doppelklick), Windows-Firewall und SMB-Dienst am Gerät prüfen.</td></tr>
+<tr><td>Es kommen keine Hinweise</td><td>Windows-Einstellung „Benachrichtigungen“ und „Fokus/Nicht stören“ prüfen; in der App Stille Zeiten und die Hinweis-Optionen prüfen.</td></tr>
+<tr><td>Fenster ist weg</td><td>Die App läuft im Infobereich weiter. Doppelklick auf das Symbol.</td></tr>
+</table>
+<p>Eine kleine Diagnosedatei (nur Fehlertexte, keine Kennwörter) liegt unter <code>%AppData%\FritzNetMonitor\debug.log</code>.</p>
+
+<h2 class="sec" id="kommando">Kommandozeile</h2>
+<table>
+<tr><th>Option</th><th>Wirkung</th></tr>
+<tr><td><code>--tray</code></td><td>Startet ohne Fenster im Infobereich (so startet der Autostart).</td></tr>
+<tr><td><code>--profile NAME</code></td><td>Startet mit dem Datenprofil einer weiteren FRITZ!Box.</td></tr>
+<tr><td><code>--demo</code></td><td>Beispieldaten, ohne Verbindung zur FRITZ!Box (nichts wird gespeichert). Zum Ausprobieren.</td></tr>
+<tr><td><code>--demo --png Datei.png</code></td><td>Rendert die Demo-Karte in ein Bild und beendet die App.</td></tr>
+</table>
+
+<h2 class="sec" id="dateien">Dateien &amp; Ordner</h2>
+<table>
+<tr><th>Datei</th><th>Inhalt</th></tr>
+<tr><td><code>%AppData%\FritzNetMonitor\settings.json</code></td><td>Adresse, Benutzer, Master-Kennwort-Prüfwerte, Benutzernamen für Freigaben (keine Kennwörter)</td></tr>
+<tr><td><code>meta.json</code></td><td>Eigene Namen, Räume, Notizen, „bekannt“, „wichtig“</td></tr>
+<tr><td><code>plan.json</code>, <code>plans\</code></td><td>Raumpläne: Bilder, Geräte-Positionen, Maßstab, Messpunkte</td></tr>
+<tr><td><code>history.jsonl</code></td><td>Verlauf (30 Tage)</td></tr>
+<tr><td><code>appsettings.json</code></td><td>Einstellungen der App (Meldungen, Autostart, Widget-Position)</td></tr>
+<tr><td><code>vendors.json</code></td><td>Zwischenspeicher der Hersteller-Suche</td></tr>
+<tr><td><code>profiles\NAME\</code></td><td>Dieselben Dateien für weitere FRITZ!Boxen</td></tr>
+<tr><td>Windows-Tresor</td><td>Alle Kennwörter (Einträge „FritzNetMonitor …“)</td></tr>
+</table>
+<p style="margin-top:40px;color:#6B7280">FritzNetMonitor · Hilfe · erstellt für die Version mit Verlauf, Analyse, Widget und Mehrfach-Box-Unterstützung.</p>
+</main>
+</div>
+</body>
+</html>

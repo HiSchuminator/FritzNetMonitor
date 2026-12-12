@@ -81,7 +81,7 @@ public static class DeviceId
 
     static readonly (int Port, string Name, string Guess)[] Ports =
     {
-        (22, "SSH", "Linux/NAS/Raspberry Pi"), (53, "DNS", "Router/DNS-Server"), (80, "HTTP", ""), (139, "NetBIOS", "Windows/NAS"), (443, "HTTPS", ""),
+        (22, "SSH", "Linux/NAS/Raspberry Pi"), (23, "Telnet", "Älteres Netzwerkgerät"), (53, "DNS", "Router/DNS-Server"), (80, "HTTP", ""), (139, "NetBIOS", "Windows/NAS"), (443, "HTTPS", ""),
         (445, "SMB-Dateifreigabe", "Windows-PC oder NAS"), (515, "Drucker (LPD)", "Drucker"), (631, "IPP-Druckdienst", "Drucker"), (9100, "Drucker (RAW)", "Drucker"),
         (554, "RTSP-Video", "Kamera / Videorecorder"), (1883, "MQTT", "Smart-Home-Zentrale"), (3389, "Remotedesktop", "Windows-PC"),
         (5000, "Synology DSM / UPnP", "NAS"), (5001, "Synology DSM (HTTPS)", "NAS"), (7000, "AirPlay", "Apple TV / AirPlay-Lautsprecher"),

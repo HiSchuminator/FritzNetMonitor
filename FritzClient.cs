@@ -358,6 +358,20 @@ public class FritzClient : IDisposable
         return res;
     }
 
+    // ---------- Gastzugang (WLANConfiguration:3 ist bei FRITZ!Boxen üblicherweise das Gastnetz) ----------
+    public async Task<(bool on, string ssid)?> GetGuestAsync()
+    {
+        try
+        {
+            var i = await SoapAsync("/upnp/control/wlanconfig3", "WLANConfiguration:3", "GetInfo");
+            return (D(i, "NewEnable") == "1", D(i, "NewSSID"));
+        }
+        catch { return null; }
+    }
+
+    public async Task SetGuestAsync(bool on) =>
+        await SoapAsync("/upnp/control/wlanconfig3", "WLANConfiguration:3", "SetEnable", ("NewEnable", on ? "1" : "0"));
+
     // ---------- Steuern ----------
     public async Task SetSwitchAsync(string ain, bool on)
     {
