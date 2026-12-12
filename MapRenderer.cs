@@ -41,6 +41,7 @@ public static class MapRenderer
     /// <summary>Rechtsklick auf ein ausgeschaltetes Gerät: Wake-on-LAN senden.</summary>
     public static event Action<MapNode>? WakeRequested;
     public static event Action<MapNode>? BlockRequested;
+    public static event Action<MapNode, bool>? ThermostatRequested;   // true = Temperatur setzen, false = ausschalten
     public static event Action<MapNode>? HistoryRequested;
 
     const int AutoCollapseAbove = 6;   // mehr angeschlossene Geräte als hier: standardmäßig eingeklappt
@@ -271,6 +272,13 @@ public static class MapRenderer
             var mi = new MenuItem { Header = "Geräte diesem " + (n.Kind == NodeKind.Powerline ? "Powerline-Adapter" : "Repeater") + " zuordnen …" };
             mi.Click += (_, _) => AssignRequested?.Invoke(n);
             cm.Items.Add(mi); card.ContextMenu = cm;
+        }
+        else if (n.Smart is { HasThermostat: true, IsPresent: true })
+        {
+            var cm = new ContextMenu();
+            var mt = new MenuItem { Header = "🌡 Temperatur setzen …" }; mt.Click += (_, _) => ThermostatRequested?.Invoke(n, true); cm.Items.Add(mt);
+            var mo = new MenuItem { Header = "❄ Heizung aus (Frostschutz) …" }; mo.Click += (_, _) => ThermostatRequested?.Invoke(n, false); cm.Items.Add(mo);
+            card.ContextMenu = cm;
         }
         else if (n.Net != null && n.Kind != NodeKind.Box)
         {

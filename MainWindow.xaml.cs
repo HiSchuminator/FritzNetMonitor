@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         GroupRoom.IsChecked = AppSettingsStore.Current.GroupByRoom; ApplyColumnVisibility();
         MapRenderer.NodeClicked += n => ShowDetail(DetailBuilder.FromMap(n, _shareAll));
         MapRenderer.WakeRequested += n => Dispatcher.BeginInvoke(new Action(() => { if (n.Net != null) WakeDevice(n.Net); }));
+        MapRenderer.ThermostatRequested += (n, set) => Dispatcher.BeginInvoke(new Action(() => { if (n.Smart != null) { if (set) SetTemperature(n.Smart); else ThermostatOff(n.Smart); } }));
         MapRenderer.BlockRequested += n => Dispatcher.BeginInvoke(new Action(() => { if (n.Net != null) ToggleBlock(n.Net); }));
         MapRenderer.HistoryRequested += n => Dispatcher.BeginInvoke(new Action(() => { if (n.Net != null) ShowDeviceHistory(n.Net); }));
         MapRenderer.AssignRequested += n => Dispatcher.BeginInvoke(new Action(() => AssignToAdapter(n)));
