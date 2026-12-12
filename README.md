@@ -57,6 +57,7 @@ Erzeugt `installer\Output\FritzNetMonitor-Setup.exe` (IExpress) und ein ZIP. Ins
 ## Testhilfen
 - `--demo` startet mit Beispieldaten (ohne FRITZ!Box); `--tab <TabName>` wählt den Bereich (z. B. `PlanTab`)
 - `--demo --png <Datei>` rendert die Karte in ein Bild
+- `--demo --rule-test` führt Regeltests mit erfundenen Daten aus (Ergebnis in `%TEMP%\rule-test.txt`)
 - `--profile <Name>` startet mit einem eigenen Datenprofil (weitere FRITZ!Box)
 - `--tray` startet ohne Fenster im Infobereich
 

@@ -19,7 +19,7 @@ public partial class App : Application
             Shutdown(); return;
         }
         // Nur eine Instanz je Profil: eine zweite Instanz holt das vorhandene Fenster nach vorn und beendet sich
-        bool testRun = e.Args.Any(x => x is "--demo" or "--selftest" or "--wizard-test" or "--backup-test" or "--wol-test" or "--update-test" or "--wizard");
+        bool testRun = e.Args.Any(x => x is "--demo" or "--selftest" or "--wizard-test" or "--backup-test" or "--wol-test" or "--rule-test" or "--update-test" or "--wizard");
         if (!testRun)
         {
             int pi = Array.IndexOf(e.Args, "--profile");
@@ -48,6 +48,7 @@ public partial class App : Application
             System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "update-test.txt"), $"installed={Updater.Current}; new={(info?.Version ?? "none")}; source={src}; error={err}{dl}");
             Shutdown(); return;
         }
+        if (e.Args.Contains("--rule-test")) { AppEnv.Demo = e.Args.Contains("--demo"); RuleTests.Run(); Shutdown(); return; }
         if (e.Args.Contains("--wol-test"))
         {
             // Nur mit erfundener MAC (02:...), die kein echtes Gerät hat: lokal mitlauschen und das Paket prüfen

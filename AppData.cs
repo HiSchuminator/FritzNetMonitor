@@ -171,6 +171,10 @@ public class DeviceMeta
     public string Group { get; set; } = "";
     public string Via { get; set; } = "";
     public DateTime FirstSeen { get; set; } = DateTime.Now;
+    public string Name { get; set; } = "";          // zuletzt gemeldeter Gerätename (für die Wiedererkennung bei neuer MAC)
+    public string Conn { get; set; } = "";
+    public DateTime LastSeen { get; set; } = DateTime.Now;
+    public string Replaced { get; set; } = "";      // Schlüssel des Eintrags, der dieses Gerät mit neuer MAC fortsetzt
 }
 
 public class MetaFile
@@ -207,15 +211,27 @@ public static class MetaStore
     {
         bool baseline = !F.Initialized;
         var fresh = new List<string>();
+        var onlineKeys = new HashSet<string>(net.Where(x => x.IsOnline && x.Key.Length > 0).Select(x => x.Key));
         foreach (var d in net)
         {
             if (d.Key.Length == 0) continue;
             if (!F.Devices.TryGetValue(d.Key, out var m))
             {
                 m = new DeviceMeta { Known = baseline, FirstSeen = DateTime.Now };
+                var oldKey = baseline ? null : Recognize.Match(d, F.Devices.Where(kv => kv.Value.Replaced.Length == 0), onlineKeys);
+                if (oldKey != null)
+                {
+                    var o = F.Devices[oldKey];
+                    m.Alias = o.Alias; m.Room = o.Room; m.Group = o.Group; m.Note = o.Note; m.Important = o.Important; m.Known = true; m.FirstSeen = o.FirstSeen; m.Via = o.Via;
+                    o.Replaced = d.Key;
+                    EventLog.Add("Gerät", $"{(o.Alias.Length > 0 ? o.Alias : d.Name)} wiedererkannt (neue MAC-Adresse, kein neues Gerät)", false);
+                }
                 F.Devices[d.Key] = m;
-                if (!baseline) fresh.Add(d.DisplayName);
+                if (!baseline && oldKey == null) fresh.Add(d.DisplayName);
             }
+            if (d.Name.Length > 0) m.Name = d.Name;
+            if (d.Connection.Length > 0) m.Conn = d.Connection;
+            if (d.IsOnline && DateTime.Now - m.LastSeen > TimeSpan.FromMinutes(30)) m.LastSeen = DateTime.Now;
             d.Alias = m.Alias; d.Room = m.Room; d.Group = m.Group; d.Note = m.Note; d.IsNew = !m.Known; d.FirstSeen = m.FirstSeen; d.IsImportant = m.Important; d.ViaKey = m.Via;
         }
         foreach (var s in smart)

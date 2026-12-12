@@ -1,0 +1,213 @@
+﻿using System.IO;
+using System.Text;
+
+namespace FritzNetMonitor;
+
+/// <summary>Regeltests mit erfundenen Daten (--demo --rule-test): Störungsanalyse, Ursachen, Trend, Protokoll, Wiedererkennung. Ergebnis in %TEMP%\rule-test.txt.</summary>
+public static class RuleTests
+{
+    static readonly StringBuilder Sb = new(); static int _ok, _bad;
+
+    static void T(string name, bool cond, string detail = "")
+    {
+        if (cond) _ok++; else _bad++;
+        Sb.AppendLine((cond ? "PASS  " : "FAIL  ") + name + (!cond && detail.Length > 0 ? "  -> " + detail : ""));
+    }
+
+    static NetDevice Dev(string name, string mac, bool on = true, string uplink = "", bool guest = false, string conn = "WLAN") =>
+        new() { Name = name, Mac = mac, Ip = "192.168.178." + (Math.Abs(mac.GetHashCode()) % 200 + 20), IsOnline = on, Uplink = uplink, IsGuest = guest, Connection = conn };
+
+    public static void Run()
+    {
+        var s = AppSettingsStore.Current;
+        bool oc = s.OfflineConfirm, no = s.NotifyOffline, np = s.NotifyProblems, qe = s.QuietEnabled, ia = s.ImportantAlarm; var ag = s.AlarmGroups.ToList();
+        try
+        {
+            if (!AppEnv.Demo) { File.WriteAllText(Path.Combine(Path.GetTempPath(), "rule-test.txt"), "Nur mit --demo ausführen (damit keine echten Daten geändert werden)."); return; }
+            s.OfflineConfirm = false; s.NotifyOffline = true; s.NotifyProblems = false; s.QuietEnabled = false; s.ImportantAlarm = true; s.AlarmGroups = new();
+            Cases();
+        }
+        catch (Exception ex) { T("Testlauf ohne Ausnahme", false, ex.ToString()); }
+        finally { s.OfflineConfirm = oc; s.NotifyOffline = no; s.NotifyProblems = np; s.QuietEnabled = qe; s.ImportantAlarm = ia; s.AlarmGroups = ag; }
+        Sb.Insert(0, $"Ergebnis: {_ok} bestanden, {_bad} fehlgeschlagen\r\n");
+        File.WriteAllText(Path.Combine(Path.GetTempPath(), "rule-test.txt"), Sb.ToString(), new UTF8Encoding(true));
+    }
+
+    static void Reset() { History.All.Clear(); EventLog.All.Clear(); Daily.All.Clear(); Extras.Security = null; }
+
+    static void Cases()
+    {
+        // ---------- Ursachen-Gruppierung
+        Reset();
+        var a = Dev("Laptop", "AA:00:00:00:00:01", false, "PL-Garage"); var b = Dev("Kamera", "AA:00:00:00:00:02", false, "PL-Garage"); var c = Dev("Wallbox", "AA:00:00:00:00:03", false, "PL-Garage");
+        var d = Dev("Drucker", "AA:00:00:00:00:04", false, "PL-Flur"); var g = Dev("Gast", "AA:00:00:00:00:05", false, "PL-Garage", true);
+        var all = new List<NetDevice> { a, b, c, d, g };
+        var grp = Cause.Find(new[] { a, b, c, d, g }, all);
+        T("Gruppe: 3 Geräte hinter demselben Adapter", grp.Count == 1 && grp[0].Devices.Count == 3 && grp[0].Node == "PL-Garage");
+        T("Gruppe: einzelnes Gerät und Gastgerät zählen nicht", !grp.SelectMany(x => x.Devices).Contains(d) && !grp.SelectMany(x => x.Devices).Contains(g));
+        T("Gruppe: Adapter online → NodeOffline false", !grp[0].NodeOffline);
+        var plOff = Dev("PL-Garage", "BB:00:00:00:00:01", false);
+        var grp2 = Cause.Find(new[] { a, b, c }, all.Append(plOff).ToList());
+        T("Gruppe: Adapter selbst offline erkannt", grp2.Count == 1 && grp2[0].NodeOffline && Cause.Text(grp2[0]).Contains("selbst ist offline"));
+
+        // Findings aus Verlauf
+        var ons = all.Select(x => x.Key).ToList();
+        History.All.Add(new Snap { T = DateTime.Now.AddHours(-1), On = ons, Total = 5, Inet = true });
+        var fl = Cause.Findings(new List<NetDevice> { a, b, c, d, Dev("Tablet", "AA:00:00:00:00:06", true) });
+        T("Findings: Gruppe aus kürzlich noch online gewesenen Geräten", fl.Any(f => f.Area == "Ursache" && f.Text.Contains("PL-Garage")), string.Join(" | ", fl.Select(f => f.Text)));
+        var fl2 = Cause.Findings(new List<NetDevice> { a, b, c, d });
+        T("Findings: fast alle Geräte gleichzeitig offline → gemeinsames Problem", fl2.Any(f => f.Text.Contains("gleichzeitig ausgefallen") && f.Sev == 2), string.Join(" | ", fl2.Select(f => f.Text)));
+        History.All.Clear();
+        T("Findings: ohne kürzliche Online-Zeit keine Meldung", Cause.Findings(new List<NetDevice> { a, b, c }).Count == 0);
+
+        // ChangeWatcher: eine Meldung statt vieler
+        Reset();
+        var w = new ChangeWatcher();
+        var on = new List<NetDevice> { Dev("Laptop", "AA:00:00:00:00:01", true, "PL-Garage"), Dev("Kamera", "AA:00:00:00:00:02", true, "PL-Garage"), Dev("Wallbox", "AA:00:00:00:00:03", true, "PL-Garage"), Dev("Drucker", "AA:00:00:00:00:04", true), Dev("TV", "AA:00:00:00:00:07", true), Dev("NAS", "AA:00:00:00:00:08", true), Dev("PC", "AA:00:00:00:00:09", true) };
+        w.Check(on, new(), null, new());
+        foreach (var x in on.Take(3)) x.IsOnline = false;
+        w.Check(on, new(), null, new());
+        var ev = EventLog.All.Where(e => e.Kind == "Gerät").Select(e => e.Text).ToList();
+        T("Watcher: genau eine Ursachenmeldung für 3 Geräte hinter PL-Garage", ev.Count == 1 && ev[0].Contains("hinter „PL-Garage“"), string.Join(" | ", ev));
+        // alle (7 von 7) offline
+        Reset(); w = new ChangeWatcher();
+        var on2 = on.Select(x => Dev(x.Name, x.Mac, true, x.Uplink)).ToList();
+        w.Check(on2, new(), null, new());
+        foreach (var x in on2) x.IsOnline = false;
+        w.Check(on2, new(), null, new());
+        ev = EventLog.All.Where(e => e.Kind == "Gerät").Select(e => e.Text).ToList();
+        T("Watcher: Massenausfall wird als gemeinsames Problem gemeldet", ev.Any(e => e.Contains("gleichzeitig ausgefallen")), string.Join(" | ", ev));
+        // Einzelausfall bleibt Einzelmeldung
+        Reset(); w = new ChangeWatcher();
+        var on3 = on.Select(x => Dev(x.Name, x.Mac, true, x.Uplink)).ToList();
+        w.Check(on3, new(), null, new()); on3[3].IsOnline = false; w.Check(on3, new(), null, new());
+        ev = EventLog.All.Where(e => e.Kind == "Gerät").Select(e => e.Text).ToList();
+        T("Watcher: einzelnes Gerät offline → normale Einzelmeldung", ev.Count == 1 && ev[0].Contains("Drucker"), string.Join(" | ", ev));
+
+        // ---------- Störungsanalyse
+        Reset();
+        var cableOk = new DocsisInfo { Available = true, Ds = { new DocsisChannel { Power = 1, Quality = 38 } }, Us = { new DocsisChannel { Power = 44 } } };
+        var v1 = Outage.Analyze(new WanInfo { Connected = false, Status = "Disconnected", LastError = "ERROR_NO_CARRIER" }, null);
+        T("Analyse: kein Kabelsignal → Anbieter", v1.Who == "Anbieter", v1.Headline);
+        var v2 = Outage.Analyze(new WanInfo { Connected = true, Docsis = cableOk }, (false, false));
+        T("Analyse: Box online, aber keine Daten → Anbieter", v2.Who == "Anbieter", v2.Headline);
+        var v3 = Outage.Analyze(new WanInfo { Connected = true, Docsis = cableOk }, (false, true));
+        T("Analyse: nur DNS fällt aus → Anbieter (DNS)", v3.Who == "Anbieter" && v3.Headline.Contains("DNS"), v3.Headline);
+        var v4 = Outage.Analyze(new WanInfo { Connected = true, Docsis = cableOk }, (true, true));
+        T("Analyse: alles gut → keine Störung", v4.Headline.Contains("keine Störung"), v4.Headline);
+        var v5 = Outage.Analyze(null, null);
+        T("Analyse: Box nicht erreichbar → Ursache unklar", v5.Who == "Unklar" && v5.Headline.Contains("Keine Verbindung"), v5.Headline);
+        var cableBad = new DocsisInfo { Available = true, Ds = { new DocsisChannel { Power = 1, Quality = 27 } }, Us = { new DocsisChannel { Power = 44 } } };
+        var v6 = Outage.Analyze(new WanInfo { Connected = true, Docsis = cableBad }, (true, true));
+        T("Analyse: schlechte Signalqualität → Vorwarnung/Anbieter", v6.Who == "Anbieter" && v6.Evidence.Any(e => e.Contains("Signalqualität")), v6.Headline);
+        T("Analyse: Störungstext enthält keine IP/MAC", !System.Text.RegularExpressions.Regex.IsMatch(v6.Report, @"\d+\.\d+\.\d+\.\d+|([0-9A-F]{2}:){5}"));
+
+        // ---------- Störungsprotokoll
+        Reset();
+        void Ev(double hoursAgo, bool bad, string? detail = null) => EventLog.All.Add(new LogEntry { T = DateTime.Now.AddHours(-hoursAgo), Kind = "Internet", Bad = bad, Text = "x", Detail = detail });
+        Ev(48, true, "Anbieter|Kein Kabelsignal|Qualität min. 29 dB"); Ev(47.5, false); Ev(1, true, "Unklar|?|");
+        var eps = OutageLog.Episodes(90);
+        T("Protokoll: zwei Ausfälle, einer andauernd", eps.Count == 2 && eps[0].To != null && eps[1].To == null);
+        T("Protokoll: Dauer 30 Minuten", Math.Abs(eps[0].Length.TotalMinutes - 30) < 1);
+        T("Protokoll: Einschätzung und Kabelwerte aus Detail", eps[0].Who == "Anbieter" && eps[0].Cable.Contains("29"));
+        var st = OutageLog.Summary(90);
+        T("Protokoll: Zusammenfassung zählt Anbieter/unklar", st.Count == 2 && st.Provider == 1 && st.Unclear == 1);
+        T("Protokoll: Belegtext enthält Ausfälle", OutageLog.Text(90).Contains("Ausfälle: 2"));
+
+        // ---------- Abdeckung
+        Reset();
+        var t0 = DateTime.Now.AddHours(-6);
+        for (int i = 0; i < 24; i++) History.All.Add(new Snap { T = t0.AddMinutes(i * 5), On = new() });                 // 2 Stunden lückenlos
+        for (int i = 0; i < 12; i++) History.All.Add(new Snap { T = t0.AddHours(3).AddMinutes(i * 5), On = new() });      // nach 3 Stunden Lücke
+        var cv = Coverage.Of(30);
+        T("Abdeckung: Lücke erkannt", cv.Gaps >= 1 && cv.Pct < 100 && cv.Pct > 30, $"{cv.Pct:0}% {cv.Gaps}");
+        Reset(); T("Abdeckung: ohne Daten 0 %", Coverage.Of(30).Pct == 0);
+
+        // ---------- Box-Protokoll
+        var sample = "12.12.26 03:10:00 Internetverbindung wurde getrennt.\n12.12.26 03:10:30 Internetverbindung IPv6 wurde getrennt.\n12.12.26 03:42:05 Internetverbindung wurde erfolgreich hergestellt. IP-Adresse: 1.2.3.4\n12.12.26 03:42:04 Kabel-Internet ist verfügbar (Synchronisierung besteht mit 1/1 kbit/s).\nMüll";
+        T("Box-Protokoll: Zeilen gelesen", BoxLog.Parse(sample).Count == 4);
+        var chg = BoxLog.Changes(sample);
+        T("Box-Protokoll: nur echte Wechsel (kein IPv6, kein Rauschen)", chg.Count == 2 && !chg[0].Up && chg[1].Up, chg.Count.ToString());
+        Reset();
+        var miss = BoxLog.Missing(chg, EventLog.All, new DateTime(2026, 12, 12, 12, 0, 0));
+        T("Box-Protokoll: fehlende Wechsel werden ergänzt", miss.Count == 2 && miss[0].Bad && miss[0].Detail!.StartsWith("Unklar"));
+        EventLog.All.Add(new LogEntry { T = chg[0].T.AddMinutes(2), Kind = "Internet", Bad = true, Text = "x" });
+        T("Box-Protokoll: bereits erfasster Wechsel wird nicht doppelt ergänzt", BoxLog.Missing(chg, EventLog.All, new DateTime(2026, 12, 12, 12, 0, 0)).Count == 1);
+
+        // ---------- Langzeit-Trend
+        Reset();
+        for (int i = 1; i <= 100; i++) Daily.All[DateTime.Today.AddDays(-i)] = new DayAgg { D = DateTime.Today.AddDays(-i), Unc = 200, Mer = 37, Us = 44, N = 140 };
+        var lt = CableTrend.LongTermFinding();
+        T("Trend: stabile Leitung → keine Warnung", lt != null && lt.Sev == 0, lt?.Text ?? "null");
+        Reset();
+        for (int i = 1; i <= 100; i++) Daily.All[DateTime.Today.AddDays(-i)] = new DayAgg { D = DateTime.Today.AddDays(-i), Unc = i <= 14 ? 900 : 150, Mer = i <= 14 ? 33 : 37, Us = 44, N = 140 };
+        lt = CableTrend.LongTermFinding();
+        T("Trend: deutliche Verschlechterung → Warnung", lt != null && lt.Sev >= 1 && lt.Text.Contains("verschlechtert"), lt?.Text ?? "null");
+        Reset();
+        for (int i = 1; i <= 10; i++) Daily.All[DateTime.Today.AddDays(-i)] = new DayAgg { D = DateTime.Today.AddDays(-i), Unc = 900, Mer = 33, N = 140 };
+        T("Trend: zu wenig Daten → kein Urteil", CableTrend.LongTermFinding() == null);
+
+        // ---------- Sicherheit & Updates
+        Reset();
+        Extras.Security = new SecurityInfo { Firmware = "8.0", UpgradeAvailable = false, RemoteAccess = false };
+        T("Sicherheit: alles sauber → nur Hinweis ok", Extras.SecurityFindings().All(f => f.Sev == 0));
+        Extras.Security = new SecurityInfo { Firmware = "8.0", Mappings = { ("RDP", 3389) } };
+        T("Sicherheit: Portfreigabe 3389 → Warnung", Extras.SecurityFindings().Any(f => f.Sev == 2 && f.Area == "Sicherheit"));
+        Extras.Security = new SecurityInfo { Firmware = "8.0", Mappings = { ("Web", 8080) }, RemoteAccess = true, UpgradeAvailable = true, NewVersion = "8.1" };
+        var sf = Extras.SecurityFindings();
+        T("Sicherheit: harmlose Freigabe Hinweis, Fernzugriff und Update gemeldet", sf.Any(f => f.Sev == 1 && f.Text.Contains("Portfreigabe")) && sf.Any(f => f.Text.Contains("Fernzugriff")) && sf.Any(f => f.Area == "Updates"));
+        Extras.Security = new SecurityInfo { Firmware = "8.0", WeakWlan = { "Alt" } };
+        T("Sicherheit: schwache WLAN-Verschlüsselung → Warnung", Extras.SecurityFindings().Any(f => f.Sev == 2 && f.Text.Contains("Alt")));
+        Extras.Security = null;
+        var du = Extras.DeviceUpdateFindings(new List<NetDevice> { new() { Name = "Repeater", Mac = "AA:00:00:00:00:10", UpdateAvailable = "1" }, new() { Name = "NAS", Mac = "AA:00:00:00:00:11", UpdateAvailable = "0" } });
+        T("Updates: nur Geräte mit Update-Flag", du.Count == 1 && du[0].Text.Contains("Repeater") && !du[0].Text.Contains("NAS"));
+
+        // ---------- Neues Gerät: Einschätzung
+        var rnd = Dev("", "DA:A1:19:00:00:01", true); rnd.FirstSeen = DateTime.Today.AddHours(3);
+        var asm = Extras.Assess(rnd);
+        T("Einschätzung: zufällige MAC und Nachtzeit erkannt", asm.Contains("zufällige MAC") && asm.Contains("nachts"), asm);
+
+        // ---------- Wiedererkennung (zufällige MAC)
+        var known = new Dictionary<string, DeviceMeta>
+        {
+            ["DA:11:22:33:44:55"] = new() { Known = true, Name = "Heikos-Handy", Conn = "WLAN", LastSeen = DateTime.Now.AddDays(-2) },
+        };
+        var nd = Dev("Heikos-Handy", "DA:66:77:88:99:AA", true);
+        T("Wiedererkennung: gleicher Name, alte MAC offline → erkannt", Recognize.Match(nd, known, new HashSet<string>()) == "DA:11:22:33:44:55");
+        T("Wiedererkennung: alte MAC noch online → nicht dasselbe Gerät", Recognize.Match(nd, known, new HashSet<string> { "DA:11:22:33:44:55" }) == null);
+        T("Wiedererkennung: feste (nicht zufällige) MAC → nie zusammenführen", Recognize.Match(Dev("Heikos-Handy", "00:11:22:33:44:55", true), known, new HashSet<string>()) == null);
+        T("Wiedererkennung: allgemeiner Name wie iPhone → nicht zusammenführen", Recognize.Match(Dev("iPhone", "DA:66:77:88:99:AB", true), new Dictionary<string, DeviceMeta> { ["DA:11:22:33:44:56"] = new() { Known = true, Name = "iPhone", LastSeen = DateTime.Now } }, new HashSet<string>()) == null);
+        known["DA:11:22:33:44:77"] = new() { Known = true, Name = "Heikos-Handy", Conn = "WLAN", LastSeen = DateTime.Now.AddDays(-1) };
+        T("Wiedererkennung: zwei mögliche Vorgänger → mehrdeutig, kein Treffer", Recognize.Match(nd, known, new HashSet<string>()) == null);
+        known.Remove("DA:11:22:33:44:77"); known["DA:11:22:33:44:55"].Replaced = "DA:00:00:00:00:00";
+        T("Wiedererkennung: bereits ersetzter Eintrag wird nicht erneut verwendet", Recognize.Match(nd, known, new HashSet<string>()) == null);
+        known["DA:11:22:33:44:55"].Replaced = ""; known["DA:11:22:33:44:55"].LastSeen = DateTime.Now.AddDays(-90);
+        T("Wiedererkennung: zu lange nicht gesehen (90 Tage) → kein Treffer", Recognize.Match(nd, known, new HashSet<string>()) == null);
+        known["DA:11:22:33:44:55"].LastSeen = DateTime.Now; known["DA:11:22:33:44:55"].Conn = "LAN";
+        T("Wiedererkennung: andere Verbindungsart → kein Treffer", Recognize.Match(nd, known, new HashSet<string>()) == null);
+
+        // ---------- Wiedererkennung im Zusammenspiel mit dem Geräte-Speicher
+        var oldD = Dev("Testhandy-Mama", "DA:AA:BB:CC:DD:01", true);
+        MetaStore.Sync(new List<NetDevice> { oldD }, new());            // Ausgangsbasis (falls noch nicht initialisiert) bzw. neues Gerät
+        MetaStore.MarkKnown(oldD.Key); MetaStore.SetInfo(oldD.Key, "Mamas Handy", "Küche", "", null);
+        oldD.IsOnline = false;
+        var newD = Dev("Testhandy-Mama", "DA:AA:BB:CC:DD:02", true);
+        var fresh = MetaStore.Sync(new List<NetDevice> { oldD, newD }, new());
+        T("Speicher: Gerät mit neuer MAC wird nicht als neu gemeldet", fresh.Count == 0, string.Join(",", fresh));
+        T("Speicher: Name und Raum werden übernommen, Gerät gilt als bekannt", newD.Alias == "Mamas Handy" && newD.Room == "Küche" && !newD.IsNew, $"{newD.Alias}/{newD.Room}/{newD.IsNew}");
+        T("Speicher: Wiedererkennung steht im Protokoll", EventLog.All.Any(e => e.Text.Contains("wiedererkannt")));
+        var other = Dev("Fremdes-Handy", "DA:AA:BB:CC:DD:03", true);
+        var fresh2 = MetaStore.Sync(new List<NetDevice> { oldD, newD, other }, new());
+        T("Speicher: wirklich neues Gerät wird weiterhin gemeldet", fresh2.Count == 1);
+
+        // ---------- Diagnosepaket
+        T("Diagnose: MAC-Adressen maskiert", !DiagPack.Mask("Gerät AA:BB:CC:DD:EE:FF online").Contains("AA:BB:CC") && DiagPack.Mask("AA:BB:CC:DD:EE:FF").EndsWith("EE:FF"));
+        var red = DiagPack.Redact("{\"UpdateToken\": \"geheim123\", \"Provider\": \"X\", \"MasterPassword\":\"abc\"}");
+        T("Diagnose: Zugangsdaten entfernt, Rest bleibt", !red.Contains("geheim123") && !red.Contains("abc") && red.Contains("Provider"), red);
+
+        // ---------- Dienstprogramme
+        T("Zufällige MAC: lokal administriert erkannt", DeviceId.IsRandomMac("DA:A1:19:00:00:01") && !DeviceId.IsRandomMac("00:11:22:33:44:55"));
+        T("Dauer-Formatierung", OutageLog.Dur(TimeSpan.FromMinutes(125)) == "2 h 05 min" && OutageLog.Dur(TimeSpan.FromSeconds(45)) == "45 s");
+        Reset();
+    }
+}

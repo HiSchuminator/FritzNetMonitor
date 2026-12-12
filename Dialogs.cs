@@ -174,6 +174,21 @@ public static class SettingsDialog
             };
             p.Children.Add(pr);
         }
+        p.Children.Add(new TextBlock { Text = "Hilfe bei Problemen", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        var diag = Dlg.Btn("Diagnosepaket erstellen …"); diag.Margin = new Thickness(0); diag.HorizontalAlignment = HorizontalAlignment.Left; diag.Style = (Style)Application.Current.FindResource("Ghost");
+        diag.ToolTip = "ZIP mit Version, Systemdaten, Einstellungen (ohne Zugangsdaten), Selbsttest und Fehlerdatei – ohne Verlauf und Gerätelisten";
+        diag.Click += (_, _) =>
+        {
+            try
+            {
+                var dir = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
+                var f = DiagPack.Create(dir, "");
+                System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + f + "\"");
+                MessageBox.Show(w, "Das Diagnosepaket liegt auf dem Desktop:\n" + System.IO.Path.GetFileName(f) + "\n\nEs enthält keine Kennwörter, keine Gerätelisten und keinen Verlauf; MAC-Adressen sind maskiert. Bitte vor dem Weitergeben kurz durchsehen.", "Diagnosepaket");
+            }
+            catch (Exception ex) { MessageBox.Show(w, "Das Paket konnte nicht erstellt werden: " + ex.Message); }
+        };
+        p.Children.Add(diag);
         p.Children.Add(new TextBlock { Text = "Daten", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6) });
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         var known = Dlg.Btn("Alle als bekannt markieren"); known.Margin = new Thickness(0); known.Click += (_, _) => { markAllKnown(); MessageBox.Show(w, "Alle Geräte sind jetzt als bekannt markiert."); };

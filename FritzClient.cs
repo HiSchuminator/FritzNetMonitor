@@ -407,6 +407,13 @@ public class FritzClient : IDisposable
         await _http.GetStringAsync($"http://{_host}/webservices/homeautoswitch.lua?ain={Uri.EscapeDataString(ain)}&switchcmd=sethkrtsoll&param={param}&sid={_sid}");
     }
 
+    /// <summary>Ereignisprotokoll der FRITZ!Box (Text mit Zeilen „TT.MM.JJ HH:MM:SS Meldung“).</summary>
+    public async Task<string> GetDeviceLogAsync()
+    {
+        var d = await SoapAsync("/upnp/control/deviceinfo", "DeviceInfo:1", "GetDeviceLog");
+        return d.TryGetValue("NewDeviceLog", out var v) ? v : "";
+    }
+
     /// <summary>Firmware, Update-Status, Fernzugriff, UPnP, Portfreigaben und WLAN-Verschlüsselung (nur lesend).</summary>
     public async Task<SecurityInfo> GetSecurityAsync()
     {

@@ -42,6 +42,7 @@ public partial class MainWindow
         catch { }
         await RefreshWlanEnvAsync();
         await RefreshSecurityAsync();
+        await MergeBoxLogAsync();
         var gs = await _client.GetGuestAsync();
         _guestOn = gs?.on; _guestSsid = gs?.ssid ?? "";
     }

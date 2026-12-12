@@ -171,6 +171,7 @@ public static class OutageLog
         sb.AppendLine($"Störungsprotokoll der letzten {st.Days} Tage (Stand {DateTime.Now:dd.MM.yyyy HH:mm})");
         if (s.Provider.Length > 0) sb.AppendLine($"Anbieter/Tarif: {s.Provider}" + (s.BookedDown > 0 ? $" ({s.BookedDown:0} / {s.BookedUp:0} Mbit/s gebucht)" : ""));
         sb.AppendLine($"Ausfälle: {st.Count}, Ausfallzeit gesamt: {Dur(st.Down)}, längster Ausfall: {Dur(st.Longest)}, Verfügbarkeit: {st.AvailPct.ToString("0.00", De)} %");
+        var cov = Coverage.Of(days); sb.AppendLine($"Abdeckung der Aufzeichnung: {cov.Pct:0} % des Zeitraums ({cov.Gaps} Lücken, in denen die App nicht lief; Ausfälle in Lücken sind nur enthalten, soweit sie im Protokoll der FRITZ!Box standen)");
         if (st.Count > 0) sb.AppendLine($"Einschätzung: {st.Provider} vermutlich Anbieter/Leitung, {st.Unclear} unklar, {st.Local} lokal");
         foreach (var e in eps.OrderBy(x => x.From))
             sb.AppendLine($"- {e.From:dd.MM.yyyy HH:mm} bis {(e.To?.ToString("HH:mm") ?? "andauernd")} ({Dur(e.Length)}): {e.Cause}" + (e.Cable.Length > 0 ? $" – Kabelwerte: {e.Cable}" : ""));
@@ -187,6 +188,7 @@ public static class OutageLog
         var st = Summary(days); var eps = Episodes(days).OrderBy(e => e.From).ToList();
         var sb = new StringBuilder();
         sb.Append($"<h2>Ausfälle mit Einschätzung (letzte {st.Days} Tage)</h2>");
+        var cov = Coverage.Of(days); sb.Append($"<p class=\"n\">Abdeckung der Aufzeichnung: {cov.Pct:0} % des Zeitraums ({cov.Gaps} Lücken, in denen die App nicht lief; fehlende Ausfälle werden aus dem Protokoll der FRITZ!Box ergänzt, soweit es sie noch enthält).</p>");
         if (eps.Count == 0) { sb.Append("<p class=\"ok\">Keine Ausfälle aufgezeichnet.</p>"); return sb.ToString(); }
         sb.Append($"<p>{st.Count} Ausfälle, Ausfallzeit {Dur(st.Down)}, Verfügbarkeit {st.AvailPct.ToString("0.00", CultureInfo.GetCultureInfo("de-DE"))} %. Einschätzung der App: {st.Provider}× Anbieter/Leitung, {st.Unclear}× unklar, {st.Local}× lokal.</p>");
         sb.Append("<table><tr><th>Beginn</th><th>Dauer</th><th>Einschätzung</th><th>Kabelwerte beim Ausfall</th></tr>");
@@ -256,6 +258,8 @@ public partial class MainWindow
         if (st.Count > 0) Kpi(OutageLog.Dur(st.Longest), "längster Ausfall");
         if (st.Tests > 0 && AppSettingsStore.Current.BookedDown > 0) Kpi($"{st.Under90} von {st.Tests}", "Tests unter 90 % der Buchung", st.Under90 > 0 ? "#B45309" : null);
         p.Children.Add(k);
+        var cov = Coverage.Of(days);
+        p.Children.Add(new TextBlock { Text = $"Aufzeichnung: {cov.Pct:0} % des Zeitraums" + (cov.Gaps > 0 ? $" · {cov.Gaps} Lücke(n), z. B. PC aus – fehlende Ausfälle werden aus dem Protokoll der FRITZ!Box ergänzt" : ""), Foreground = cov.Pct < 90 ? Br("#B45309") : muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 8), TextWrapping = TextWrapping.Wrap });
         if (eps.Count == 0) p.Children.Add(new TextBlock { Text = "Keine Ausfälle aufgezeichnet.", Foreground = Br("#15803D") });
         else
         {

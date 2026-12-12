@@ -48,6 +48,16 @@ public static class EventLog
         Changed?.Invoke();
     }
 
+    /// <summary>Ergänzt fehlende Einträge (z. B. aus dem Protokoll der FRITZ!Box) und sortiert nach Zeit.</summary>
+    public static int Merge(IEnumerable<LogEntry> add)
+    {
+        var l = add.ToList(); if (l.Count == 0) return 0;
+        All.AddRange(l); All.Sort((a, b) => a.T.CompareTo(b.T));
+        if (!AppEnv.Demo) { try { File.WriteAllLines(FilePath, All.Select(e => JsonSerializer.Serialize(e))); } catch { } }
+        Changed?.Invoke();
+        return l.Count;
+    }
+
     public static void Demo()
     {
         var n = DateTime.Now; var l = All; l.Clear();

@@ -167,6 +167,30 @@ public partial class MainWindow
             await Task.CompletedTask;
         });
 
+        await Step("Box-Protokoll, Abdeckung, Diagnosepaket", async () =>
+        {
+            var cv = Coverage.Of(30); L($"Abdeckung 30 Tage: {cv.Pct:0} % ({cv.Gaps} Lücken, fehlend {OutageLog.Dur(cv.Missing)})");
+            var log = await _client!.GetDeviceLogAsync();
+            var lines = BoxLog.Parse(log); L($"Box-Protokoll: {log.Length} Zeichen, {lines.Count} Zeilen" + (lines.Count > 0 ? $", von {lines.Min(x => x.T):dd.MM. HH:mm} bis {lines.Max(x => x.T):dd.MM. HH:mm}" : ""));
+            foreach (var x in lines.Where(x => x.Text.Contains("nternet", StringComparison.OrdinalIgnoreCase)).Take(10)) L($"   {x.T:dd.MM. HH:mm:ss} [{BoxLog.Classify(x.Text)?.ToString() ?? "-"}] {x.Text}");
+            var ch = BoxLog.Changes(log); L($"Erkannte Internet-Wechsel: {ch.Count}; fehlend im eigenen Protokoll: {BoxLog.Missing(ch, EventLog.All, DateTime.Now).Count}");
+            var dz = DiagPack.Create(Path.GetTempPath(), "x");
+            using (var z = System.IO.Compression.ZipFile.OpenRead(dz)) L("Diagnosepaket: " + string.Join(", ", z.Entries.Select(e => $"{e.Name} ({e.Length} B)")));
+            File.Delete(dz);
+        });
+
+        await Step("Box-Protokoll, Abdeckung, Diagnosepaket", async () =>
+        {
+            var cv = Coverage.Of(30); L($"Abdeckung 30 Tage: {cv.Pct:0} % ({cv.Gaps} Lücken, fehlend {OutageLog.Dur(cv.Missing)})");
+            var log = await _client!.GetDeviceLogAsync();
+            var lines = BoxLog.Parse(log); L($"Box-Protokoll: {log.Length} Zeichen, {lines.Count} Zeilen" + (lines.Count > 0 ? $", von {lines.Min(x => x.T):dd.MM. HH:mm} bis {lines.Max(x => x.T):dd.MM. HH:mm}" : ""));
+            foreach (var x in lines.Where(x => x.Text.Contains("nternet", StringComparison.OrdinalIgnoreCase)).Take(10)) L($"   {x.T:dd.MM. HH:mm:ss} [{BoxLog.Classify(x.Text)?.ToString() ?? "-"}] {x.Text}");
+            var ch = BoxLog.Changes(log); L($"Erkannte Internet-Wechsel: {ch.Count}; fehlend im eigenen Protokoll: {BoxLog.Missing(ch, EventLog.All, DateTime.Now).Count}");
+            var dz = DiagPack.Create(Path.GetTempPath(), "x");
+            using (var z = System.IO.Compression.ZipFile.OpenRead(dz)) L("Diagnosepaket: " + string.Join(", ", z.Entries.Select(e => $"{e.Name} ({e.Length} B)")));
+            File.Delete(dz);
+        });
+
         await Step("Hardware-Erkennung", () => { Hardware.Refresh(); L(Hardware.Current.Text); return Task.CompletedTask; });
 
         File.WriteAllText(Path.Combine(AppEnv.Dir, "selftest.txt"), sb.ToString(), new UTF8Encoding(true));
