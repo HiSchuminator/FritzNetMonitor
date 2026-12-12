@@ -8,6 +8,14 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (e.Args.Contains("--setup"))
+        {
+            // Installations-Assistent: ohne Hauptfenster (base.OnStartup würde MainWindow öffnen)
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            ApplyTheme(e.Args);
+            SetupWizard.Run(e.Args.Contains("--dry"), e.Args.Contains("--fresh"));
+            Shutdown(); return;
+        }
         base.OnStartup(e);
         int ut = Array.IndexOf(e.Args, "--update-test");
         if (ut >= 0 && ut + 1 < e.Args.Length)
@@ -16,6 +24,12 @@ public partial class App : Application
             System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "update-test.txt"), $"installed={Updater.Current}; new={(info?.Version ?? "none")}; source={src}; error={err}");
             Shutdown(); return;
         }
+        ApplyTheme(e.Args);
+    }
+
+    void ApplyTheme(string[] args)
+    {
+        var e = new { Args = args };
         var t = AppSettingsStore.Current.Theme;
         Dark = t == "dark" || e.Args.Contains("--dark") || (t == "auto" && SystemUsesDark());
         if (!Dark) return;

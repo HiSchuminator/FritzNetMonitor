@@ -206,6 +206,20 @@ public partial class MainWindow : Window
         SecretStore.MigrateLegacy();                       // alte DPAPI-Kennwörter in den Windows-Tresor übernehmen
         if (SecretStore.MasterEnabled) MasterDialog.ShowUnlock(this);
         var s = CredentialStore.Load();
+        var args = Environment.GetCommandLineArgs();
+        bool force = args.Contains("--wizard");
+        if (!AppEnv.Demo && !args.Contains("--tray") && (force || (!AppSettingsStore.Current.SetupDone && s.User.Length == 0)))
+        {
+            var r = FirstRunWizard.Run(this);
+            if (r != null)
+            {
+                HostBox.Text = r.Host; UserBox.Text = r.User; PwBox.Password = r.Password; RememberBox.IsChecked = r.Remember;
+                await ConnectAsync(false);
+                return;
+            }
+        }
+        else if (!AppSettingsStore.Current.SetupDone) { AppSettingsStore.Current.SetupDone = true; AppSettingsStore.Save(); }
+        s = CredentialStore.Load();
         HostBox.Text = s.Host;
         UserBox.Text = s.User;
         if (string.IsNullOrEmpty(UserBox.Text))

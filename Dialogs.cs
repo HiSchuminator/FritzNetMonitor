@@ -84,7 +84,7 @@ public static class Prompt
 
 public static class SettingsDialog
 {
-    public static void Show(Window owner, Action onChanged, Action markAllKnown, Action clearHistory, Action? checkUpdate = null)
+    public static void Show(Window owner, Action onChanged, Action markAllKnown, Action clearHistory, Action? checkUpdate = null, Action? runWizard = null)
     {
         var s = AppSettingsStore.Current;
         var w = Dlg.Base(owner, "Einstellungen", 440);
@@ -141,6 +141,13 @@ public static class SettingsDialog
         var hist = Dlg.Btn("Verlauf löschen");
         hist.Click += (_, _) => { if (MessageBox.Show(w, "Den gesamten gespeicherten Verlauf löschen?", "Verlauf löschen", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) clearHistory(); };
         row.Children.Add(known); row.Children.Add(hist); p.Children.Add(row);
+        if (runWizard != null)
+        {
+            var wz = Dlg.Btn("Einrichtungsassistent …"); wz.Margin = new Thickness(0, 8, 0, 0); wz.HorizontalAlignment = HorizontalAlignment.Left; wz.Style = (Style)Application.Current.FindResource("Ghost");
+            wz.ToolTip = "Verbindung und Grundeinstellungen Schritt für Schritt neu durchgehen";
+            wz.Click += (_, _) => { w.DialogResult = false; runWizard(); };
+            p.Children.Add(wz);
+        }
         var b = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         var ok = Dlg.Btn("Speichern", def: true); ok.Click += (_, _) => w.DialogResult = true;
         b.Children.Add(Dlg.Btn("Abbrechen", cancel: true)); b.Children.Add(ok); p.Children.Add(b);

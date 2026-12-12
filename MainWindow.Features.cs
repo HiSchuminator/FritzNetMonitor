@@ -623,7 +623,7 @@ public partial class MainWindow
 
     // ================= Einstellungen =================
     void Settings_Click(object sender, RoutedEventArgs e) =>
-        SettingsDialog.Show(this, () => { }, () => { MetaStore.MarkAllKnown(); ReapplyMeta(); }, () => { History.Clear(); RenderHistory(); }, () => Dispatcher.BeginInvoke(new Action(CheckUpdateNow)));
+        SettingsDialog.Show(this, () => { }, () => { MetaStore.MarkAllKnown(); ReapplyMeta(); }, () => { History.Clear(); RenderHistory(); }, () => Dispatcher.BeginInvoke(new Action(CheckUpdateNow)), () => Dispatcher.BeginInvoke(new Action(async () => { var r = FirstRunWizard.Run(this); if (r != null) { HostBox.Text = r.Host; UserBox.Text = r.User; PwBox.Password = r.Password; RememberBox.IsChecked = r.Remember; await ConnectAsync(false); } })));
 
     // ================= Export =================
     void Export_Click(object sender, RoutedEventArgs e)
