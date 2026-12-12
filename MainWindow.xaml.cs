@@ -415,6 +415,8 @@ public partial class MainWindow : Window
         StatOffline.Text = _netAll.Count(d => !d.IsOnline).ToString();
     }
 
+    void DeviceWake_Click(object sender, RoutedEventArgs e) { if (NetGrid.SelectedItem is NetDevice d) WakeDevice(d); }
+
     void NetGrid_DoubleClick(object sender, MouseButtonEventArgs e) => EditDeviceCred();
     void DeviceCred_Click(object sender, RoutedEventArgs e) => EditDeviceCred();
 

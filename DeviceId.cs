@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -176,7 +176,26 @@ public static class DeviceId
         var pkt = new byte[6 + 16 * 6];
         for (int i = 0; i < 6; i++) pkt[i] = 0xFF;
         for (int i = 0; i < 16; i++) Array.Copy(m, 0, pkt, 6 + i * 6, 6);
-        using var u = new UdpClient { EnableBroadcast = true };
-        await u.SendAsync(pkt, pkt.Length, new IPEndPoint(IPAddress.Broadcast, 9));
+        // über jede aktive Netzwerkkarte senden (der PC kann mehrere haben, z. B. LAN + WLAN + VPN), jeweils an das Subnetz- und das globale Broadcast, Port 9 und 7
+        int sent = 0; Exception? last = null;
+        foreach (var ni in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (ni.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up || ni.NetworkInterfaceType is System.Net.NetworkInformation.NetworkInterfaceType.Loopback or System.Net.NetworkInformation.NetworkInterfaceType.Tunnel) continue;
+            foreach (var ua in ni.GetIPProperties().UnicastAddresses)
+            {
+                if (ua.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork || ua.IPv4Mask == null) continue;
+                var ip = ua.Address.GetAddressBytes(); var mk = ua.IPv4Mask.GetAddressBytes();
+                var bc = new byte[4]; for (int k = 0; k < 4; k++) bc[k] = (byte)(ip[k] | ~mk[k]);
+                try
+                {
+                    using var u = new UdpClient(new IPEndPoint(ua.Address, 0)) { EnableBroadcast = true };
+                    foreach (var target in new[] { new IPAddress(bc), IPAddress.Broadcast })
+                        foreach (var port in new[] { 9, 7 })
+                        { await u.SendAsync(pkt, pkt.Length, new IPEndPoint(target, port)); sent++; }
+                }
+                catch (Exception ex) { last = ex; }
+            }
+        }
+        if (sent == 0) throw last ?? new Exception("Keine aktive Netzwerkverbindung gefunden.");
     }
 }

@@ -241,6 +241,7 @@
                                     <ContextMenu>
                                         <MenuItem Header="Name / Raum / Notiz bearbeiten…" Click="DeviceEdit_Click"/>
                                         <MenuItem Header="Zugangsdaten für Freigaben…" Click="DeviceCred_Click"/>
+                                        <MenuItem Header="⏻ Aufwecken (Wake-on-LAN) …" Click="DeviceWake_Click"/>
                                     </ContextMenu>
                                 </DataGrid.ContextMenu>
                                 <DataGrid.Columns>

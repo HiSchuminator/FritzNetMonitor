@@ -361,12 +361,7 @@ public partial class MainWindow
                 ShowDetail(_detail!.Kind == "map" && _mapRoot != null && FindNode(_mapRoot, _detail.Key) is MapNode mn ? DetailBuilder.FromMap(mn, _shareAll) : DetailBuilder.FromNet(d, _shareAll));
             }));
             if (d.Mac.Length > 0)
-                info.Actions.Add(("⏻ Aufwecken (WoL)", () => Safe(async () =>
-                {
-                    if (!Confirm($"Wake-on-LAN-Signal an „{d.DisplayName}“ senden?\n\nDas Gerät muss Wake-on-LAN unterstützen und aktiviert haben.")) return;
-                    await DeviceId.WakeAsync(d.Mac);
-                    MessageBox.Show(this, "Signal gesendet.", "Wake-on-LAN");
-                })));
+                info.Actions.Add(("⏻ Aufwecken (WoL)", () => { WakeDevice(d); return Task.CompletedTask; }));
             if (d.Ip.Length > 0 && !d.IsGuest)
             {
                 bool denied = d.WanAccess.Equals("denied", StringComparison.OrdinalIgnoreCase);

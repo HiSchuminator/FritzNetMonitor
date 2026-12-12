@@ -26,7 +26,65 @@ public partial class App : Application
             System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "update-test.txt"), $"installed={Updater.Current}; new={(info?.Version ?? "none")}; source={src}; error={err}{dl}");
             Shutdown(); return;
         }
+        if (e.Args.Contains("--wol-test"))
+        {
+            // Nur mit erfundener MAC (02:...), die kein echtes Gerät hat: lokal mitlauschen und das Paket prüfen
+            var res = new System.Text.StringBuilder();
+            try
+            {
+                using var rx = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Any, 9));
+                var got = new List<byte[]>(); var cts = new CancellationTokenSource(4000);
+                var listen = Task.Run(async () => { try { while (true) got.Add((await rx.ReceiveAsync(cts.Token)).Buffer); } catch { } });
+                Task.Run(() => DeviceId.WakeAsync("02:00:00:AA:BB:CC")).GetAwaiter().GetResult();
+                listen.Wait(4500);
+                bool ok = got.Count > 0 && got.All(p => p.Length == 102 && p.Take(6).All(b => b == 0xFF) && Enumerable.Range(0, 16).All(r => p.Skip(6 + r * 6).Take(6).SequenceEqual(new byte[] { 2, 0, 0, 0xAA, 0xBB, 0xCC })));
+                res.AppendLine($"Pakete empfangen: {got.Count}; Format korrekt: {ok}");
+            }
+            catch (Exception ex) { res.AppendLine("FEHLER " + ex.Message); }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "wol-test.txt"), res.ToString());
+            Shutdown(); return;
+        }
+        if (e.Args.Contains("--backup-test") && AppEnv.Profile == "bktest")
+        {
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "backup-test.txt"), BackupSelfTest());
+            Shutdown(); return;
+        }
         ApplyTheme(e.Args);
+    }
+
+    /// <summary>Testhilfe (nur im Profil "bktest"): Sicherung erstellen, Daten verändern, einspielen, vergleichen, Zip-Slip prüfen.</summary>
+    static string BackupSelfTest()
+    {
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            var d = AppEnv.Dir; System.IO.Directory.CreateDirectory(System.IO.Path.Combine(d, "plans"));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(d, "meta.json"), "ORIGINAL-META");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(d, "plans", "p1.json"), "ORIGINAL-PLAN");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(d, "history.jsonl"), "ORIGINAL-HIST");
+            var zip = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "bktest.zip");
+            Backup.Export(zip, true);
+            using (var z = System.IO.Compression.ZipFile.OpenRead(zip)) sb.AppendLine("Einträge: " + string.Join(", ", z.Entries.Select(x => x.FullName)));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(d, "meta.json"), "GEAENDERT");
+            System.IO.File.Delete(System.IO.Path.Combine(d, "plans", "p1.json"));
+            int n = Backup.Import(zip);
+            sb.AppendLine($"Import: {n} Dateien; meta={System.IO.File.ReadAllText(System.IO.Path.Combine(d, "meta.json"))}; plan={(System.IO.File.Exists(System.IO.Path.Combine(d, "plans", "p1.json")) ? System.IO.File.ReadAllText(System.IO.Path.Combine(d, "plans", "p1.json")) : "FEHLT")}; hist={System.IO.File.ReadAllText(System.IO.Path.Combine(d, "history.jsonl"))}");
+            sb.AppendLine("Sicherheitskopie vorhanden: " + System.IO.Directory.GetFiles(d, "Sicherung-vor-Import-*.zip").Length);
+            // Zip-Slip und fremde Dateien
+            var evil = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "bkevil.zip");
+            if (System.IO.File.Exists(evil)) System.IO.File.Delete(evil);
+            using (var z = System.IO.Compression.ZipFile.Open(evil, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                foreach (var nm in new[] { "backup.json", "../evil.txt", "..\\evil2.txt", "evil3.exe", "plans/../../evil4.txt" })
+                    using (var w = new System.IO.StreamWriter(z.CreateEntry(nm).Open())) w.Write("x");
+            }
+            int n2 = Backup.Import(evil);
+            var parent = System.IO.Path.GetDirectoryName(d)!;
+            sb.AppendLine($"Bösartiges ZIP: {n2} Dateien extrahiert; evil.txt außerhalb={System.IO.File.Exists(System.IO.Path.Combine(parent, "evil.txt"))}; evil3.exe={System.IO.File.Exists(System.IO.Path.Combine(d, "evil3.exe"))}");
+            try { Backup.Import(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "update-test.txt")); sb.AppendLine("Fremde Datei: KEIN Fehler (schlecht)"); } catch (Exception ex) { sb.AppendLine("Fremde Datei abgelehnt: " + ex.GetType().Name); }
+        }
+        catch (Exception ex) { sb.AppendLine("FEHLER " + ex); }
+        return sb.ToString();
     }
 
     void ApplyTheme(string[] args)
