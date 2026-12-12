@@ -128,6 +128,12 @@ public class AppSettings
     public Dictionary<string, double> HeatProfiles { get; set; } = new() { ["Abwesend"] = 17, ["Urlaub"] = 12, ["Komfort"] = 21 };
     public Dictionary<string, double?> HeatPrevious { get; set; } = new();   // Stand vor dem letzten Heizprofil (AIN → Soll, null = aus)
     public DateTime HeatPreviousAt { get; set; }
+    public List<string> PresenceKeys { get; set; } = new();     // Geräte, die „zu Hause“ anzeigen
+    public int PresenceAwayMinutes { get; set; } = 60;
+    public bool PresenceSuggest { get; set; }
+    public string PresenceState { get; set; } = "";             // "", "home", "away"
+    public DateTime PresenceSince { get; set; }
+    public DateTime? PresenceOfflineSince { get; set; }
     public bool NotifyUpdates { get; set; } = true;        // Hinweis auf Updates für Box und Geräte
     public bool NotifyProblems { get; set; } = true;       // Hinweis, wenn die Problemanalyse etwas Neues findet (Kabelsignal, Ausfälle …)
     public Dictionary<string, DateTime> ProblemSeen { get; set; } = new();

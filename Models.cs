@@ -77,6 +77,8 @@ public class SmartDevice
     public double? Komfort { get; set; }
     public double? Absenk { get; set; }
     public bool WindowOpen { get; set; }
+    public bool Boost { get; set; }
+    public DateTime? BoostEnd { get; set; }
     public DateTime? NextChange { get; set; }
     public double? NextTemp { get; set; }
 

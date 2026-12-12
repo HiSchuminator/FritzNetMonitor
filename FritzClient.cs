@@ -184,7 +184,7 @@ public class FritzClient : IDisposable
                 SwitchOn = swState == null || swState == "" ? null : swState == "1",
                 HasThermostat = hkr != null, TSoll = tsoll,
                 TIst = hd?.Ist ?? (int.TryParse(d.Element("temperature")?.Element("celsius")?.Value, out var tc) && hkr != null ? tc / 10.0 : null),
-                Komfort = hd?.Komfort, Absenk = hd?.Absenk, WindowOpen = hd?.WindowOpen ?? false, NextChange = hd?.NextAt, NextTemp = hd?.NextTemp,
+                Komfort = hd?.Komfort, Absenk = hd?.Absenk, WindowOpen = hd?.WindowOpen ?? false, Boost = hd?.Boost ?? false, BoostEnd = hd?.BoostEnd, NextChange = hd?.NextAt, NextTemp = hd?.NextTemp,
                 PowerW = int.TryParse(d.Element("powermeter")?.Element("power")?.Value, out var pmw) ? pmw / 1000.0 : null,
                 EnergyWh = int.TryParse(d.Element("powermeter")?.Element("energy")?.Value, out var pwh) ? pwh : null,
                 Name = d.Element("name")?.Value ?? prod,
@@ -408,6 +408,22 @@ public class FritzClient : IDisposable
         if (_sid.Length == 0) _sid = await LoginAsync();
         int param = celsius == null ? 253 : (int)Math.Round(Math.Clamp(celsius.Value, 8, 28) * 2);
         await _http.GetStringAsync($"http://{_host}/webservices/homeautoswitch.lua?ain={Uri.EscapeDataString(ain)}&switchcmd=sethkrtsoll&param={param}&sid={_sid}");
+    }
+
+    /// <summary>Boost (volle Heizleistung) für die angegebenen Minuten; 0 beendet ihn. Die Box erlaubt höchstens 24 Stunden.</summary>
+    public async Task SetBoostAsync(string ain, int minutes)
+    {
+        if (_sid.Length == 0) _sid = await LoginAsync();
+        long end = minutes <= 0 ? 0 : DateTimeOffset.UtcNow.ToUnixTimeSeconds() + Math.Min(minutes, 1440) * 60L;
+        await _http.GetStringAsync($"http://{_host}/webservices/homeautoswitch.lua?ain={Uri.EscapeDataString(ain)}&switchcmd=sethkrboost&endtimestamp={end}&sid={_sid}");
+    }
+
+    /// <summary>„Fenster offen“-Modus (Lüften) für die angegebenen Minuten; 0 beendet ihn.</summary>
+    public async Task SetWindowOpenAsync(string ain, int minutes)
+    {
+        if (_sid.Length == 0) _sid = await LoginAsync();
+        long end = minutes <= 0 ? 0 : DateTimeOffset.UtcNow.ToUnixTimeSeconds() + Math.Min(minutes, 1440) * 60L;
+        await _http.GetStringAsync($"http://{_host}/webservices/homeautoswitch.lua?ain={Uri.EscapeDataString(ain)}&switchcmd=sethkrwindowopen&endtimestamp={end}&sid={_sid}");
     }
 
     /// <summary>Ereignisprotokoll der FRITZ!Box (Text mit Zeilen „TT.MM.JJ HH:MM:SS Meldung“).</summary>

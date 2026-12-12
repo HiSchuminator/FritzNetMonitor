@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -7,7 +7,7 @@ using System.Xml.Linq;
 namespace FritzNetMonitor;
 
 /// <summary>Werte eines Heizkörperreglers aus dem AHA-XML (&lt;hkr&gt;).</summary>
-public record HkrData(double? Ist, double? Soll, double? Komfort, double? Absenk, bool WindowOpen, DateTime? NextAt, double? NextTemp);
+public record HkrData(double? Ist, double? Soll, double? Komfort, double? Absenk, bool WindowOpen, DateTime? NextAt, double? NextTemp, bool Boost = false, DateTime? BoostEnd = null);
 
 public static class Hkr
 {
@@ -24,7 +24,9 @@ public static class Hkr
             nt = T(nc.Element("tchange")?.Value);
         }
         return new HkrData(T(hkr.Element("tist")?.Value), T(hkr.Element("tsoll")?.Value), T(hkr.Element("komfort")?.Value), T(hkr.Element("absenk")?.Value),
-            hkr.Element("windowopenactiv")?.Value == "1", at, nt);
+            hkr.Element("windowopenactiv")?.Value == "1", at, nt,
+            hkr.Element("boostactive")?.Value == "1",
+            long.TryParse(hkr.Element("boostactiveendtime")?.Value, out var be) && be > 0 ? DateTimeOffset.FromUnixTimeSeconds(be).LocalDateTime : null);
     }
 }
 
@@ -97,6 +99,9 @@ public class HeatView : ScrollViewer
     public Action<string, string>? ProfileRequested;      // Profil, Raum ("" = alle)
     public Action<string>? ProfileEditRequested;
     public Action? UndoRequested;
+    public Action<SmartDevice, string>? HeatAction;
+    public Action? PickPresence, TestRequested, ApplySuggestion, DismissSuggestion;
+    public Func<(string Profile, string Text)?>? Suggestion;
     static Brush B(string h) => (Brush)new BrushConverter().ConvertFromString(h)!;
     static Brush Muted => (Brush)Application.Current.FindResource("Muted");
 
@@ -110,6 +115,7 @@ public class HeatView : ScrollViewer
     (string Text, string Color) Status(SmartDevice d)
     {
         if (!d.IsPresent) return ("nicht erreichbar", "#B91C1C");
+        if (d.Boost) return ("Boost" + (d.BoostEnd != null ? " bis " + d.BoostEnd.Value.ToString("HH:mm") : ""), "#7C3AED");
         if (d.WindowOpen) return ("Fenster offen", "#B45309");
         if (d.TSoll == null) return ("Heizung aus", "#6B7280");
         if (d.TIst is double i && i <= d.TSoll - 2) return ("deutlich zu kalt", "#B45309");
@@ -149,7 +155,30 @@ public class HeatView : ScrollViewer
         var undo = Btn(prev.HeatPrevious.Count > 0 ? $"↩ Zurück (Stand von {prev.HeatPreviousAt:dd.MM. HH:mm})" : "↩ Zurück", () => UndoRequested?.Invoke());
         undo.IsEnabled = prev.HeatPrevious.Count > 0; undo.Margin = new Thickness(0, 0, 0, 6); row.Children.Add(undo);
         pp.Children.Add(row);
+        // Anwesenheit
+        var pst = AppSettingsStore.Current;
+        var pr = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        var chk = new CheckBox { Content = "Bei Abwesenheit/Rückkehr ein Profil vorschlagen", IsChecked = pst.PresenceSuggest, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 6) };
+        chk.Click += (_, _) => { pst.PresenceSuggest = chk.IsChecked == true; AppSettingsStore.Save(); };
+        pr.Children.Add(chk);
+        pr.Children.Add(Btn($"Anwesenheits-Geräte wählen … ({pst.PresenceKeys.Count})", () => PickPresence?.Invoke()));
+        pr.Children.Add(new TextBlock { Text = pst.PresenceKeys.Count == 0 ? "" : pst.PresenceState == "home" ? "Zurzeit: zu Hause" : pst.PresenceState == "away" ? $"Zurzeit: abwesend seit {pst.PresenceSince:dd.MM. HH:mm}" : "Zurzeit: noch unklar", Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 6) });
+        pp.Children.Add(pr);
+        var tb = Btn("Smart-Home-Test …", () => TestRequested?.Invoke()); tb.ToolTip = "Schaltet ein Gerät kurz, prüft es und stellt den alten Zustand wieder her"; tb.HorizontalAlignment = HorizontalAlignment.Left; pp.Children.Add(tb);
         _p.Children.Add(Card(pp));
+
+        // ---- Vorschlag nach Anwesenheit
+        var sug = Suggestion?.Invoke();
+        if (sug != null)
+        {
+            var sp2 = new StackPanel();
+            sp2.Children.Add(new TextBlock { Text = "Vorschlag", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
+            sp2.Children.Add(new TextBlock { Text = sug.Value.Text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+            var r2 = new StackPanel { Orientation = Orientation.Horizontal };
+            r2.Children.Add(Btn("Anwenden …", () => ApplySuggestion?.Invoke())); r2.Children.Add(Btn("Verwerfen", () => DismissSuggestion?.Invoke()));
+            sp2.Children.Add(r2);
+            _p.Children.Add(Card(sp2));
+        }
 
         // ---- Hinweise
         var tips = HeatRules.Findings(_smart);
@@ -184,7 +213,18 @@ public class HeatView : ScrollViewer
                 var st = Status(d);
                 var stT = new TextBlock { Text = st.Text, Foreground = B(st.Color), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(stT, 3); grid.Children.Add(stT);
                 var bs = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-                if (d.IsPresent) { bs.Children.Add(Btn("Temperatur …", () => SetRequested?.Invoke(d))); bs.Children.Add(Btn("Aus", () => OffRequested?.Invoke(d))); }
+                if (d.IsPresent)
+                {
+                    bs.Children.Add(Btn("Temperatur …", () => SetRequested?.Invoke(d))); bs.Children.Add(Btn("Aus", () => OffRequested?.Invoke(d)));
+                    var more = Btn("⋯", () => { });
+                    var cm = new ContextMenu(); more.ContextMenu = cm; more.Click += (_, _) => { cm.PlacementTarget = more; cm.IsOpen = true; };
+                    void Mi(string h, string key, bool en = true) { var m = new MenuItem { Header = h, IsEnabled = en }; m.Click += (_, _) => HeatAction?.Invoke(d, key); cm.Items.Add(m); }
+                    Mi("🔥 Boost 30 Minuten", "boost"); if (d.Boost) Mi("Boost beenden", "boostoff");
+                    Mi("🪟 Lüften (15 Minuten)", "lueften");
+                    Mi(d.Komfort != null ? $"Komforttemperatur ({d.Komfort:0.#} °C)" : "Komforttemperatur", "komfort", d.Komfort != null);
+                    Mi(d.Absenk != null ? $"Absenktemperatur ({d.Absenk:0.#} °C)" : "Absenktemperatur", "absenk", d.Absenk != null);
+                    more.ToolTip = "Boost, Lüften, Komfort-/Absenktemperatur"; bs.Children.Add(more);
+                }
                 Grid.SetColumn(bs, 4); grid.Children.Add(bs);
                 rp.Children.Add(grid);
             }
@@ -206,7 +246,7 @@ public class HeatView : ScrollViewer
             vp.Children.Add(Chart(d.Key, from));
         }
         _p.Children.Add(Card(vp));
-        _p.Children.Add(new TextBlock { Text = "Heizpläne (Zeitschaltung) lassen sich nur in der FRITZ!Box selbst ändern: Heimnetz → Smart Home → Gerät → Heizplan. Die App zeigt Komfort-/Absenktemperatur und den nächsten Wechsel.", Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 0, 0) });
+        _p.Children.Add(new TextBlock { Text = "Der Heizplan (Zeitschaltung) selbst lässt sich über die Schnittstellen der FRITZ!Box nicht ändern, nur in der Box: Heimnetz → Smart Home → Gerät → Heizplan. Die App zeigt Komfort-/Absenktemperatur und den nächsten Wechsel und kann Boost, Lüften sowie Komfort-/Absenktemperatur setzen (Schaltfläche ⋯).", Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 0, 0) });
     }
 
     UIElement Chart(string key, DateTime from)
@@ -266,6 +306,10 @@ public partial class MainWindow
         _heat.ProfileRequested = (p, room) => ApplyHeatProfile(p, room);
         _heat.ProfileEditRequested = EditHeatProfile;
         _heat.UndoRequested = UndoHeatProfile;
+        _heat.HeatAction = HeatAction; _heat.PickPresence = PickPresenceDevices; _heat.TestRequested = SmartHomeTest;
+        _heat.Suggestion = () => _presenceSuggestion;
+        _heat.ApplySuggestion = () => { var s = _presenceSuggestion; _presenceSuggestion = null; if (s != null) ApplyHeatProfile(s.Value.Profile, ""); UpdateHeat(); };
+        _heat.DismissSuggestion = () => { _presenceSuggestion = null; UpdateHeat(); };
         HeatHost.Content = _heat;
     }
 
@@ -273,6 +317,7 @@ public partial class MainWindow
     {
         bool any = _zigAll.Any(d => d.HasThermostat);
         NavHeat.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        CheckPresence();
         _heat?.Update(_zigAll);
     }
 

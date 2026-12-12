@@ -9,7 +9,7 @@
     <AssemblyName>FritzNetMonitor</AssemblyName>
     <RootNamespace>FritzNetMonitor</RootNamespace>
     <ApplicationIcon>app.ico</ApplicationIcon>
-    <Version>1.11.0</Version>
+    <Version>1.12.0</Version>
     <Product>FritzNetMonitor</Product>
     <Company>FritzNetMonitor</Company>
   </PropertyGroup>

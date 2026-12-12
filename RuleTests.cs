@@ -230,6 +230,26 @@ public static class RuleTests
         AppSettingsStore.Current.HeatPrevious = new();
         T("Profil: Standardtemperaturen", HeatProfile.Temp("Abwesend") == 17 && HeatProfile.Temp("Urlaub") == 12 && HeatProfile.Temp("Komfort") == 21);
 
+        // ---------- Anwesenheit / Boost
+        var bx = Hkr.Parse(System.Xml.Linq.XElement.Parse("<hkr><tist>40</tist><tsoll>40</tsoll><boostactive>1</boostactive><boostactiveendtime>1797000000</boostactiveendtime></hkr>"));
+        T("Regler-XML: Boost aktiv mit Ende", bx.Boost && bx.BoostEnd != null);
+        T("Regler-XML: ohne Boost", !hk.Boost && hk.BoostEnd == null);
+        var ps = new AppSettings { PresenceKeys = new() { "AA", "BB" }, PresenceAwayMinutes = 60 };
+        NetDevice Nd(string mac, bool on) => new() { Mac = mac, IsOnline = on };
+        var tp0 = new DateTime(2026, 12, 12, 8, 0, 0);
+        T("Anwesenheit: erster Zustand wird nur gemerkt", Presence.Eval(ps, new[] { Nd("AA", true) }, tp0) == "" && ps.PresenceState == "home");
+        T("Anwesenheit: kurz offline → noch zu Hause", Presence.Eval(ps, new[] { Nd("AA", false), Nd("BB", false) }, tp0.AddMinutes(10)) == "" && ps.PresenceState == "home");
+        T("Anwesenheit: ein Gerät online hält zu Hause", Presence.Eval(ps, new[] { Nd("AA", false), Nd("BB", true) }, tp0.AddMinutes(20)) == "" && ps.PresenceOfflineSince == null);
+        Presence.Eval(ps, new[] { Nd("AA", false), Nd("BB", false) }, tp0.AddMinutes(30));
+        T("Anwesenheit: 59 Minuten offline → noch nicht abwesend", Presence.Eval(ps, new[] { Nd("AA", false), Nd("BB", false) }, tp0.AddMinutes(89)) == "");
+        T("Anwesenheit: 60 Minuten offline → abwesend (Wechsel)", Presence.Eval(ps, new[] { Nd("AA", false), Nd("BB", false) }, tp0.AddMinutes(90)) == "away" && ps.PresenceState == "away");
+        T("Anwesenheit: Wechsel wird nur einmal gemeldet", Presence.Eval(ps, new[] { Nd("AA", false), Nd("BB", false) }, tp0.AddMinutes(95)) == "");
+        T("Anwesenheit: Rückkehr → home (Wechsel)", Presence.Eval(ps, new[] { Nd("AA", true), Nd("BB", false) }, tp0.AddMinutes(200)) == "home" && ps.PresenceState == "home");
+        T("Anwesenheit: ohne Geräte nichts", Presence.Eval(new AppSettings(), new[] { Nd("AA", true) }, tp0) == "");
+        var ps2 = new AppSettings { PresenceKeys = new() { "AA" } };
+        Presence.Eval(ps2, new[] { Nd("AA", false) }, tp0);
+        T("Anwesenheit: Start offline, 60 min → away ohne Vorschlag", Presence.Eval(ps2, new[] { Nd("AA", false) }, tp0.AddMinutes(61)) == "" && ps2.PresenceState == "away");
+
         // ---------- Diagnosepaket
         T("Diagnose: MAC-Adressen maskiert", !DiagPack.Mask("Gerät AA:BB:CC:DD:EE:FF online").Contains("AA:BB:CC") && DiagPack.Mask("AA:BB:CC:DD:EE:FF").EndsWith("EE:FF"));
         var red = DiagPack.Redact("{\"UpdateToken\": \"geheim123\", \"Provider\": \"X\", \"MasterPassword\":\"abc\"}");
