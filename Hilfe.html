@@ -279,6 +279,14 @@ li{margin:3px 0}
 <h2 class="sec" id="design">Design: hell oder dunkel</h2>
 <p><b>Einstellungen → Design</b>: „Wie Windows“ (Standard), „Hell“ oder „Dunkel“. Die Auswahl wirkt nach einem Neustart der App. Die Netzwerk-Karte und der Raumplan behalten ihre hellen Karten, damit Farben und Linien gut lesbar bleiben.</p>
 
+<h2 class="sec" id="portabel">Portable Version</h2>
+<p>Die Datei <code>FritzNetMonitor-Portable.zip</code> enthält die App ohne Installation. Entpacken und <code>FritzNetMonitor.exe</code> starten – die Datei <code>portable.txt</code> daneben schaltet den portablen Modus ein (alternativ Startparameter <code>--portable</code>). Auf dem Rechner muss die .NET-8-Desktop-Runtime vorhanden sein.</p>
+<ul>
+<li><b>Daten:</b> Einstellungen, Verlauf, Ereignisse, Raumplan und Profile liegen im Ordner <code>Daten</code> neben der EXE und wandern mit.</li>
+<li><b>Kennwörter:</b> Sie werden nicht im Windows-Tresor, sondern nur mit <b>Master-Kennwort</b> verschlüsselt in <code>Daten\secrets.json</code> gespeichert. Ohne Master-Kennwort fragt die App bei „Anmeldung merken“ danach und speichert sonst nichts.</li>
+<li><b>Nicht verfügbar:</b> Autostart mit Windows und das automatische Installieren von Updates (neue EXE einfach austauschen).</li>
+</ul>
+
 <h2 class="sec" id="updates">Updates</h2>
 <p>Die App kann auf neue Versionen prüfen. Unter <b>Einstellungen → Updates</b> tragen Sie eine <b>Quelle</b> ein: einen Ordner oder eine Netzfreigabe (z. B. auf dem NAS) oder eine https-Adresse, in der die Dateien <code>version.json</code> und <code>FritzNetMonitor-Setup.exe</code> liegen. Beide Dateien erzeugt <code>installer\build-installer.ps1</code> im Ordner <code>installer\Output</code>.</p>
 <ul>

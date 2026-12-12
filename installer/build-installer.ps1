@@ -20,6 +20,14 @@ Copy-Item (Join-Path $root 'app.ico') $stage
 $ver = (Get-Item (Join-Path $out 'publish\FritzNetMonitor.exe')).VersionInfo.ProductVersion -replace '\+.*$', ''
 (@{ version = $ver; setup = 'FritzNetMonitor-Setup.exe'; notes = '' } | ConvertTo-Json) | Set-Content -Path (Join-Path $out 'version.json') -Encoding UTF8
 
+# Portable Version: EXE + portable.txt (Daten liegen dann im Ordner "Daten" daneben)
+$pt = Join-Path $out 'portable'
+if (Test-Path $pt) { Remove-Item $pt -Recurse -Force }
+New-Item -ItemType Directory -Force $pt | Out-Null
+Copy-Item (Join-Path $out 'publish\FritzNetMonitor.exe') $pt
+"Portabler Modus: Diese Datei neben FritzNetMonitor.exe lassen. Einstellungen und Verlauf liegen dann im Ordner 'Daten' daneben." | Set-Content (Join-Path $pt 'portable.txt') -Encoding UTF8
+Compress-Archive -Path (Join-Path $pt '*') -DestinationPath (Join-Path $out 'FritzNetMonitor-Portable.zip') -Force
+
 # ZIP (Rückfallebene)
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath (Join-Path $out 'FritzNetMonitor-Setup.zip') -Force
 

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
@@ -70,7 +70,7 @@ public partial class MainWindow
     async void AutoUpdateCheck()
     {
         var s = AppSettingsStore.Current;
-        if (_demo || !s.UpdateCheck || s.UpdateSource.Length == 0 || DateTime.Now - s.LastUpdateCheck < TimeSpan.FromHours(12)) return;
+        if (_demo || AppEnv.Portable || !s.UpdateCheck || s.UpdateSource.Length == 0 || DateTime.Now - s.LastUpdateCheck < TimeSpan.FromHours(12)) return;
         s.LastUpdateCheck = DateTime.Now; AppSettingsStore.Save();
         var (info, src, _) = await Updater.CheckAsync(s.UpdateSource);
         if (info != null) await OfferUpdate(info, src);
@@ -89,6 +89,7 @@ public partial class MainWindow
     {
         var s = AppSettingsStore.Current;
         var (info, src, err) = await Updater.CheckAsync(s.UpdateSource);
+        if (AppEnv.Portable && err == null && info != null) { MessageBox.Show(this, $"Neue Version {info.Version} verfügbar. Im portablen Modus bitte die Datei FritzNetMonitor.exe im Programmordner durch die neue ersetzen (Daten bleiben erhalten).", "Update", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         if (err != null) { MessageBox.Show(this, "Update-Prüfung nicht möglich: " + err, "Update", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         if (info == null) { MessageBox.Show(this, $"Sie haben die neueste Version ({Updater.Current.ToString(3)}).", "Update", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         await OfferUpdate(info, src);

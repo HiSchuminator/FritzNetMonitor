@@ -26,11 +26,17 @@ public static class AppEnv
         return new string(a[i + 1].Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').ToArray()).Trim();
     }
 
+    /// <summary>Portabler Modus: Datei portable.txt neben der EXE (oder --portable). Daten liegen dann im Ordner „Daten“ neben der EXE.</summary>
+    public static readonly bool Portable =
+        Array.IndexOf(Environment.GetCommandLineArgs(), "--portable") >= 0 ||
+        File.Exists(Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? ".", "portable.txt"));
+
     public static string BaseDir
     {
         get
         {
-            var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FritzNetMonitor");
+            var d = Portable ? Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? ".", "Daten")
+                             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "FritzNetMonitor");
             Directory.CreateDirectory(d);
             return d;
         }

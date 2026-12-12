@@ -76,6 +76,7 @@ public static class SettingsDialog
         var w = Dlg.Base(owner, "Einstellungen", 440);
         CheckBox C(string t, bool v) => new() { Content = t, IsChecked = v, Margin = new Thickness(0, 3, 0, 3) };
         var auto = C("Mit Windows starten (im Infobereich, ohne Fenster)", s.Autostart);
+        if (AppEnv.Portable) { auto.IsEnabled = false; auto.IsChecked = false; auto.Content = "Mit Windows starten (im portablen Modus nicht verfügbar)"; }
         var tray = C("Beim Schließen im Infobereich weiterlaufen (Überwachung bleibt aktiv)", s.CloseToTray);
         var nOff = C("Gerät geht offline", s.NotifyOffline);
         var nNew = C("Neues, unbekanntes Gerät im Netz", s.NotifyNew);

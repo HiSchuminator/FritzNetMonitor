@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -156,8 +156,22 @@ public static class SecretStore
     [DllImport("advapi32.dll")]
     static extern void CredFree(IntPtr p);
 
+    // Portabler Modus: Kennwörter liegen nicht im Windows-Tresor, sondern verschlüsselt (Master-Kennwort) in Daten\secrets.json.
+    static string PFile => System.IO.Path.Combine(AppEnv.BaseDir, "secrets.json");
+    static Dictionary<string, string> PLoad()
+    {
+        try { if (System.IO.File.Exists(PFile)) return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(System.IO.File.ReadAllText(PFile)) ?? new(); } catch { }
+        return new();
+    }
+    static void PSave(Dictionary<string, string> d) { try { System.IO.File.WriteAllText(PFile, System.Text.Json.JsonSerializer.Serialize(d)); } catch { } }
+
     static void CredWrite(string target, string value)
     {
+        if (AppEnv.Portable)
+        {
+            if (!value.StartsWith(Prefix)) return;          // niemals Klartext auf den Datenträger schreiben
+            var d = PLoad(); d[target] = value; PSave(d); return;
+        }
         var bytes = Encoding.UTF8.GetBytes(value);
         var ptr = Marshal.AllocHGlobal(bytes.Length);
         try
@@ -176,6 +190,7 @@ public static class SecretStore
 
     static string? CredRead(string target)
     {
+        if (AppEnv.Portable) return PLoad().TryGetValue(target, out var pv) ? pv : null;
         if (!CredReadW(target, CRED_TYPE_GENERIC, 0, out var p)) return null;
         try
         {
@@ -187,5 +202,9 @@ public static class SecretStore
         finally { CredFree(p); }
     }
 
-    static void CredDelete(string target) => CredDeleteW(target, CRED_TYPE_GENERIC, 0);
+    static void CredDelete(string target)
+    {
+        if (AppEnv.Portable) { var d = PLoad(); if (d.Remove(target)) PSave(d); return; }
+        CredDeleteW(target, CRED_TYPE_GENERIC, 0);
+    }
 }

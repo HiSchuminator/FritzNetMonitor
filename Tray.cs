@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 
 namespace FritzNetMonitor;
 
@@ -62,6 +62,7 @@ public static class Tray
 
     public static void ApplyAutostart(bool on)
     {
+        if (AppEnv.Portable) return;   // portabel: keine Einträge in der Registry
         try
         {
             using var k = Registry.CurrentUser.OpenSubKey(RunKey, true);

@@ -237,6 +237,10 @@ public partial class MainWindow : Window
                 _settings.Host = _host;
                 _settings.User = UserBox.Text.Trim();
                 CredentialStore.Save(_settings);
+                if (AppEnv.Portable && !SecretStore.MasterEnabled && MessageBox.Show(this,
+                        "Portabler Modus: Kennwörter werden nur gespeichert, wenn sie mit einem Master-Kennwort verschlüsselt sind (der Datenträger kann verloren gehen).\n\nJetzt ein Master-Kennwort festlegen?",
+                        "Kennwort speichern", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
+                    MasterDialog.ShowSetup(this, false);
                 if (!SecretStore.IsLocked) SecretStore.Write(SecretStore.FritzTarget, PwBox.Password);
             }
 
