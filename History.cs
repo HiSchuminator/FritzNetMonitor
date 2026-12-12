@@ -26,6 +26,8 @@ public class Snap
     public Dictionary<string, int>? Sig { get; set; }
     // Leistung (Watt) je Smart-Home-Steckdose mit Messfunktion
     public Dictionary<string, double>? Pw { get; set; }
+    // Heizkörperregler: Schlüssel → [Ist, Soll] (Soll −1 = aus)
+    public Dictionary<string, double[]>? Th { get; set; }
 }
 
 /// <summary>Verlauf: pro Aktualisierung eine Zeile in history.jsonl (30 Tage).</summary>
@@ -84,6 +86,21 @@ public static class History
             seeded.Add(snap);
         }
         All.InsertRange(0, seeded);
+        // Heizkörperregler: Ist/Soll-Verlauf für alle Demo-Messpunkte
+        var thermo = smart.Where(x => x.HasThermostat).ToList();
+        foreach (var sn in All.Where(x => x.Th == null))
+        {
+            var th = new Dictionary<string, double[]>(); double hr = sn.T.Hour + sn.T.Minute / 60.0;
+            for (int i = 0; i < thermo.Count; i++)
+            {
+                bool day = hr >= 6 && hr < 22; double soll, ist;
+                if (thermo[i].Name == "HZG SchlaZi") { soll = 21; ist = 17.8 + 0.3 * Math.Sin(hr); }
+                else if (thermo[i].Name == "Heizung Bad") { soll = day ? 23 : 20; ist = soll - 0.4 + 0.4 * Math.Sin(hr / 2); }
+                else { soll = day ? (thermo[i].TSoll ?? 21) : 17; ist = soll - 0.5 + 0.6 * Math.Sin(hr / 3 + i); }
+                th[thermo[i].Key] = new[] { Math.Round(ist, 1), soll };
+            }
+            if (th.Count > 0) sn.Th = th;
+        }
     }
 
     public static void Record(List<NetDevice> net, List<SmartDevice> smart, WanInfo? wan)
@@ -99,6 +116,8 @@ public static class History
         if (sig.Count > 0) s.Sig = sig;
         var pw = smart.Where(d => d.PowerW != null).ToDictionary(d => d.Key, d => d.PowerW!.Value);
         if (pw.Count > 0) s.Pw = pw;
+        var th = smart.Where(d => d.HasThermostat && d.TIst != null).ToDictionary(d => d.Key, d => new[] { Math.Round(d.TIst!.Value, 1), d.TSoll ?? -1 });
+        if (th.Count > 0) s.Th = th;
         if (wan?.Docsis is { Available: true } dx)
         {
             var dp = dx.Ds.Where(c => c.Power != null).Select(c => c.Power!.Value).ToList();

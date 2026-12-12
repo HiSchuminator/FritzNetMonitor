@@ -200,6 +200,36 @@ public static class RuleTests
         var fresh2 = MetaStore.Sync(new List<NetDevice> { oldD, newD, other }, new());
         T("Speicher: wirklich neues Gerät wird weiterhin gemeldet", fresh2.Count == 1);
 
+        // ---------- Heizung
+        var hk = Hkr.Parse(System.Xml.Linq.XElement.Parse("<hkr><tist>43</tist><tsoll>44</tsoll><komfort>44</komfort><absenk>36</absenk><windowopenactiv>1</windowopenactiv><nextchange><endperiod>1797000000</endperiod><tchange>34</tchange></nextchange></hkr>"));
+        T("Regler-XML: Ist/Soll/Komfort/Absenk in 0,5-°C-Schritten", hk.Ist == 21.5 && hk.Soll == 22 && hk.Komfort == 22 && hk.Absenk == 18, $"{hk.Ist}/{hk.Soll}/{hk.Komfort}/{hk.Absenk}");
+        T("Regler-XML: Fenster offen und nächster Wechsel", hk.WindowOpen && hk.NextTemp == 17 && hk.NextAt != null);
+        T("Regler-XML: 253 = aus → kein Soll", Hkr.Parse(System.Xml.Linq.XElement.Parse("<hkr><tist>40</tist><tsoll>253</tsoll></hkr>")).Soll == null);
+        Reset();
+        SmartDevice Th(double? soll, double? ist, bool window = false) => new() { Name = "HZG Test", Ain = "11111", IsPresent = true, HasThermostat = true, TSoll = soll, TIst = ist, WindowOpen = window };
+        void Hist(Func<DateTime, double[]> f, TimeSpan span, int stepMin = 5) { History.All.Clear(); for (var x = DateTime.Now - span; x < DateTime.Now; x += TimeSpan.FromMinutes(stepMin)) History.All.Add(new Snap { T = x, On = new(), Th = new() { ["zb:11111"] = f(x) } }); }
+        var dev = Th(21, 17.8);
+        Hist(_ => new[] { 17.8, 21 }, TimeSpan.FromHours(4));
+        T("Heizung: seit Stunden 2 °C unter Soll → Hinweis", HeatRules.Findings(new[] { dev }).Any(f => f.Text.Contains("unter dem Soll")));
+        Hist(x => new[] { 21 - Math.Max(0, 2.8 - (DateTime.Now - x).TotalMinutes / 10), 21 }, TimeSpan.FromMinutes(40));
+        T("Heizung: schneller Temperaturabfall → Fenster vermutlich offen", HeatRules.Findings(new[] { Th(21, 18.2) }).Any(f => f.Text.Contains("fällt schnell")), string.Join("|", HeatRules.Findings(new[] { Th(21, 18.2) }).Select(f => f.Text)));
+        Hist(_ => new[] { 21.0, 21 }, TimeSpan.FromHours(4));
+        T("Heizung: Fenster offen gemeldet", HeatRules.Findings(new[] { Th(21, 21, true) }).Any(f => f.Text.Contains("Fenster offen")));
+        T("Heizung: alles normal → keine Meldung", HeatRules.Findings(new[] { Th(21, 21) }).Count == 0);
+        T("Heizung: Soll ab 23 °C → Spartipp", HeatRules.Findings(new[] { Th(23, 23) }).Any(f => f.Text.Contains("Spartipp")));
+        Hist(x => new[] { 20.5, x.Hour < 5 ? 21 : 18 }, TimeSpan.FromDays(3));
+        T("Heizung: nachts durchgehend ≥ 20 °C → Tipp Nachtabsenkung", HeatRules.Findings(new[] { Th(18, 18) }).Any(f => f.Text.Contains("Nachtabsenkung")), string.Join("|", HeatRules.Findings(new[] { Th(18, 18) }).Select(f => f.Text)));
+        Hist(x => new[] { 18.5, x.Hour < 5 ? 17 : 20 }, TimeSpan.FromDays(3));
+        T("Heizung: nachts abgesenkt → kein Tipp", !HeatRules.Findings(new[] { Th(20, 20) }).Any(f => f.Text.Contains("Nachtabsenkung")));
+        Reset();
+        var hdevs = new List<SmartDevice> { new() { Name = "A", Ain = "1", HasThermostat = true, IsPresent = true, Room = "Bad", TSoll = 21 }, new() { Name = "B", Ain = "2", HasThermostat = true, IsPresent = true, Room = "Küche", TSoll = null }, new() { Name = "C", Ain = "3", HasThermostat = true, IsPresent = false, Room = "Bad" }, new() { Name = "Lampe", Ain = "4", IsPresent = true } };
+        T("Profil: nur erreichbare Regler (alle Räume)", HeatProfile.Targets(hdevs, "").Count == 2);
+        T("Profil: nur Regler des gewählten Raums", HeatProfile.Targets(hdevs, "bad").Select(d => d.Name).SequenceEqual(new[] { "A" }));
+        HeatProfile.Remember(HeatProfile.Targets(hdevs, ""));
+        T("Profil: alter Stand wird gemerkt (inkl. aus = null)", AppSettingsStore.Current.HeatPrevious.Count == 2 && AppSettingsStore.Current.HeatPrevious["1"] == 21 && AppSettingsStore.Current.HeatPrevious["2"] == null);
+        AppSettingsStore.Current.HeatPrevious = new();
+        T("Profil: Standardtemperaturen", HeatProfile.Temp("Abwesend") == 17 && HeatProfile.Temp("Urlaub") == 12 && HeatProfile.Temp("Komfort") == 21);
+
         // ---------- Diagnosepaket
         T("Diagnose: MAC-Adressen maskiert", !DiagPack.Mask("Gerät AA:BB:CC:DD:EE:FF online").Contains("AA:BB:CC") && DiagPack.Mask("AA:BB:CC:DD:EE:FF").EndsWith("EE:FF"));
         var red = DiagPack.Redact("{\"UpdateToken\": \"geheim123\", \"Provider\": \"X\", \"MasterPassword\":\"abc\"}");

@@ -175,13 +175,16 @@ public class FritzClient : IDisposable
             if (d.Element("alert")?.Element("state")?.Value == "1") sb.Add("ALARM");
             var bat = d.Element("battery")?.Value;
             var hkr = d.Element("hkr");
-            double? tsoll = hkr != null && int.TryParse(hkr.Element("tsoll")?.Value, out var ts) && ts is >= 16 and <= 56 ? ts / 2.0 : null;
+            var hd = hkr != null ? Hkr.Parse(hkr) : null;
+            double? tsoll = hd?.Soll;
             var swState = d.Element("switch")?.Element("state")?.Value ?? d.Element("simpleonoff")?.Element("state")?.Value;
             list.Add(new SmartDevice
             {
                 HasSwitch = d.Element("switch") != null || (mask & (1L << 9)) != 0,
                 SwitchOn = swState == null || swState == "" ? null : swState == "1",
                 HasThermostat = hkr != null, TSoll = tsoll,
+                TIst = hd?.Ist ?? (int.TryParse(d.Element("temperature")?.Element("celsius")?.Value, out var tc) && hkr != null ? tc / 10.0 : null),
+                Komfort = hd?.Komfort, Absenk = hd?.Absenk, WindowOpen = hd?.WindowOpen ?? false, NextChange = hd?.NextAt, NextTemp = hd?.NextTemp,
                 PowerW = int.TryParse(d.Element("powermeter")?.Element("power")?.Value, out var pmw) ? pmw / 1000.0 : null,
                 EnergyWh = int.TryParse(d.Element("powermeter")?.Element("energy")?.Value, out var pwh) ? pwh : null,
                 Name = d.Element("name")?.Value ?? prod,

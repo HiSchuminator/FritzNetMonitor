@@ -1,0 +1,315 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Xml.Linq;
+
+namespace FritzNetMonitor;
+
+/// <summary>Werte eines Heizkörperreglers aus dem AHA-XML (&lt;hkr&gt;).</summary>
+public record HkrData(double? Ist, double? Soll, double? Komfort, double? Absenk, bool WindowOpen, DateTime? NextAt, double? NextTemp);
+
+public static class Hkr
+{
+    // AHA: Temperaturen in 0,5-°C-Schritten; 253 = aus, 254 = an (Dauerheizen)
+    static double? T(string? v) => int.TryParse(v, out var x) && x is >= 16 and <= 56 ? x / 2.0 : null;
+
+    public static HkrData Parse(XElement hkr)
+    {
+        DateTime? at = null; double? nt = null;
+        var nc = hkr.Element("nextchange");
+        if (nc != null)
+        {
+            if (long.TryParse(nc.Element("endperiod")?.Value, out var ep) && ep > 0) at = DateTimeOffset.FromUnixTimeSeconds(ep).LocalDateTime;
+            nt = T(nc.Element("tchange")?.Value);
+        }
+        return new HkrData(T(hkr.Element("tist")?.Value), T(hkr.Element("tsoll")?.Value), T(hkr.Element("komfort")?.Value), T(hkr.Element("absenk")?.Value),
+            hkr.Element("windowopenactiv")?.Value == "1", at, nt);
+    }
+}
+
+/// <summary>Heizprofile: Zieltemperatur für alle (oder die Regler eines Raums) und Rückgängig-Speicher.</summary>
+public static class HeatProfile
+{
+    public static readonly string[] Names = { "Abwesend", "Urlaub", "Komfort" };
+
+    public static double Temp(string profile) =>
+        AppSettingsStore.Current.HeatProfiles.TryGetValue(profile, out var t) ? t : profile switch { "Abwesend" => 17, "Urlaub" => 12, _ => 21 };
+
+    public static List<SmartDevice> Targets(IEnumerable<SmartDevice> all, string room) =>
+        all.Where(d => d.HasThermostat && d.IsPresent && (room.Length == 0 || d.Room.Equals(room, StringComparison.OrdinalIgnoreCase))).ToList();
+
+    /// <summary>Merkt den aktuellen Stand der Regler (AIN → Soll, null = aus) für „Zurück“.</summary>
+    public static void Remember(IEnumerable<SmartDevice> devs)
+    {
+        var s = AppSettingsStore.Current;
+        s.HeatPrevious = devs.ToDictionary(d => d.Ain, d => d.TSoll);
+        s.HeatPreviousAt = DateTime.Now;
+        AppSettingsStore.Save();
+    }
+}
+
+/// <summary>Hinweise und Spartipps zur Heizung (aus Reglerdaten und Temperaturverlauf).</summary>
+public static class HeatRules
+{
+    public static List<Finding> Findings(IReadOnlyList<SmartDevice> smart)
+    {
+        var f = new List<Finding>(); var now = DateTime.Now;
+        foreach (var d in smart.Where(x => x.HasThermostat))
+        {
+            if (!d.IsPresent) continue;
+            var series = History.All.Where(h => h.T >= now.AddHours(-6) && h.Th != null && h.Th.ContainsKey(d.Key)).OrderBy(h => h.T).Select(h => (h.T, ist: h.Th![d.Key][0], soll: h.Th[d.Key][1])).ToList();
+            if (d.WindowOpen) { f.Add(new(1, "Heizung", $"{d.DisplayName}: Fenster offen erkannt – der Regler heizt solange nicht. Fenster schließen oder Lüftungszeit kurz halten.")); continue; }
+            // schneller Temperaturabfall: Fenster vermutlich offen
+            var last = series.Where(x => x.T >= now.AddMinutes(-45)).ToList();
+            if (last.Count >= 3)
+            {
+                var drop = last.Max(x => x.ist) - last[^1].ist;
+                if (drop >= 2.0 && last[^1].soll >= last[0].soll) { f.Add(new(1, "Heizung", $"{d.DisplayName}: Die Temperatur fällt schnell (−{drop:0.#} °C in kurzer Zeit) – vermutlich ist ein Fenster offen.")); continue; }
+            }
+            // Raum erreicht das Soll nicht
+            var three = series.Where(x => x.T >= now.AddHours(-3)).ToList();
+            if (three.Count >= 10 && three.All(x => x.soll >= 16 && x.ist <= x.soll - 2))
+                f.Add(new(1, "Heizung", $"{d.DisplayName}: Seit über 3 Stunden mindestens 2 °C unter dem Soll ({three[^1].ist:0.#} statt {three[^1].soll:0.#} °C). Heizung, Ventil, Batterie und Entlüftung prüfen."));
+        }
+        // Spartipps (nur aus Daten der letzten 3 Tage)
+        var from = now.AddDays(-3);
+        foreach (var d in smart.Where(x => x.HasThermostat && x.IsPresent))
+        {
+            var nights = History.All.Where(h => h.T >= from && h.T.Hour < 5 && h.Th != null && h.Th.ContainsKey(d.Key) && h.Th[d.Key][1] > 0).ToList();
+            var days = nights.Select(h => h.T.Date).Distinct().Count();
+            if (days >= 2 && nights.Count >= 30 && nights.Count(h => h.Th![d.Key][1] >= 20) >= 0.7 * nights.Count)
+                f.Add(new(1, "Heizung", $"Spartipp: {d.DisplayName} heizt nachts (0–5 Uhr) auf mindestens 20 °C. Eine Nachtabsenkung auf etwa 17 °C spart je Grad rund 6 % Heizenergie des Raums."));
+        }
+        foreach (var d in smart.Where(x => x.HasThermostat && x.IsPresent && x.TSoll >= 23))
+            f.Add(new(1, "Heizung", $"Spartipp: {d.DisplayName} steht auf {d.TSoll:0.#} °C. Jedes Grad weniger spart rund 6 % Heizenergie des Raums."));
+        return f;
+    }
+}
+
+/// <summary>Seite „Heizung“: Übersicht je Raum, Profile, Hinweise und Temperaturverlauf.</summary>
+public class HeatView : ScrollViewer
+{
+    readonly StackPanel _p = new() { Margin = new Thickness(0, 4, 4, 12) };
+    List<SmartDevice> _smart = new();
+    string _room = ""; int _range = 0;       // 0 = 24 Stunden, 1 = 7 Tage
+    public Action<SmartDevice>? SetRequested, OffRequested;
+    public Action<string, string>? ProfileRequested;      // Profil, Raum ("" = alle)
+    public Action<string>? ProfileEditRequested;
+    public Action? UndoRequested;
+    static Brush B(string h) => (Brush)new BrushConverter().ConvertFromString(h)!;
+    static Brush Muted => (Brush)Application.Current.FindResource("Muted");
+
+    public HeatView() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto; Content = _p; }
+
+    public void Update(List<SmartDevice> smart) { _smart = smart; Render(); }
+
+    static Border Card(UIElement c) => new() { Style = (Style)Application.Current.FindResource("CardBorder"), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 12), Child = c };
+    static Button Btn(string t, Action a) { var b = new Button { Content = t, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), Style = (Style)Application.Current.FindResource("Ghost") }; b.Click += (_, _) => a(); return b; }
+
+    (string Text, string Color) Status(SmartDevice d)
+    {
+        if (!d.IsPresent) return ("nicht erreichbar", "#B91C1C");
+        if (d.WindowOpen) return ("Fenster offen", "#B45309");
+        if (d.TSoll == null) return ("Heizung aus", "#6B7280");
+        if (d.TIst is double i && i <= d.TSoll - 2) return ("deutlich zu kalt", "#B45309");
+        if (d.TIst is double j && j < d.TSoll - 0.5) return ("heizt auf", "#2563EB");
+        return ("Soll erreicht", "#15803D");
+    }
+
+    public void Render()
+    {
+        _p.Children.Clear();
+        var devs = _smart.Where(d => d.HasThermostat).ToList();
+        if (devs.Count == 0)
+        {
+            _p.Children.Add(Card(new TextBlock { Text = "Keine Heizkörperregler gefunden. Angelernte DECT-Thermostate erscheinen hier automatisch.", Foreground = Muted, TextWrapping = TextWrapping.Wrap }));
+            return;
+        }
+        // ---- Profile
+        var pp = new StackPanel();
+        pp.Children.Add(new TextBlock { Text = "Heizprofile", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 2) });
+        pp.Children.Add(new TextBlock { Text = "Setzt alle Regler (oder die eines Raums) auf eine Zieltemperatur. Vorher wird der Stand gemerkt – „Zurück“ stellt ihn wieder her. Es gibt immer eine Rückfrage.", Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        var row = new WrapPanel();
+        var rooms = devs.Select(d => d.Room).Where(r => r.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(r => r).ToList();
+        var rc = new ComboBox { Width = 170, Margin = new Thickness(0, 0, 12, 6), VerticalContentAlignment = VerticalAlignment.Center };
+        rc.Items.Add("Alle Räume"); foreach (var r in rooms) rc.Items.Add(r);
+        rc.SelectedItem = rooms.Contains(_room) ? _room : "Alle Räume"; if (!rooms.Contains(_room)) _room = "";
+        rc.SelectionChanged += (_, _) => { _room = rc.SelectedIndex <= 0 ? "" : (string)rc.SelectedItem; };
+        row.Children.Add(rc);
+        foreach (var n in HeatProfile.Names)
+        {
+            var name = n;
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 8, 6) };
+            sp.Children.Add(Btn($"{name} · {HeatProfile.Temp(name):0.#} °C", () => ProfileRequested?.Invoke(name, _room)));
+            var ed = Btn("✎", () => ProfileEditRequested?.Invoke(name)); ed.ToolTip = "Temperatur dieses Profils ändern"; ed.Margin = new Thickness(-4, 0, 0, 0); sp.Children.Add(ed);
+            row.Children.Add(sp);
+        }
+        var prev = AppSettingsStore.Current;
+        var undo = Btn(prev.HeatPrevious.Count > 0 ? $"↩ Zurück (Stand von {prev.HeatPreviousAt:dd.MM. HH:mm})" : "↩ Zurück", () => UndoRequested?.Invoke());
+        undo.IsEnabled = prev.HeatPrevious.Count > 0; undo.Margin = new Thickness(0, 0, 0, 6); row.Children.Add(undo);
+        pp.Children.Add(row);
+        _p.Children.Add(Card(pp));
+
+        // ---- Hinweise
+        var tips = HeatRules.Findings(_smart);
+        if (tips.Count > 0)
+        {
+            var tp = new StackPanel();
+            tp.Children.Add(new TextBlock { Text = "Hinweise und Spartipps", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 6) });
+            foreach (var t in tips) tp.Children.Add(new TextBlock { Text = "• " + t.Text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3) });
+            _p.Children.Add(Card(tp));
+        }
+
+        // ---- Räume
+        foreach (var g in devs.GroupBy(d => d.Room.Length > 0 ? d.Room : "Ohne Raum").OrderBy(g => g.Key == "Ohne Raum" ? "~" : g.Key))
+        {
+            var rp = new StackPanel();
+            rp.Children.Add(new TextBlock { Text = g.Key, FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 6) });
+            foreach (var d in g.OrderBy(x => x.DisplayName))
+            {
+                var grid = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+                double[] w = { 230, 110, 110, 150, 0, 0 };
+                for (int i = 0; i < 4; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w[i]) });
+                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                var name = new StackPanel(); name.Children.Add(new TextBlock { Text = d.DisplayName, FontWeight = FontWeights.SemiBold });
+                var sub = new List<string>(); if (d.Battery.Length > 0) sub.Add("Batterie " + d.Battery + (d.BatteryLow ? " ⚠" : ""));
+                if (d.Komfort != null || d.Absenk != null) sub.Add($"Komfort {d.Komfort:0.#} / Absenk {d.Absenk:0.#} °C");
+                if (d.NextChange != null) sub.Add($"nächster Wechsel {d.NextChange:ddd HH:mm}" + (d.NextTemp != null ? $" auf {d.NextTemp:0.#} °C" : ""));
+                if (sub.Count > 0) name.Children.Add(new TextBlock { Text = string.Join(" · ", sub), Foreground = Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
+                grid.Children.Add(name);
+                void Col(int c, string top, string bottom) { var s = new StackPanel(); s.Children.Add(new TextBlock { Text = top, FontSize = 18, FontWeight = FontWeights.SemiBold }); s.Children.Add(new TextBlock { Text = bottom, Foreground = Muted, FontSize = 11.5 }); Grid.SetColumn(s, c); grid.Children.Add(s); }
+                Col(1, d.TIst is double ti ? $"{ti:0.0} °C" : "–", "Ist");
+                Col(2, d.TSoll is double ts ? $"{ts:0.0} °C" : "Aus", "Soll");
+                var st = Status(d);
+                var stT = new TextBlock { Text = st.Text, Foreground = B(st.Color), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(stT, 3); grid.Children.Add(stT);
+                var bs = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+                if (d.IsPresent) { bs.Children.Add(Btn("Temperatur …", () => SetRequested?.Invoke(d))); bs.Children.Add(Btn("Aus", () => OffRequested?.Invoke(d))); }
+                Grid.SetColumn(bs, 4); grid.Children.Add(bs);
+                rp.Children.Add(grid);
+            }
+            _p.Children.Add(Card(rp));
+        }
+
+        // ---- Verlauf
+        var vp = new StackPanel();
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var rcb = new ComboBox { Width = 130, SelectedIndex = _range }; rcb.Items.Add("24 Stunden"); rcb.Items.Add("7 Tage"); DockPanel.SetDock(rcb, Dock.Right);
+        rcb.SelectionChanged += (_, _) => { if (_range != rcb.SelectedIndex) { _range = rcb.SelectedIndex; Render(); } };
+        head.Children.Add(rcb); head.Children.Add(new TextBlock { Text = "Temperaturverlauf", FontWeight = FontWeights.SemiBold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
+        vp.Children.Add(head);
+        vp.Children.Add(new TextBlock { Text = "Durchgezogen: gemessene Temperatur · gestrichelt: Soll. Der Verlauf wird ab dem Start dieser Version aufgezeichnet.", Foreground = Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 8) });
+        var from = DateTime.Now.AddHours(_range == 0 ? -24 : -24 * 7);
+        foreach (var d in devs.OrderBy(x => x.Room).ThenBy(x => x.DisplayName))
+        {
+            vp.Children.Add(new TextBlock { Text = d.DisplayName + (d.Room.Length > 0 ? " · " + d.Room : ""), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) });
+            vp.Children.Add(Chart(d.Key, from));
+        }
+        _p.Children.Add(Card(vp));
+        _p.Children.Add(new TextBlock { Text = "Heizpläne (Zeitschaltung) lassen sich nur in der FRITZ!Box selbst ändern: Heimnetz → Smart Home → Gerät → Heizplan. Die App zeigt Komfort-/Absenktemperatur und den nächsten Wechsel.", Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 0, 0) });
+    }
+
+    UIElement Chart(string key, DateTime from)
+    {
+        var pts = History.All.Where(h => h.T >= from && h.Th != null && h.Th.ContainsKey(key)).OrderBy(h => h.T).Select(h => (h.T, ist: h.Th![key][0], soll: h.Th[key][1])).ToList();
+        var host = new Grid { Height = 130, Margin = new Thickness(0, 0, 0, 4) };
+        if (pts.Count < 2) { host.Children.Add(new TextBlock { Text = "Noch zu wenig Messwerte.", Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center }); return host; }
+        var cv = new Canvas { ClipToBounds = true }; host.Children.Add(cv);
+        void Draw()
+        {
+            cv.Children.Clear(); double w = host.ActualWidth, h = host.ActualHeight; if (w < 50) return;
+            double left = 36, bottom = 16, pw = w - left - 4, ph = h - bottom - 4;
+            var vals = pts.Select(p => p.ist).Concat(pts.Where(p => p.soll > 0).Select(p => p.soll)).ToList();
+            double min = Math.Floor(vals.Min()) - 1, max = Math.Ceiling(vals.Max()) + 1; if (max - min < 4) max = min + 4;
+            double X(DateTime t) => left + pw * (t - from).TotalSeconds / (DateTime.Now - from).TotalSeconds;
+            double Y(double v) => 4 + ph * (1 - (v - min) / (max - min));
+            for (double v = Math.Ceiling(min); v <= max; v += Math.Max(1, Math.Round((max - min) / 4)))
+            {
+                var ln = new Line { X1 = left, X2 = w - 4, Y1 = Y(v), Y2 = Y(v), Stroke = B("#E5E7EB"), StrokeThickness = 1 }; cv.Children.Add(ln);
+                var tx = new TextBlock { Text = v.ToString("0"), FontSize = 10.5, Foreground = Muted }; Canvas.SetLeft(tx, 4); Canvas.SetTop(tx, Y(v) - 8); cv.Children.Add(tx);
+            }
+            int ticks = _range == 0 ? 4 : 7;
+            for (int i = 0; i <= ticks; i++)
+            {
+                var t = from.AddSeconds((DateTime.Now - from).TotalSeconds * i / ticks);
+                var tx = new TextBlock { Text = _range == 0 ? t.ToString("HH:mm") : t.ToString("ddd dd."), FontSize = 10.5, Foreground = Muted };
+                Canvas.SetLeft(tx, Math.Min(w - 40, Math.Max(left - 4, X(t) - 14))); Canvas.SetTop(tx, h - 14); cv.Children.Add(tx);
+            }
+            void Line(Func<(DateTime T, double ist, double soll), double?> sel, Brush col, DoubleCollection? dash, double th)
+            {
+                var cur = new PointCollection(); DateTime? last = null;
+                void Flush() { if (cur.Count >= 2) cv.Children.Add(new Polyline { Points = cur, Stroke = col, StrokeThickness = th, StrokeDashArray = dash, StrokeLineJoin = PenLineJoin.Round }); cur = new PointCollection(); }
+                foreach (var p in pts)
+                {
+                    var v = sel(p); if (v == null) { Flush(); last = null; continue; }
+                    if (last != null && p.T - last > History.MaxGap) Flush();
+                    cur.Add(new Point(X(p.T), Y(v.Value))); last = p.T;
+                }
+                Flush();
+            }
+            Line(p => p.soll > 0 ? p.soll : (double?)null, B("#F59E0B"), new DoubleCollection { 4, 3 }, 1.6);
+            Line(p => p.ist, B("#2563EB"), null, 2);
+        }
+        host.SizeChanged += (_, _) => Draw(); host.Loaded += (_, _) => Draw();
+        return host;
+    }
+}
+
+public partial class MainWindow
+{
+    HeatView? _heat;
+    void InitHeat()
+    {
+        _heat = new HeatView();
+        _heat.SetRequested = s => SetTemperature(s);
+        _heat.OffRequested = s => ThermostatOff(s);
+        _heat.ProfileRequested = (p, room) => ApplyHeatProfile(p, room);
+        _heat.ProfileEditRequested = EditHeatProfile;
+        _heat.UndoRequested = UndoHeatProfile;
+        HeatHost.Content = _heat;
+    }
+
+    void UpdateHeat()
+    {
+        bool any = _zigAll.Any(d => d.HasThermostat);
+        NavHeat.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        _heat?.Update(_zigAll);
+    }
+
+    void EditHeatProfile(string name)
+    {
+        var txt = Prompt.Ask(this, "Profil „" + name + "“", "Zieltemperatur in °C (8 – 28):", HeatProfile.Temp(name).ToString("0.0"));
+        if (txt == null) return;
+        if (!double.TryParse(txt.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) || t < 8 || t > 28)
+        { MessageBox.Show(this, "Bitte einen Wert zwischen 8 und 28 °C eingeben."); return; }
+        AppSettingsStore.Current.HeatProfiles[name] = t; AppSettingsStore.Save(); UpdateHeat();
+    }
+
+    void ApplyHeatProfile(string profile, string room) => _ = Safe(async () =>
+    {
+        if (!NeedClient()) return;
+        var t = HeatProfile.Temp(profile);
+        var devs = HeatProfile.Targets(_zigAll, room);
+        if (devs.Count == 0) { MessageBox.Show(this, "Keine erreichbaren Heizkörperregler" + (room.Length > 0 ? " im Raum „" + room + "“" : "") + "."); return; }
+        var list = string.Join("\n", devs.Take(12).Select(d => $"• {d.DisplayName}: {(d.TSoll is double s ? s.ToString("0.#") + " °C" : "aus")} → {t:0.#} °C")) + (devs.Count > 12 ? $"\n… und {devs.Count - 12} weitere" : "");
+        if (!Confirm($"Profil „{profile}“ ({t:0.#} °C) auf {devs.Count} Regler anwenden?\n\n{list}\n\nDer bisherige Stand wird gemerkt („Zurück“).")) return;
+        HeatProfile.Remember(devs);
+        foreach (var d in devs) { await _client!.SetThermostatAsync(d.Ain, t); await Task.Delay(250); }
+        EventLog.Add("Smart Home", $"Heizprofil „{profile}“ ({t:0.#} °C) auf {devs.Count} Regler angewendet", false);
+        await Task.Delay(1500); await RefreshAsync();
+    });
+
+    void UndoHeatProfile() => _ = Safe(async () =>
+    {
+        if (!NeedClient()) return;
+        var s = AppSettingsStore.Current; if (s.HeatPrevious.Count == 0) return;
+        var devs = _zigAll.Where(d => d.HasThermostat && d.IsPresent && s.HeatPrevious.ContainsKey(d.Ain)).ToList();
+        if (devs.Count == 0) { MessageBox.Show(this, "Die gemerkten Regler sind nicht erreichbar."); return; }
+        var list = string.Join("\n", devs.Take(12).Select(d => $"• {d.DisplayName}: {(d.TSoll is double c ? c.ToString("0.#") + " °C" : "aus")} → {(s.HeatPrevious[d.Ain] is double p ? p.ToString("0.#") + " °C" : "aus")}"));
+        if (!Confirm($"Stand vom {s.HeatPreviousAt:dd.MM. HH:mm} wiederherstellen?\n\n{list}")) return;
+        foreach (var d in devs) { await _client!.SetThermostatAsync(d.Ain, s.HeatPrevious[d.Ain]); await Task.Delay(250); }
+        s.HeatPrevious = new(); AppSettingsStore.Save();
+        EventLog.Add("Smart Home", $"Heizung auf den gemerkten Stand zurückgesetzt ({devs.Count} Regler)", false);
+        await Task.Delay(1500); await RefreshAsync();
+    });
+}

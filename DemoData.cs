@@ -59,8 +59,10 @@ public static class DemoData
 
         var smart = new List<SmartDevice>
         {
-            new() { Name = "Heizung Wohnzimmer", Radio = "Zigbee / HAN-FUN", Type = "Heizkörperthermostat", IsPresent = true, Battery = "82 %", Values = "21,5 °C", HasThermostat = true, TSoll = 22.0 },
-            new() { Name = "Heizung Bad", Radio = "Zigbee / HAN-FUN", Type = "Heizkörperthermostat", IsPresent = true, Battery = "12 %", BatteryLow = true, Values = "23,0 °C", HasThermostat = true, TSoll = 23.0 },
+            new() { Name = "Heizung Wohnzimmer", Radio = "Zigbee / HAN-FUN", Type = "Heizkörperthermostat", IsPresent = true, Battery = "82 %", Values = "21,5 °C", HasThermostat = true, TSoll = 22.0, TIst = 21.5, Komfort = 22, Absenk = 17, Room = "Wohnzimmer", NextChange = DateTime.Today.AddHours(22), NextTemp = 17 },
+            new() { Name = "Heizung Bad", Radio = "Zigbee / HAN-FUN", Type = "Heizkörperthermostat", IsPresent = true, Battery = "12 %", BatteryLow = true, Values = "23,0 °C", HasThermostat = true, TSoll = 23.0, TIst = 23.0, Komfort = 23, Absenk = 19, Room = "Bad" },
+            new() { Name = "HZG SchlaZi", Radio = "DECT", Type = "Heizkörperthermostat", IsPresent = true, Battery = "64 %", Values = "17,8 °C", HasThermostat = true, TSoll = 21.0, TIst = 17.8, Komfort = 21, Absenk = 17, Room = "Schlafzimmer" },
+            new() { Name = "HZG Kind", Radio = "DECT", Type = "Heizkörperthermostat", IsPresent = true, Battery = "71 %", Values = "19,2 °C", HasThermostat = true, TSoll = 20.0, TIst = 19.2, Komfort = 21, Absenk = 17, WindowOpen = true, Room = "Kinderzimmer" },
             new() { Name = "Fenster Küche", Radio = "Zigbee / HAN-FUN", Type = "Alarm-/Kontaktsensor", IsPresent = true, Battery = "95 %" },
             new() { Name = "Lampe Flur", Radio = "Zigbee / HAN-FUN", Type = "Lampe", IsPresent = true, Values = "An" },
             new() { Name = "Bewegungsmelder Keller", Radio = "Zigbee / HAN-FUN", Type = "Alarm-/Kontaktsensor", IsPresent = false, Battery = "—" },
@@ -72,7 +74,7 @@ public static class DemoData
         {
             s.Ain = $"13077 000{a++:00}00";
             s.HasThermostat = s.Type.StartsWith("Heiz"); s.HasSwitch = s.Type == "Steckdose";
-            if (s.HasThermostat) s.TSoll = 21; if (s.HasSwitch) s.SwitchOn = true;
+            if (s.HasThermostat && s.TSoll == null) s.TSoll = 21; if (s.HasSwitch) s.SwitchOn = true;
         }
         return (net, smart, mesh);
     }

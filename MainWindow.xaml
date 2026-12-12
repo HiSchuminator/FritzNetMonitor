@@ -96,6 +96,7 @@
                         <RadioButton x:Name="NavDrive" Tag="DriveTab" Style="{StaticResource NavBtn}" Content="🗄  Laufwerke" Checked="Nav_Checked"/>
                         <TextBlock Text="SMART HOME" Style="{StaticResource NavHead}"/>
                         <RadioButton x:Name="NavZig" Tag="ZigTab" Style="{StaticResource NavBtn}" Content="💡  Zigbee / Smart Home" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavHeat" Tag="HeatTab" Style="{StaticResource NavBtn}" Content="🔥  Heizung" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavPower" Tag="PowerTab" Style="{StaticResource NavBtn}" Content="⚡  Stromverbrauch" Checked="Nav_Checked"/>
                         <TextBlock Text="INTERNET" Style="{StaticResource NavHead}"/>
                         <RadioButton x:Name="NavInet" Tag="InetTab" Style="{StaticResource NavBtn}" Content="🌐  Internet &amp; Kabel" Checked="Nav_Checked"/>
@@ -166,6 +167,10 @@
                 <!-- Ereignisse -->
                 <TabItem x:Name="LogTab" Header="Ereignisse">
                     <Border Style="{StaticResource CardBorder}" Margin="0,4,0,0" Padding="14,4,14,12"><ContentControl x:Name="LogHost"/></Border>
+                </TabItem>
+                <!-- Heizung -->
+                <TabItem x:Name="HeatTab" Header="Heizung">
+                    <ContentControl x:Name="HeatHost" Margin="0,4,0,0"/>
                 </TabItem>
                 <!-- Stromverbrauch -->
                 <TabItem x:Name="PowerTab" Header="Stromverbrauch">

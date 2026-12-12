@@ -365,6 +365,16 @@ li{margin:3px 0}
 <h2 class="sec" id="diagnosepaket">Diagnosepaket</h2>
 <p>Unter <b>Einstellungen → Hilfe bei Problemen → Diagnosepaket erstellen</b> legt die App eine ZIP-Datei auf den Desktop: Version, Systemdaten, Einstellungen ohne Zugangsdaten, letzter Selbsttest, Fehlerdatei und Störungsübersicht. Kennwörter, Verlauf und Gerätelisten sind nicht enthalten, MAC-Adressen sind maskiert. Bitte vor dem Weitergeben kurz ansehen.</p>
 
+<h2 class="sec" id="heizung">Heizung</h2>
+<p>Die Seite <b>Heizung</b> (nur sichtbar, wenn Heizkörperregler angelernt sind) zeigt alle Regler nach Raum: Ist- und Soll-Temperatur, Batterie, Komfort-/Absenktemperatur, den nächsten Wechsel des Heizplans und einen Status (Soll erreicht, heizt auf, deutlich zu kalt, Fenster offen, Heizung aus).</p>
+<ul>
+<li><b>Temperatur …</b> und <b>Aus</b> setzen einen Regler, immer mit Rückfrage. Dasselbe geht per Rechtsklick auf der Netzwerk-Karte.</li>
+<li><b>Heizprofile</b> (Abwesend, Urlaub, Komfort) setzen alle Regler oder die eines Raums auf die Profiltemperatur; mit dem Stift ändern Sie sie. Vorher merkt die App den alten Stand, <b>Zurück</b> stellt ihn wieder her.</li>
+<li><b>Hinweise und Spartipps</b>: Fenster offen, schneller Temperaturabfall, Raum bleibt unter dem Soll, nächtliches Heizen auf 20 °C oder mehr, hohe Soll-Temperaturen. Die Hinweise erscheinen auch in der Analyse.</li>
+<li><b>Temperaturverlauf</b> für 24 Stunden oder 7 Tage; er wird ab dem Start dieser Version aufgezeichnet.</li>
+<li>Heizpläne (Zeitschaltung) ändern Sie weiterhin in der FRITZ!Box selbst.</li>
+</ul>
+
 <h2 class="sec" id="updates">Updates</h2>
 <p>Die App kann auf neue Versionen prüfen. Unter <b>Einstellungen → Updates</b> tragen Sie eine <b>Quelle</b> ein: einen Ordner oder eine Netzfreigabe (z. B. auf dem NAS) eine Adresse der Form <code>github:Besitzer/Repository</code> (die Releases dieses Repositories; bei privaten Repositories zusätzlich ein <b>Zugriffstoken</b> mit Lesezugriff, das unter Einstellungen im Windows-Tresor gespeichert wird; bei installierter Version wird das Update dann ohne Assistent eingespielt) oder eine https-Adresse, in der die Dateien <code>version.json</code> und <code>FritzNetMonitor-Setup.exe</code> liegen. Beide Dateien erzeugt <code>installer\build-installer.ps1</code> im Ordner <code>installer\Output</code>.</p>
 <ul>

@@ -125,6 +125,9 @@ public class AppSettings
     public bool ImportantAlarm { get; set; } = true;       // Ausfall wichtiger Geräte / Gruppen auch in den stillen Zeiten melden
     public List<string> AlarmGroups { get; set; } = new();
     public string LastRunVersion { get; set; } = "";
+    public Dictionary<string, double> HeatProfiles { get; set; } = new() { ["Abwesend"] = 17, ["Urlaub"] = 12, ["Komfort"] = 21 };
+    public Dictionary<string, double?> HeatPrevious { get; set; } = new();   // Stand vor dem letzten Heizprofil (AIN → Soll, null = aus)
+    public DateTime HeatPreviousAt { get; set; }
     public bool NotifyUpdates { get; set; } = true;        // Hinweis auf Updates für Box und Geräte
     public bool NotifyProblems { get; set; } = true;       // Hinweis, wenn die Problemanalyse etwas Neues findet (Kabelsignal, Ausfälle …)
     public Dictionary<string, DateTime> ProblemSeen { get; set; } = new();

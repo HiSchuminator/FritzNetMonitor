@@ -73,6 +73,12 @@ public class SmartDevice
     public double? PowerW { get; set; }     // aktuelle Leistung (Steckdosen mit Messfunktion)
     public double? EnergyWh { get; set; }   // Zählerstand in Wh
     public bool HasThermostat { get; set; }
+    public double? TIst { get; set; }       // gemessene Temperatur am Regler
+    public double? Komfort { get; set; }
+    public double? Absenk { get; set; }
+    public bool WindowOpen { get; set; }
+    public DateTime? NextChange { get; set; }
+    public double? NextTemp { get; set; }
 
     // Eigene Angaben
     public string Alias { get; set; } = "";

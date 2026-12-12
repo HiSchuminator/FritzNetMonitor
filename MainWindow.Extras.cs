@@ -11,7 +11,7 @@ public partial class MainWindow
     {
         ["MapTab"] = "Netzwerk-Karte", ["PlanTab"] = "Raumplan", ["NetTab"] = "Geräte", ["ZigTab"] = "Zigbee / Smart Home",
         ["InetTab"] = "Internet & Kabel", ["HistTab"] = "Verlauf", ["AnalysisTab"] = "Analyse", ["DriveTab"] = "Laufwerke", ["HelpTab"] = "Hilfe",
-        ["LogTab"] = "Ereignisse", ["PowerTab"] = "Stromverbrauch",
+        ["LogTab"] = "Ereignisse", ["PowerTab"] = "Stromverbrauch", ["HeatTab"] = "Heizung",
     };
 
     void SetPageTitle(string? tab)

@@ -113,7 +113,15 @@ public static class DetailBuilder
         int i = 1;
         foreach (var v in s.Values.Split(" · ", StringSplitOptions.RemoveEmptyEntries)) vals.Add(($"Messwert {i++}", v));
         if (s.HasSwitch && s.SwitchOn != null) vals.Add(("Schaltzustand", s.SwitchOn == true ? "An" : "Aus"));
-        if (s.HasThermostat) vals.Add(("Soll-Temperatur", s.TSoll is double t ? t.ToString("0.0") + " °C" : "Aus / Frostschutz"));
+        if (s.HasThermostat)
+        {
+            vals.Add(("Soll-Temperatur", s.TSoll is double t ? t.ToString("0.0") + " °C" : "Aus / Frostschutz"));
+            if (s.TIst != null) vals.Add(("Ist-Temperatur", s.TIst.Value.ToString("0.0") + " °C"));
+            if (s.Komfort != null) vals.Add(("Komforttemperatur", s.Komfort.Value.ToString("0.0") + " °C"));
+            if (s.Absenk != null) vals.Add(("Absenktemperatur", s.Absenk.Value.ToString("0.0") + " °C"));
+            if (s.WindowOpen) vals.Add(("Fenster", "offen erkannt"));
+            if (s.NextChange != null) vals.Add(("Nächster Wechsel (Heizplan)", s.NextChange.Value.ToString("ddd HH:mm") + (s.NextTemp != null ? " auf " + s.NextTemp.Value.ToString("0.0") + " °C" : "")));
+        }
         info.Add("Zustand", vals.ToArray());
         return info;
     }
