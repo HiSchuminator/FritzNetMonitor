@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.IO.Compression;
 using System.Text.Json;
 using System.Windows;
@@ -11,7 +11,7 @@ namespace FritzNetMonitor;
 public static class Backup
 {
     static readonly string[] Core = { "settings.json", "appsettings.json", "meta.json", "plan.json", "vendors.json" };
-    static readonly string[] HistoryFiles = { "history.jsonl", "events.jsonl", "speed.jsonl" };
+    static readonly string[] HistoryFiles = { "history.jsonl", "events.jsonl", "speed.jsonl", "daily.jsonl" };
 
     static bool Allowed(string rel)
     {
@@ -77,9 +77,10 @@ public static class Backup
     }
 
     /// <summary>Wählt eine Sicherung, fragt nach, spielt sie ein und startet die App neu. Rückgabe: true, wenn die App neu startet.</summary>
-    public static bool RestoreInteractive(Window owner)
+    public static bool RestoreInteractive(Window owner, string? initialDir = null)
     {
         var dlg = new OpenFileDialog { Title = "Sicherung einspielen", Filter = "ZIP-Datei (*.zip)|*.zip" };
+        if (initialDir != null && Directory.Exists(initialDir)) dlg.InitialDirectory = initialDir;
         if (dlg.ShowDialog(owner) != true) return false;
         if (MessageBox.Show(owner, "Die Sicherung überschreibt die aktuellen Einstellungen, Namen, Räume und Raumpläne dieses Profils.\n\nDer bisherige Stand wird vorher als ZIP im Datenordner abgelegt. Danach startet die App neu.\n\nFortfahren?", "Sicherung einspielen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return false;
         try

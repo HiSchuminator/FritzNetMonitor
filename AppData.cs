@@ -134,6 +134,10 @@ public class AppSettings
     public string PresenceState { get; set; } = "";             // "", "home", "away"
     public DateTime PresenceSince { get; set; }
     public DateTime? PresenceOfflineSince { get; set; }
+    public bool AutoBackup { get; set; }
+    public string AutoBackupDir { get; set; } = "";      // leer = Dokumente\FritzNetMonitor-Sicherung
+    public int AutoBackupKeep { get; set; } = 7;
+    public DateTime LastAutoBackup { get; set; }
     public bool NotifyUpdates { get; set; } = true;        // Hinweis auf Updates für Box und Geräte
     public bool NotifyProblems { get; set; } = true;       // Hinweis, wenn die Problemanalyse etwas Neues findet (Kabelsignal, Ausfälle …)
     public Dictionary<string, DateTime> ProblemSeen { get; set; } = new();

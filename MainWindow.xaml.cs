@@ -387,6 +387,7 @@ public partial class MainWindow : Window
     void Tick(object? s, EventArgs e)
     {
         CheckScheduledSpeed();
+        CheckAutoBackup();
         if (_busy) return;
         var rest = _nextRun - DateTime.Now;
         if (rest <= TimeSpan.Zero) { _ = RefreshAsync(); return; }

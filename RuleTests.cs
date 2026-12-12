@@ -250,6 +250,21 @@ public static class RuleTests
         Presence.Eval(ps2, new[] { Nd("AA", false) }, tp0);
         T("Anwesenheit: Start offline, 60 min → away ohne Vorschlag", Presence.Eval(ps2, new[] { Nd("AA", false) }, tp0.AddMinutes(61)) == "" && ps2.PresenceState == "away");
 
+        // ---------- Automatische Sicherung
+        var abDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fnm-autobackup-test"); if (System.IO.Directory.Exists(abDir)) System.IO.Directory.Delete(abDir, true); System.IO.Directory.CreateDirectory(abDir);
+        for (int k = 1; k <= 5; k++) System.IO.File.WriteAllText(System.IO.Path.Combine(abDir, $"FritzNetMonitor-Auto-2026010{k}-0300.zip"), "x");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(abDir, "meine-datei.zip"), "x");
+        T("Auto-Sicherung: behält die neuesten 3, fremde Dateien bleiben", AutoBackup.Prune(abDir, 3) == 2 && System.IO.File.Exists(System.IO.Path.Combine(abDir, "meine-datei.zip")) && !System.IO.File.Exists(System.IO.Path.Combine(abDir, "FritzNetMonitor-Auto-20260101-0300.zip")) && System.IO.File.Exists(System.IO.Path.Combine(abDir, "FritzNetMonitor-Auto-20260105-0300.zip")));
+        T("Auto-Sicherung: neueste Datei wird gefunden", AutoBackup.Newest(abDir)!.EndsWith("20260105-0300.zip"));
+        var abs = new AppSettings { AutoBackup = true, AutoBackupDir = abDir, AutoBackupKeep = 3, LastAutoBackup = DateTime.Now.AddHours(-25) };
+        T("Auto-Sicherung: nach 25 h fällig", AutoBackup.Due(abs, DateTime.Now));
+        var abf = AutoBackup.Run(abs, DateTime.Now);
+        T("Auto-Sicherung: ZIP angelegt, keine .tmp-Reste, Aufbewahrung greift", System.IO.File.Exists(abf) && System.IO.Directory.GetFiles(abDir, "*.tmp").Length == 0 && System.IO.Directory.GetFiles(abDir, "FritzNetMonitor-Auto-*.zip").Length == 3);
+        using (var zz = System.IO.Compression.ZipFile.OpenRead(abf)) T("Auto-Sicherung: enthält backup.json", zz.GetEntry("backup.json") != null);
+        abs.LastAutoBackup = DateTime.Now.AddHours(-2);
+        T("Auto-Sicherung: nach 2 h nicht fällig, ausgeschaltet nie", !AutoBackup.Due(abs, DateTime.Now) && !AutoBackup.Due(new AppSettings { LastAutoBackup = default }, DateTime.Now));
+        System.IO.Directory.Delete(abDir, true);
+
         // ---------- Diagnosepaket
         T("Diagnose: MAC-Adressen maskiert", !DiagPack.Mask("Gerät AA:BB:CC:DD:EE:FF online").Contains("AA:BB:CC") && DiagPack.Mask("AA:BB:CC:DD:EE:FF").EndsWith("EE:FF"));
         var red = DiagPack.Redact("{\"UpdateToken\": \"geheim123\", \"Provider\": \"X\", \"MasterPassword\":\"abc\"}");
