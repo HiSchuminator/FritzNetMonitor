@@ -101,7 +101,7 @@ public static class MeshBuilder
             {
                 Id = "s" + s.Ain, Name = s.Name, Kind = s.Radio == "DECT" ? NodeKind.Dect : NodeKind.Zigbee,
                 Conn = s.Radio == "DECT" ? "DECT" : "Zigbee", Online = s.IsPresent, Warn = s.BatteryLow,
-                Detail = string.Join(" · ", new[] { s.Type, s.Battery.Length > 0 ? "Batterie " + s.Battery : "", s.Values }.Where(x => x.Length > 0)),
+                Detail = string.Join(" · ", new[] { s.Type, s.HasThermostat ? (s.TSoll is double ts ? $"Soll {ts:0.#} °C" : "Soll: Aus") : "", s.Battery.Length > 0 ? "Batterie " + s.Battery : "", s.Values }.Where(x => x.Length > 0)),
                 Smart = s
             });
         ApplyMeta(root);

@@ -224,6 +224,11 @@ public static class MapRenderer
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
         texts.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(n.Name) ? "(ohne Name)" : n.Name, FontWeight = FontWeights.SemiBold, Foreground = fg, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, LineHeight = 15, LineStackingStrategy = LineStackingStrategy.BlockLineHeight });
         var line2 = n.Ip.Length > 0 ? n.Ip : n.Model.Length > 0 ? n.Model : (n.Kind == NodeKind.Zigbee ? "Zigbee" : n.Kind == NodeKind.Dect ? "DECT" : "");
+        if (n.Smart is { HasThermostat: true } th)
+        {
+            var soll = th.TSoll is double ts ? $"Soll {ts:0.#} °C" : "Soll: Aus";
+            line2 = th.Values.Contains("°C") ? $"{soll} · Ist {th.Values}" : soll;
+        }
         if (n.Room.Length > 0) line2 = n.Room + " · " + line2;
         texts.Children.Add(new TextBlock { Text = line2, FontSize = 11, Foreground = sub, TextWrapping = TextWrapping.Wrap });
         Grid.SetColumn(texts, 1);

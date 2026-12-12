@@ -59,8 +59,8 @@ public static class DemoData
 
         var smart = new List<SmartDevice>
         {
-            new() { Name = "Heizung Wohnzimmer", Radio = "Zigbee / HAN-FUN", Type = "Heizkörperthermostat", IsPresent = true, Battery = "82 %", Values = "21,5 °C" },
-            new() { Name = "Heizung Bad", Radio = "Zigbee / HAN-FUN", Type = "Heizkörperthermostat", IsPresent = true, Battery = "12 %", BatteryLow = true, Values = "23,0 °C" },
+            new() { Name = "Heizung Wohnzimmer", Radio = "Zigbee / HAN-FUN", Type = "Heizkörperthermostat", IsPresent = true, Battery = "82 %", Values = "21,5 °C", HasThermostat = true, TSoll = 22.0 },
+            new() { Name = "Heizung Bad", Radio = "Zigbee / HAN-FUN", Type = "Heizkörperthermostat", IsPresent = true, Battery = "12 %", BatteryLow = true, Values = "23,0 °C", HasThermostat = true, TSoll = 23.0 },
             new() { Name = "Fenster Küche", Radio = "Zigbee / HAN-FUN", Type = "Alarm-/Kontaktsensor", IsPresent = true, Battery = "95 %" },
             new() { Name = "Lampe Flur", Radio = "Zigbee / HAN-FUN", Type = "Lampe", IsPresent = true, Values = "An" },
             new() { Name = "Bewegungsmelder Keller", Radio = "Zigbee / HAN-FUN", Type = "Alarm-/Kontaktsensor", IsPresent = false, Battery = "—" },
