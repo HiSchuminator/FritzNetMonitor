@@ -128,6 +128,29 @@ public partial class MainWindow
             await Task.CompletedTask;
         });
 
+        await Step("Firmware, Sicherheit, Updates, Störungsanalyse", async () =>
+        {
+            await RefreshSecurityAsync();
+            var s = Extras.Security;
+            if (s == null) L("Keine Sicherheitsdaten (Demo oder Box nicht erreichbar)");
+            else
+            {
+                L($"Modell {s.Model}, Firmware {s.Firmware}, Update {s.UpgradeAvailable} {s.NewVersion}, Fernzugriff {s.RemoteAccess} {s.RemotePort}, MyFRITZ {s.MyFritz}, UPnP {s.Upnp}");
+                L("Portfreigaben: " + (s.Mappings.Count == 0 ? "keine" : string.Join("; ", s.Mappings.Select(m => m.Text))));
+                L("WLAN: " + string.Join(", ", s.Wlans));
+            }
+            foreach (var f in Extras.SecurityFindings().Concat(Extras.DeviceUpdateFindings(_netAll))) L($"   [{f.Sev}] {f.Area}: {f.Text}");
+            L("Geräte mit Update-Flag: " + string.Join(", ", _netAll.Where(d => d.UpdateAvailable == "1").Select(d => d.DisplayName)));
+            var reach = await Outage.ReachAsync();
+            var v = Outage.Analyze(_wan, reach);
+            L($"Erreichbarkeit: DNS {reach.dns}, TCP {reach.tcp}; Urteil: {v.Who} – {v.Headline}");
+            foreach (var e in v.Evidence) L("   • " + e);
+            L("Störungstext (Auszug): " + v.Report.Split('\n')[0]);
+            var nd = _netAll.FirstOrDefault(d => d.IsNew) ?? _netAll.First();
+            L("Einschätzung für " + nd.DisplayName + ": " + Extras.Assess(nd).Split('\n')[0]);
+            L("PDF-Browser: " + (PdfExport.Browser() ?? "keiner"));
+        });
+
         await Step("Hardware-Erkennung", () => { Hardware.Refresh(); L(Hardware.Current.Text); return Task.CompletedTask; });
 
         File.WriteAllText(Path.Combine(AppEnv.Dir, "selftest.txt"), sb.ToString(), new UTF8Encoding(true));

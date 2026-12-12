@@ -82,6 +82,9 @@ public static class Diagnose
         foreach (var s in smart.Where(s => s.IsPresent && s.BatteryLow)) f.Add(new(1, "Smart Home", $"{s.Name}: Batterie schwach."));
 
         if (f.Count == 0) f.Add(new(0, "Gesamt", "Keine Auffälligkeiten gefunden."));
+        f.AddRange(Extras.DeviceUpdateFindings(net));
+        f.AddRange(Extras.SecurityFindings());
+        if (wan != null && !wan.Connected) f.Add(new(3, "Störung", Outage.Analyze(wan, null).Headline));
         return f.OrderByDescending(x => x.Sev).ToList();
     }
 

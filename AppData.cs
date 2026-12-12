@@ -119,6 +119,13 @@ public class AppSettings
     public string OllamaModel { get; set; } = "";
     public string StartPage { get; set; } = "MapTab";     // Seite nach dem Start: Tab-Name oder "last" (zuletzt geöffnete Seite)
     public string LastPage { get; set; } = "MapTab";
+    public int SpeedSchedule { get; set; }                 // 0 aus, 1 täglich, 2 wöchentlich
+    public string SpeedTime { get; set; } = "03:30";
+    public DateTime LastScheduledSpeed { get; set; }
+    public bool ImportantAlarm { get; set; } = true;       // Ausfall wichtiger Geräte / Gruppen auch in den stillen Zeiten melden
+    public List<string> AlarmGroups { get; set; } = new();
+    public string LastRunVersion { get; set; } = "";
+    public bool NotifyUpdates { get; set; } = true;        // Hinweis auf Updates für Box und Geräte
     public bool NotifyProblems { get; set; } = true;       // Hinweis, wenn die Problemanalyse etwas Neues findet (Kabelsignal, Ausfälle …)
     public Dictionary<string, DateTime> ProblemSeen { get; set; } = new();
     public string Provider { get; set; } = "";
@@ -161,6 +168,7 @@ public class DeviceMeta
     public string Note { get; set; } = "";
     public bool Known { get; set; }
     public bool Important { get; set; }
+    public string Group { get; set; } = "";
     public string Via { get; set; } = "";
     public DateTime FirstSeen { get; set; } = DateTime.Now;
 }
@@ -208,7 +216,7 @@ public static class MetaStore
                 F.Devices[d.Key] = m;
                 if (!baseline) fresh.Add(d.DisplayName);
             }
-            d.Alias = m.Alias; d.Room = m.Room; d.Note = m.Note; d.IsNew = !m.Known; d.FirstSeen = m.FirstSeen; d.IsImportant = m.Important; d.ViaKey = m.Via;
+            d.Alias = m.Alias; d.Room = m.Room; d.Group = m.Group; d.Note = m.Note; d.IsNew = !m.Known; d.FirstSeen = m.FirstSeen; d.IsImportant = m.Important; d.ViaKey = m.Via;
         }
         foreach (var s in smart)
         {
@@ -218,7 +226,7 @@ public static class MetaStore
                 F.Devices[s.Key] = m;
                 if (!baseline) fresh.Add(s.DisplayName);
             }
-            s.Alias = m.Alias; s.Room = m.Room; s.Note = m.Note; s.IsNew = !m.Known; s.FirstSeen = m.FirstSeen; s.IsImportant = m.Important;
+            s.Alias = m.Alias; s.Room = m.Room; s.Group = m.Group; s.Note = m.Note; s.IsNew = !m.Known; s.FirstSeen = m.FirstSeen; s.IsImportant = m.Important;
         }
         F.Initialized = true;
         Save();
@@ -234,6 +242,18 @@ public static class MetaStore
         if (important != null) m.Important = important.Value;
         Save();
     }
+
+    public static void SetGroup(string key, string group)
+    {
+        if (!F.Devices.TryGetValue(key, out var m)) F.Devices[key] = m = new DeviceMeta { Known = true };
+        m.Group = group.Trim(); Save();
+    }
+
+    public static IEnumerable<string> Groups() =>
+        F.Devices.Values.Select(m => m.Group).Where(g => g.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(g => g);
+
+    public static bool GroupHasOthers(string group, string exceptKey) =>
+        F.Devices.Any(kv => kv.Key != exceptKey && kv.Value.Group.Equals(group, StringComparison.OrdinalIgnoreCase));
 
     public static void SetVia(string key, string via)
     {

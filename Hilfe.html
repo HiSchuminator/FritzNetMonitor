@@ -329,6 +329,24 @@ li{margin:3px 0}
 <h2 class="sec" id="stromprognose">Stromkosten-Prognose</h2>
 <p>Auf der Seite <b>Stromverbrauch</b> rechnet die Karte „Prognose“ aus der mittleren Leistung der erfassten Zeit auf Monat und Jahr hoch (kWh und Euro), zeigt die voraussichtlichen Kosten des laufenden Monats, den Trend gegenüber der Vorwoche, die größten Verbraucher und die <b>Grundlast</b> (Dauerverbrauch). Mit mehr Verlaufsdaten wird die Prognose genauer; die Datenbasis steht in der Karte.</p>
 
+<h2 class="sec" id="sperren">Gerät sperren &amp; Gruppen</h2>
+<p>Rechtsklick auf ein Gerät (Liste oder Karte) → <b>Internet sperren / erlauben</b>: Das Gerät bleibt im Heimnetz, kommt aber nicht mehr ins Internet. Es gibt immer eine Rückfrage; die Aktion lässt sich mit demselben Menüpunkt rückgängig machen. Über <b>Gruppe …</b> fassen Sie Geräte zusammen (z. B. „Server“) und können einen <b>Ausfall-Alarm</b> einschalten: Fällt ein ★-wichtiges Gerät oder ein Gerät einer Alarm-Gruppe aus, meldet die App das sofort – auch in den stillen Zeiten (abschaltbar in den Einstellungen). Oberhalb der Liste filtert ein Auswahlfeld nach Gruppe.</p>
+
+<h2 class="sec" id="firmwaresicherheit">Updates, Firmware &amp; Sicherheit</h2>
+<p>Die Karte „Firmware &amp; Sicherheit“ auf der Seite <b>Analyse</b> zeigt Firmware, Update-Status, Fernzugriff, MyFRITZ!, UPnP, Portfreigaben und die WLAN-Verschlüsselung der Box (nur lesend). Auffälliges (Update verfügbar, Fernzugriff aktiv, sensible Portfreigaben, schwache Verschlüsselung) erscheint in der Problemanalyse. Verfügbare Updates für Geräte werden dort ebenfalls aufgeführt und höchstens alle 14 Tage gemeldet. Installiert wird immer in der Oberfläche der Box bzw. des Geräts.</p>
+
+<h2 class="sec" id="stoerung">Störung: Anbieter oder lokal?</h2>
+<p>Die Karte auf der Seite <b>Analyse</b> bewertet nach festen Regeln aus Kabelwerten, Ausfallprotokoll und Erreichbarkeit, ob eine Störung eher beim Anbieter oder lokal liegt. <b>Jetzt prüfen</b> testet Namensauflösung und Verbindung von diesem PC aus. <b>Text für Störungsmeldung kopieren</b> legt eine Zusammenfassung ohne Namen, IP- und MAC-Adressen in die Zwischenablage.</p>
+
+<h2 class="sec" id="speedplan">Geschwindigkeitstest nach Zeitplan</h2>
+<p>In den Einstellungen (Internet-Anschluss) kann der Test täglich oder wöchentlich zu einer Uhrzeit laufen (Standard: aus). Er lädt ca. 100–200 MB, läuft nur bei laufender App und verbundenem Internet; liegt das Ergebnis unter der Hälfte der gebuchten Rate, gibt es einen Hinweis.</p>
+
+<h2 class="sec" id="neuesgeraet">Einschätzung neuer Geräte</h2>
+<p>Im Detailbereich eines neuen Geräts fasst „Einschätzung“ Hinweise zusammen (Hersteller, Name, WLAN/Gast, zufällige MAC, nächtliche Erstsichtung) und gibt eine Empfehlung. Das ist eine Hilfe, keine Garantie.</p>
+
+<h2 class="sec" id="updatetest">Selbsttest nach App-Update &amp; PDF-Bericht</h2>
+<p>Nach einem App-Update prüft die App beim ersten Verbinden automatisch Verbindung, Geräte, Kabelwerte, Verlauf und Analyse und meldet das Ergebnis (auch im Ereignisprotokoll). Den Provider-Bericht kann die App zusätzlich als PDF speichern (benötigt Edge oder Chrome).</p>
+
 <h2 class="sec" id="updates">Updates</h2>
 <p>Die App kann auf neue Versionen prüfen. Unter <b>Einstellungen → Updates</b> tragen Sie eine <b>Quelle</b> ein: einen Ordner oder eine Netzfreigabe (z. B. auf dem NAS) eine Adresse der Form <code>github:Besitzer/Repository</code> (die Releases dieses Repositories; bei privaten Repositories zusätzlich ein <b>Zugriffstoken</b> mit Lesezugriff, das unter Einstellungen im Windows-Tresor gespeichert wird; bei installierter Version wird das Update dann ohne Assistent eingespielt) oder eine https-Adresse, in der die Dateien <code>version.json</code> und <code>FritzNetMonitor-Setup.exe</code> liegen. Beide Dateien erzeugt <code>installer\build-installer.ps1</code> im Ordner <code>installer\Output</code>.</p>
 <ul>

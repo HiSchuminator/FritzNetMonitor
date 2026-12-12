@@ -407,6 +407,47 @@ public class FritzClient : IDisposable
         await _http.GetStringAsync($"http://{_host}/webservices/homeautoswitch.lua?ain={Uri.EscapeDataString(ain)}&switchcmd=sethkrtsoll&param={param}&sid={_sid}");
     }
 
+    /// <summary>Firmware, Update-Status, Fernzugriff, UPnP, Portfreigaben und WLAN-Verschlüsselung (nur lesend).</summary>
+    public async Task<SecurityInfo> GetSecurityAsync()
+    {
+        var s = new SecurityInfo();
+        static string G(Dictionary<string, string> d, string k) => d.TryGetValue(k, out var v) ? v : "";
+        static bool? B(Dictionary<string, string> d, string k) => d.TryGetValue(k, out var v) ? v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase) : null;
+        try { var d = await SoapAsync("/upnp/control/deviceinfo", "DeviceInfo:1", "GetInfo"); s.Model = G(d, "NewModelName"); s.Firmware = G(d, "NewSoftwareVersion"); } catch (Exception ex) { AppEnv.Log("Sicherheit/DeviceInfo: " + ex.Message); }
+        try { var d = await SoapAsync("/upnp/control/userif", "UserInterface:1", "GetInfo"); s.UpgradeAvailable = B(d, "NewUpgradeAvailable"); s.NewVersion = G(d, "NewX_AVM-DE_Version"); s.AutoUpdate = G(d, "NewX_AVM-DE_AutoUpdateMode"); } catch (Exception ex) { AppEnv.Log("Sicherheit/UserInterface: " + ex.Message); }
+        try { var d = await SoapAsync("/upnp/control/x_remote", "X_AVM-DE_RemoteAccess:1", "GetInfo"); s.RemoteAccess = B(d, "NewEnabled"); s.RemotePort = G(d, "NewPort"); } catch (Exception ex) { AppEnv.Log("Sicherheit/Fernzugriff: " + ex.Message); }
+        try { var d = await SoapAsync("/upnp/control/x_myfritz", "X_AVM-DE_MyFritz:1", "GetInfo"); s.MyFritz = B(d, "NewEnabled"); } catch (Exception ex) { AppEnv.Log("Sicherheit/MyFritz: " + ex.Message); }
+        try { var d = await SoapAsync("/upnp/control/x_upnp", "X_AVM-DE_UPnP:1", "GetInfo"); s.Upnp = B(d, "NewEnabled"); } catch (Exception ex) { AppEnv.Log("Sicherheit/UPnP: " + ex.Message); }
+        try
+        {
+            var n = await SoapAsync("/upnp/control/wanipconnection1", "WANIPConnection:1", "GetPortMappingNumberOfEntries");
+            int cnt = int.TryParse(G(n, "NewPortMappingNumberOfEntries"), out var c) ? c : 0;
+            for (int i = 0; i < Math.Min(cnt, 25); i++)
+            {
+                var e = await SoapAsync("/upnp/control/wanipconnection1", "WANIPConnection:1", "GetGenericPortMappingEntry", ("NewPortMappingIndex", i.ToString()));
+                if (G(e, "NewEnabled") == "0") continue;
+                int.TryParse(G(e, "NewInternalPort"), out var ip);
+                var desc = G(e, "NewPortMappingDescription"); if (desc.Length == 0) desc = "Freigabe";
+                s.Mappings.Add(($"{desc} ({G(e, "NewProtocol")} {G(e, "NewExternalPort")} → {G(e, "NewInternalClient")}:{G(e, "NewInternalPort")})", ip));
+            }
+        }
+        catch (Exception ex) { AppEnv.Log("Sicherheit/Portfreigaben: " + ex.Message); }
+        for (int i = 1; i <= 4; i++)
+        {
+            try
+            {
+                var d = await SoapAsync($"/upnp/control/wlanconfig{i}", $"WLANConfiguration:{i}", "GetInfo");
+                if (G(d, "NewEnable") != "1") continue;
+                var ssid = G(d, "NewSSID"); var beacon = G(d, "NewBeaconType");
+                string label = beacon switch { "None" => "offen", "Basic" => "WEP", "WPA" => "WPA", "11i" => "WPA2", "WPAand11i" => "WPA/WPA2", "11iandWPA3" => "WPA2/WPA3", "WPA3" => "WPA3", _ => beacon };
+                s.Wlans.Add($"{ssid} ({label})");
+                if (beacon is "None" or "Basic" or "WPA") s.WeakWlan.Add(ssid);
+            }
+            catch { }
+        }
+        return s;
+    }
+
     public async Task SetWanAccessAsync(string ip, bool allow) =>
         await SoapAsync("/upnp/control/x_hostfilter", "X_AVM-DE_HostFilter:1", "DisallowWANAccessByIP",
             ("NewIPv4Address", ip), ("NewDisallow", allow ? "0" : "1"));

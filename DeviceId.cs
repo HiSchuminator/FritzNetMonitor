@@ -40,6 +40,18 @@ public static class DeviceId
         return h.Length >= 6 ? h[..6] : "";
     }
 
+    /// <summary>Hersteller nur aus dem lokalen Zwischenspeicher (kein Netzzugriff).</summary>
+    public static string VendorCached(string mac)
+    {
+        var oui = Oui(mac); if (oui.Length == 0 || IsRandomMac(mac)) return "";
+        if (_vendors == null)
+        {
+            try { _vendors = File.Exists(VendorFile) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(VendorFile)) ?? new() : new(); }
+            catch { _vendors = new(); }
+        }
+        return _vendors.TryGetValue(oui, out var v) ? v : "";
+    }
+
     /// <summary>Herstellername zur MAC. Gesendet wird nur die Herstellerkennung (erste 3 Bytes), nie die ganze MAC. Ergebnis wird gemerkt.</summary>
     public static async Task<string> VendorAsync(string mac)
     {
@@ -65,7 +77,7 @@ public static class DeviceId
         catch { return ""; }   // offline: kein Herstellername
     }
 
-    static readonly (string Rx, string Guess)[] NameHints =
+    internal static readonly (string Rx, string Guess)[] NameHints =
     {
         (@"iphone|ipad|ipod", "Apple iPhone/iPad"), (@"macbook|imac|mac-?mini|\bmac\b", "Apple Mac"), (@"apple-?tv|homepod", "Apple TV / HomePod"),
         (@"galaxy|\bsm-[a-z]\d+|\bs\d{2}(-fe|-ultra)?\b", "Samsung-Smartphone/Tablet"), (@"android|pixel|oneplus|xiaomi|redmi|huawei|oppo|realme", "Android-Gerät"),

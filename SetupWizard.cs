@@ -241,7 +241,7 @@ public static class SetupWizard
         var t = Type.GetTypeFromProgID("WScript.Shell")!;
         dynamic sh = Activator.CreateInstance(t)!;
         dynamic l = sh.CreateShortcut(lnk);
-        l.TargetPath = target; l.WorkingDirectory = workDir; l.Description = "FRITZ!Box Netzwerkübersicht";
+        l.TargetPath = target; l.WorkingDirectory = workDir; l.Description = "FritzNetMonitor";
         if (File.Exists(icon)) l.IconLocation = icon;
         l.Save();
     }

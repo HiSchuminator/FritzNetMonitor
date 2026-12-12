@@ -99,6 +99,8 @@ public static class SettingsDialog
         var nBat = C("Batterie schwach / Smart-Home-Gerät nicht erreichbar", s.NotifyBattery);
         var nNet = C("Internetverbindung getrennt / wieder da", s.NotifyInternet);
         var nProb = C("Erkannte Probleme (Kabelsignal, Ausfälle, schwaches WLAN …)", s.NotifyProblems);
+        var nUpd = C("Verfügbare Updates für FRITZ!Box und Geräte", s.NotifyUpdates);
+        var nImp = C("Ausfall wichtiger Geräte (★ / Gruppen mit Alarm) immer melden – auch in den stillen Zeiten", s.ImportantAlarm);
         var confirm = C("Offline erst melden, wenn das Gerät 2 Aktualisierungen in Folge fehlt (weniger Fehlalarme)", s.OfflineConfirm);
         var quiet = C("Stille Zeiten (keine Hinweise):", s.QuietEnabled);
         var qFrom = new TextBox { Text = s.QuietFrom, Width = 56, Padding = new Thickness(4, 2, 4, 2) };
@@ -130,7 +132,7 @@ public static class SettingsDialog
         p.Children.Add(new TextBlock { Text = "Startseite (nach dem Anmelden)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
         p.Children.Add(startCombo);
         p.Children.Add(new TextBlock { Text = "Benachrichtigungen (Windows-Hinweis)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
-        p.Children.Add(nOff); p.Children.Add(nNew); p.Children.Add(nBat); p.Children.Add(nNet); p.Children.Add(nProb);
+        p.Children.Add(nOff); p.Children.Add(nNew); p.Children.Add(nBat); p.Children.Add(nNet); p.Children.Add(nProb); p.Children.Add(nUpd); p.Children.Add(nImp);
         p.Children.Add(confirm); p.Children.Add(quiet); p.Children.Add(quietRow);
         p.Children.Add(new TextBlock { Text = "Bericht", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
         p.Children.Add(rep); p.Children.Add(repDir);
@@ -151,6 +153,14 @@ public static class SettingsDialog
         bookRow.Children.Add(new TextBlock { Text = "  Mbit/s", VerticalAlignment = VerticalAlignment.Center, Foreground = System.Windows.Media.Brushes.Gray });
         var autoProv = C("Monatsbericht zum Monatswechsel automatisch speichern", s.AutoProviderReport);
         p.Children.Add(prov); p.Children.Add(bookRow); p.Children.Add(autoProv);
+        var spRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 4) };
+        var spCombo = new ComboBox { Width = 150 }; spCombo.Items.Add("Aus"); spCombo.Items.Add("Täglich"); spCombo.Items.Add("Wöchentlich"); spCombo.SelectedIndex = Math.Clamp(s.SpeedSchedule, 0, 2);
+        var spTime = new TextBox { Text = s.SpeedTime, Width = 56, Padding = new Thickness(4, 2, 4, 2), VerticalContentAlignment = VerticalAlignment.Center };
+        spRow.Children.Add(new TextBlock { Text = "Geschwindigkeitstest automatisch: ", VerticalAlignment = VerticalAlignment.Center }); spRow.Children.Add(spCombo);
+        spRow.Children.Add(new TextBlock { Text = "  um ", VerticalAlignment = VerticalAlignment.Center }); spRow.Children.Add(spTime);
+        spRow.Children.Add(new TextBlock { Text = " Uhr", VerticalAlignment = VerticalAlignment.Center });
+        p.Children.Add(spRow);
+        p.Children.Add(new TextBlock { Text = "Der Test lädt ca. 100–200 MB und läuft nur, solange die App läuft (Infobereich). Die Ergebnisse erscheinen im Provider-Bericht.", FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Gray, Margin = new Thickness(0, 0, 0, 4) });
         if (providerReport != null)
         {
             var pr = Dlg.Btn("Provider-Bericht erstellen …"); pr.Margin = new Thickness(0, 4, 0, 0); pr.HorizontalAlignment = HorizontalAlignment.Left; pr.Style = (Style)Application.Current.FindResource("Ghost");
@@ -201,12 +211,13 @@ public static class SettingsDialog
         s.UpdateCheck = updOn.IsChecked == true; s.UpdateSource = updSrc.Text.Trim();
         s.Autostart = auto.IsChecked == true; s.CloseToTray = tray.IsChecked == true;
         s.NotifyOffline = nOff.IsChecked == true; s.NotifyNew = nNew.IsChecked == true;
-        s.NotifyBattery = nBat.IsChecked == true; s.NotifyInternet = nNet.IsChecked == true; s.NotifyProblems = nProb.IsChecked == true;
+        s.NotifyBattery = nBat.IsChecked == true; s.NotifyInternet = nNet.IsChecked == true; s.NotifyProblems = nProb.IsChecked == true; s.NotifyUpdates = nUpd.IsChecked == true; s.ImportantAlarm = nImp.IsChecked == true;
         s.OfflineConfirm = confirm.IsChecked == true; s.QuietEnabled = quiet.IsChecked == true;
         if (TimeSpan.TryParse(qFrom.Text, out _)) s.QuietFrom = qFrom.Text.Trim();
         if (TimeSpan.TryParse(qTo.Text, out _)) s.QuietTo = qTo.Text.Trim();
         s.AutoReport = rep.IsChecked == true; s.ReportDir = repDir.Text.Trim();
         s.Provider = prov.Text.Trim(); s.AutoProviderReport = autoProv.IsChecked == true;
+        s.SpeedSchedule = spCombo.SelectedIndex; if (TimeSpan.TryParse(spTime.Text, out _)) s.SpeedTime = spTime.Text.Trim();
         { double.TryParse(bookDown.Text.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var bd2); s.BookedDown = bd2 > 0 ? bd2 : 0;
           double.TryParse(bookUp.Text.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var bu2); s.BookedUp = bu2 > 0 ? bu2 : 0; }
         AppSettingsStore.Save();

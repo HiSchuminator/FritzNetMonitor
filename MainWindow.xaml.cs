@@ -29,6 +29,8 @@ public partial class MainWindow : Window
         GroupRoom.IsChecked = AppSettingsStore.Current.GroupByRoom; ApplyColumnVisibility();
         MapRenderer.NodeClicked += n => ShowDetail(DetailBuilder.FromMap(n, _shareAll));
         MapRenderer.WakeRequested += n => Dispatcher.BeginInvoke(new Action(() => { if (n.Net != null) WakeDevice(n.Net); }));
+        MapRenderer.BlockRequested += n => Dispatcher.BeginInvoke(new Action(() => { if (n.Net != null) ToggleBlock(n.Net); }));
+        MapRenderer.HistoryRequested += n => Dispatcher.BeginInvoke(new Action(() => { if (n.Net != null) ShowDeviceHistory(n.Net); }));
         MapRenderer.AssignRequested += n => Dispatcher.BeginInvoke(new Action(() => AssignToAdapter(n)));
         MapRenderer.Toggled += () => Dispatcher.BeginInvoke(new Action(() => RenderMap()));
         _demo = Environment.GetCommandLineArgs().Contains("--demo");
@@ -51,7 +53,7 @@ public partial class MainWindow : Window
         if (_demo || Tray.Exiting || !AppSettingsStore.Current.CloseToTray || _client == null) { Tray.Dispose(); return; }
         e.Cancel = true;
         Hide();
-        if (!_trayHintShown) { _trayHintShown = true; Tray.Notify("FRITZ!Box Netzwerkübersicht", "Die Überwachung läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol."); }
+        if (!_trayHintShown) { _trayHintShown = true; Tray.Notify("FritzNetMonitor", "Die Überwachung läuft im Infobereich weiter. Beenden über Rechtsklick auf das Symbol."); }
     }
 
     // ---------- Demo (--demo) ----------
@@ -60,7 +62,7 @@ public partial class MainWindow : Window
         var (net, smart, mesh) = DemoData.Create();
         _netAll = net; _zigAll = smart; _meshJson = mesh; _wlanEnv = WlanEnv.Demo();
         foreach (var d in _netAll) d.Smb = d.IsOnline ? true : null;
-        DemoData.Enrich(_netAll, _zigAll, out _wan); History.SeedDemo(_netAll, _zigAll);
+        DemoData.Enrich(_netAll, _zigAll, out _wan); History.SeedDemo(_netAll, _zigAll); Extras.Security = SecurityInfo.Demo();
         FinishRefresh();
         LoginView.Visibility = Visibility.Collapsed;
         MainView.Visibility = Visibility.Visible;
@@ -272,7 +274,7 @@ public partial class MainWindow : Window
             LoginView.Visibility = Visibility.Collapsed;
             MainView.Visibility = Visibility.Visible;
             SubText.Text = $"Verbunden mit {_host}";
-            if (AppEnv.Profile.Length > 0) { TitleText.Text = "Netzwerkübersicht · " + AppEnv.Profile; Title = "FRITZ!Box Netzwerkübersicht – " + AppEnv.Profile; }
+            if (AppEnv.Profile.Length > 0) { TitleText.Text = "Netzwerkübersicht · " + AppEnv.Profile; Title = "FritzNetMonitor – " + AppEnv.Profile; }
             if (AppSettingsStore.Current.WidgetOpen && _widget == null) OpenWidget();
             ApplyStartPage();
             AutoUpdateCheck();
@@ -368,7 +370,7 @@ public partial class MainWindow : Window
             FinishRefresh();
             RenderMap();
             RefreshDetail();
-            AutoReportIfDue(); AutoProviderReportIfDue();
+            AutoReportIfDue(); AutoProviderReportIfDue(); PostUpdateCheck();
             UpdateWidget(); UpdatePlan();
             LastUpdate.Text = "Letzte Aktualisierung: " + DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss");
         }
@@ -383,6 +385,7 @@ public partial class MainWindow : Window
 
     void Tick(object? s, EventArgs e)
     {
+        CheckScheduledSpeed();
         if (_busy) return;
         var rest = _nextRun - DateTime.Now;
         if (rest <= TimeSpan.Zero) { _ = RefreshAsync(); return; }
@@ -403,6 +406,8 @@ public partial class MainWindow : Window
             case 3: q = q.Where(d => d.IsImportant); break;
             case 4: q = q.Where(d => DeviceHistory.Changes(d.Key, 7) >= 6); break;
         }
+        FillGroupFilter();
+        if (NetGroup.SelectedItem is string grp && grp != "Alle Gruppen") q = q.Where(d => d.Group.Equals(grp, StringComparison.OrdinalIgnoreCase));
         var f = NetFilter.Text.Trim();
         if (f.Length > 0)
             q = q.Where(d => d.Uplink.Contains(f, StringComparison.OrdinalIgnoreCase) || d.Name.Contains(f, StringComparison.OrdinalIgnoreCase) || d.Alias.Contains(f, StringComparison.OrdinalIgnoreCase)

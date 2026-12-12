@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -57,9 +57,10 @@ public static class DetailBuilder
         };
         node.Name = d.DisplayName;
         info.Add("Eigene Angaben",
-            ("Eigener Name", d.Alias), ("Raum", d.Room), ("Notiz", d.Note),
+            ("Eigener Name", d.Alias), ("Raum", d.Room), ("Gruppe", d.Group), ("Notiz", d.Note),
             ("Erstmals gesehen", d.FirstSeen == default ? null : d.FirstSeen.ToString("dd.MM.yyyy HH:mm")),
             ("Hinweis", d.IsNew ? "Neues Gerät – noch nicht als bekannt markiert" : null));
+        if (d.IsNew) info.Add("Einschätzung (neues Gerät)", ("Bewertung", Extras.Assess(d)));
         info.Add("Allgemein",
             ("Name", d.Name), ("Anzeigename", d.FriendlyName != d.Name ? d.FriendlyName : null),
             ("Modell", d.Model), ("Status", d.StatusText), ("Gastnetz", d.IsGuest ? "Ja" : null));

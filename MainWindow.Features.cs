@@ -41,6 +41,7 @@ public partial class MainWindow
         }
         catch { }
         await RefreshWlanEnvAsync();
+        await RefreshSecurityAsync();
         var gs = await _client.GetGuestAsync();
         _guestOn = gs?.on; _guestSsid = gs?.ssid ?? "";
     }
@@ -366,16 +367,9 @@ public partial class MainWindow
             if (d.Ip.Length > 0 && !d.IsGuest)
             {
                 bool denied = d.WanAccess.Equals("denied", StringComparison.OrdinalIgnoreCase);
-                info.Actions.Add((denied ? "🌐 Internet erlauben" : "⛔ Internet sperren", () => Safe(async () =>
-                {
-                    if (!NeedClient()) return;
-                    if (!Confirm(denied ? $"Internetzugang für „{d.DisplayName}“ ({d.Ip}) wieder erlauben?"
-                                        : $"Internetzugang für „{d.DisplayName}“ ({d.Ip}) sperren?\n\nDas Gerät bleibt im Heimnetz, kommt aber nicht mehr ins Internet. Rückgängig über dieselbe Schaltfläche.")) return;
-                    await _client!.SetWanAccessAsync(d.Ip, denied);
-                    d.WanAccess = denied ? "granted" : "denied";
-                    RefreshDetail();
-                })));
+                info.Actions.Add((denied ? "🌐 Internet erlauben" : "⛔ Internet sperren", () => { ToggleBlock(d); return Task.CompletedTask; }));
             }
+            info.Actions.Add(("👥 Gruppe …", () => { EditGroup(d); return Task.CompletedTask; }));
         }
         else if (info.Smart is SmartDevice s)
         {
@@ -632,6 +626,7 @@ public partial class MainWindow
         {
             var file = ProviderReport.Save(d.Year, d.Month, _host);
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true });
+            _ = OfferPdfAsync(file);
         }
         catch (Exception ex) { MessageBox.Show(this, "Der Bericht konnte nicht erstellt werden: " + ex.Message); }
     }

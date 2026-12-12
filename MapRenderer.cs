@@ -40,6 +40,8 @@ public static class MapRenderer
     public static event Action<MapNode>? AssignRequested;
     /// <summary>Rechtsklick auf ein ausgeschaltetes Gerät: Wake-on-LAN senden.</summary>
     public static event Action<MapNode>? WakeRequested;
+    public static event Action<MapNode>? BlockRequested;
+    public static event Action<MapNode>? HistoryRequested;
 
     const int AutoCollapseAbove = 6;   // mehr angeschlossene Geräte als hier: standardmäßig eingeklappt
 
@@ -265,12 +267,23 @@ public static class MapRenderer
             mi.Click += (_, _) => AssignRequested?.Invoke(n);
             cm.Items.Add(mi); card.ContextMenu = cm;
         }
-        else if (n.Net != null && !n.Online && n.Net.Mac.Length > 0 && n.Kind != NodeKind.Box)
+        else if (n.Net != null && n.Kind != NodeKind.Box)
         {
             var cm = new ContextMenu();
-            var mw = new MenuItem { Header = "⏻ Aufwecken (Wake-on-LAN) …" };
-            mw.Click += (_, _) => WakeRequested?.Invoke(n);
-            cm.Items.Add(mw); card.ContextMenu = cm;
+            if (!n.Online && n.Net.Mac.Length > 0)
+            {
+                var mw = new MenuItem { Header = "⏻ Aufwecken (Wake-on-LAN) …" };
+                mw.Click += (_, _) => WakeRequested?.Invoke(n); cm.Items.Add(mw);
+            }
+            if (n.Net.Ip.Length > 0 && !n.Net.IsGuest)
+            {
+                bool denied = n.Net.WanAccess.Equals("denied", StringComparison.OrdinalIgnoreCase);
+                var mb = new MenuItem { Header = denied ? "🌐 Internet erlauben …" : "⛔ Internet sperren …" };
+                mb.Click += (_, _) => BlockRequested?.Invoke(n); cm.Items.Add(mb);
+            }
+            var mh = new MenuItem { Header = "📅 Verlauf (30 Tage) …" };
+            mh.Click += (_, _) => HistoryRequested?.Invoke(n); cm.Items.Add(mh);
+            card.ContextMenu = cm;
         }
         card.MouseLeftButtonUp += (_, e) => { Select(card); NodeClicked?.Invoke(n); e.Handled = true; };
         Canvas.SetLeft(card, n.X); Canvas.SetTop(card, n.Y);

@@ -18,7 +18,7 @@ public static class Tray
         _icon = new System.Windows.Forms.NotifyIcon
         {
             Icon = stream != null ? new System.Drawing.Icon(stream) : System.Drawing.SystemIcons.Application,
-            Text = "FRITZ!Box Netzwerkübersicht", Visible = true
+            Text = "FritzNetMonitor", Visible = true
         };
         void Show() { win.Show(); if (win.WindowState == System.Windows.WindowState.Minimized) win.WindowState = System.Windows.WindowState.Maximized; win.Activate(); }
         var menu = new System.Windows.Forms.ContextMenuStrip();
@@ -83,6 +83,7 @@ public class ChangeWatcher
     readonly HashSet<string> _batteryNotified = new();
     readonly Dictionary<string, int> _missing = new();
     readonly HashSet<string> _wasOfflineLogged = new();
+    readonly HashSet<string> _urgentOff = new();
 
     /// <summary>Stille Zeiten (z. B. 22:00–07:00, auch über Mitternacht).</summary>
     public static bool Quiet(AppSettings s)
@@ -98,6 +99,7 @@ public class ChangeWatcher
         var nowNet = net.Where(d => d.Key.Length > 0).GroupBy(d => d.Key).ToDictionary(g => g.Key, g => g.Any(x => x.IsOnline));
         var nowSmart = smart.ToDictionary(d => d.Key, d => (d.IsPresent, d.BatteryLow));
         var lines = new List<(string t, string x, bool warn)>();
+        var urgentLines = new List<(string t, string x, bool warn)>();
 
         if (_net != null)          // erster Durchlauf = Ausgangsbasis, keine Meldungen
         {
@@ -106,7 +108,7 @@ public class ChangeWatcher
                 // Wenn Geräte als „wichtig“ markiert sind, gelten die Meldungen nur für diese.
                 bool onlyImportant = net.Any(d => d.IsImportant);
                 int need = s.OfflineConfirm ? 2 : 1;
-                var went = new List<string>();
+                var went = new List<string>(); var urgent = new List<string>();
                 foreach (var d in net)
                 {
                     if (d.Key.Length == 0 || d.IsGuest) continue;
@@ -114,9 +116,17 @@ public class ChangeWatcher
                     bool wasOn = _net.TryGetValue(d.Key, out var was) && was;
                     if (!wasOn && !_missing.ContainsKey(d.Key)) continue;
                     _missing[d.Key] = _missing.GetValueOrDefault(d.Key) + 1;
-                    if (_missing[d.Key] == need && (!onlyImportant || d.IsImportant)) went.Add(d.DisplayName);
+                    if (_missing[d.Key] == need)
+                    {
+                        bool isUrgent = s.ImportantAlarm && (d.IsImportant || (d.Group.Length > 0 && s.AlarmGroups.Contains(d.Group, StringComparer.OrdinalIgnoreCase)));
+                        if (isUrgent) { urgent.Add(d.DisplayName); _urgentOff.Add(d.Key); }
+                        else if (!onlyImportant || d.IsImportant) went.Add(d.DisplayName);
+                    }
                 }
                 if (went.Count > 0) lines.Add(("Gerät offline", Join(went), false));
+                if (urgent.Count > 0) { var l = ("Gerät offline", "★ Wichtig: " + Join(urgent), true); lines.Add(l); urgentLines.Add(l); }
+                foreach (var d in net)
+                    if (d.IsOnline && _urgentOff.Remove(d.Key)) { var l = ("Gerät wieder online", "★ " + d.DisplayName, false); lines.Add(l); urgentLines.Add(l); }
             }
             if (s.NotifyNew && fresh.Count > 0) lines.Add(("Neues Gerät im Netz", Join(fresh), true));
             if (s.NotifyBattery)
@@ -138,13 +148,13 @@ public class ChangeWatcher
             try
             {
                 var now = DateTime.Now;
-                foreach (var k in s.ProblemSeen.Where(kv => now - kv.Value > TimeSpan.FromDays(10)).Select(kv => kv.Key).ToList()) s.ProblemSeen.Remove(k);
-                foreach (var f in Diagnose.Rules(wan, net, smart).Where(f => f.Sev >= 2))
+                foreach (var k in s.ProblemSeen.Where(kv => now - kv.Value > TimeSpan.FromDays(20)).Select(kv => kv.Key).ToList()) s.ProblemSeen.Remove(k);
+                foreach (var f in Diagnose.Rules(wan, net, smart).Where(f => f.Sev >= 2 || (f.Sev >= 1 && f.Area == "Updates" && s.NotifyUpdates)))
                 {
                     var key = f.Area + "|" + System.Text.RegularExpressions.Regex.Replace(f.Text, @"[\d.,]+", "#");
-                    if (s.ProblemSeen.TryGetValue(key, out var seen) && now - seen < TimeSpan.FromDays(3)) continue;
+                    if (s.ProblemSeen.TryGetValue(key, out var seen) && now - seen < TimeSpan.FromDays(f.Area == "Updates" ? 14 : 3)) continue;
                     s.ProblemSeen[key] = now;
-                    problems.Add(("Problem erkannt: " + f.Area, f.Text, true));
+                    problems.Add((f.Area == "Updates" ? "Update verfügbar" : "Problem erkannt: " + f.Area, f.Text, f.Sev >= 2));
                 }
                 if (problems.Count > 0) AppSettingsStore.Save();
             }
@@ -162,6 +172,7 @@ public class ChangeWatcher
             foreach (var d in net) if (!d.IsOnline && _missing.GetValueOrDefault(d.Key) >= need2) _wasOfflineLogged.Add(d.Key);
         }
         if (!Quiet(s)) foreach (var (t, x, w) in lines.Concat(problems.Take(3))) Tray.Notify(t, x, w);
+        else foreach (var (t, x, w) in urgentLines) Tray.Notify(t, x, w);   // wichtige Geräte: auch in den stillen Zeiten
         _net = nowNet; _smart = nowSmart; if (wan != null) _inet = wan.Connected;
     }
 

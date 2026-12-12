@@ -28,6 +28,7 @@ public class NetDevice
     public string Room { get; set; } = "";
     public string RoomGroup => Room.Length > 0 ? Room : "Ohne Raum";
     public string Note { get; set; } = "";
+    public string Group { get; set; } = "";
     public bool IsNew { get; set; }
     public bool IsImportant { get; set; }
     public DateTime FirstSeen { get; set; }
@@ -75,6 +76,7 @@ public class SmartDevice
 
     // Eigene Angaben
     public string Alias { get; set; } = "";
+    public string Group { get; set; } = "";
     public string Room { get; set; } = "";
     public string RoomGroup => Room.Length > 0 ? Room : "Ohne Raum";
     public string Note { get; set; } = "";

@@ -1,7 +1,7 @@
 ﻿<Window x:Class="FritzNetMonitor.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="FRITZ!Box Netzwerkübersicht" Height="740" Width="1180" MinWidth="860" MinHeight="520"
+        Title="FritzNetMonitor" Height="740" Width="1180" MinWidth="860" MinHeight="520"
         Icon="app.ico" WindowState="Maximized" KeyDown="Window_KeyDown"
         Background="{DynamicResource Bg}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
         Foreground="{DynamicResource Text}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
@@ -221,6 +221,7 @@
                                           Checked="Filter_Changed" Unchecked="Filter_Changed"/>
                                 <CheckBox x:Name="OnlyOnline" DockPanel.Dock="Right" Content="Nur online" VerticalAlignment="Center" Margin="14,0,0,0"
                                           Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                                <ComboBox x:Name="NetGroup" DockPanel.Dock="Right" Width="140" Height="34" Margin="14,0,0,0" VerticalContentAlignment="Center" Visibility="Collapsed" SelectionChanged="GroupFilter_Changed" ToolTip="Gerätegruppe"/>
                                 <ComboBox x:Name="NetStatus" DockPanel.Dock="Right" Width="150" Height="34" SelectedIndex="0" Margin="14,0,0,0" VerticalContentAlignment="Center" SelectionChanged="Filter_Changed" ToolTip="Gerätefilter nach Status">
                                     <ComboBoxItem Content="Alle Geräte"/>
                                     <ComboBoxItem Content="Nur offline"/>
@@ -249,6 +250,8 @@
                                         <MenuItem Header="Name / Raum / Notiz bearbeiten…" Click="DeviceEdit_Click"/>
                                         <MenuItem Header="Zugangsdaten für Freigaben…" Click="DeviceCred_Click"/>
                                         <MenuItem Header="📅 Verlauf (30 Tage) …" Click="DeviceHistory_Click"/>
+                                        <MenuItem Header="👥 Gruppe …" Click="DeviceGroup_Click"/>
+                                        <MenuItem Header="⛔ Internet sperren / erlauben …" Click="DeviceBlock_Click"/>
                                         <MenuItem Header="⏻ Aufwecken (Wake-on-LAN) …" Click="DeviceWake_Click"/>
                                     </ContextMenu>
                                 </DataGrid.ContextMenu>
@@ -256,6 +259,7 @@
                                     <DataGridTemplateColumn Header="Status" Width="100" CellTemplate="{StaticResource PillCell}"/>
                                     <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="220"/>
                                     <DataGridTextColumn Header="Raum" Binding="{Binding Room}" Width="110"/>
+                                    <DataGridTextColumn Header="Gruppe" Binding="{Binding Group}" Width="100"/>
                                     <DataGridTextColumn Header="IP-Adresse" Binding="{Binding Ip}" Width="120"/>
                                     <DataGridTextColumn Header="MAC" Binding="{Binding Mac}" Width="140"/>
                                     <DataGridTextColumn Header="Verbindung" Binding="{Binding Detail}" Width="170"/>
