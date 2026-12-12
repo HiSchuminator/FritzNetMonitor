@@ -13,7 +13,7 @@
             <Setter Property="FontSize" Value="12"/>
         </Style>
         <Style x:Key="StatValue" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="30"/>
+            <Setter Property="FontSize" Value="20"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
         <!-- Seitenleiste -->
@@ -138,17 +138,17 @@
             </DockPanel>
 
             <!-- Kennzahlen -->
-            <UniformGrid x:Name="StatRow" Grid.Row="1" Rows="1" Margin="-6,0,-6,14">
-                <Border Style="{StaticResource CardBorder}" Margin="6" Padding="18,14">
+            <UniformGrid x:Name="StatRow" Grid.Row="1" Rows="1" Margin="-4,0,-4,8">
+                <Border Style="{StaticResource CardBorder}" Margin="4" Padding="14,6">
                     <StackPanel><TextBlock Text="Netzwerk · online" Style="{StaticResource StatLabel}"/>
                         <TextBlock x:Name="StatOnline" Text="–" Style="{StaticResource StatValue}" Foreground="#16A34A"/></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}" Margin="6" Padding="18,14">
+                <Border Style="{StaticResource CardBorder}" Margin="4" Padding="14,6">
                     <StackPanel><TextBlock Text="Netzwerk · offline" Style="{StaticResource StatLabel}"/>
                         <TextBlock x:Name="StatOffline" Text="–" Style="{StaticResource StatValue}" Foreground="#6B7280"/></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}" Margin="6" Padding="18,14">
+                <Border Style="{StaticResource CardBorder}" Margin="4" Padding="14,6">
                     <StackPanel><TextBlock Text="Zigbee · verbunden" Style="{StaticResource StatLabel}"/>
                         <TextBlock x:Name="StatZigOk" Text="–" Style="{StaticResource StatValue}" Foreground="#2563EB"/></StackPanel></Border>
-                <Border Style="{StaticResource CardBorder}" Margin="6" Padding="18,14">
+                <Border Style="{StaticResource CardBorder}" Margin="4" Padding="14,6">
                     <StackPanel><TextBlock Text="Zigbee · Probleme" Style="{StaticResource StatLabel}"/>
                         <TextBlock x:Name="StatZigBad" Text="–" Style="{StaticResource StatValue}" Foreground="#DC2626"/></StackPanel></Border>
             </UniformGrid>
