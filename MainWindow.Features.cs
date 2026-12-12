@@ -378,22 +378,9 @@ public partial class MainWindow
             info.Actions.Add(("✎ Bearbeiten", () => { EditMeta(s.Key, s.DisplayName, s.Name); return Task.CompletedTask; }));
             if (s.IsNew) info.Actions.Add(("✓ Als bekannt markieren", () => { MetaStore.MarkKnown(s.Key); ReapplyMeta(); return Task.CompletedTask; }));
             info.Actions.Add((s.IsImportant ? "☆ Nicht mehr wichtig" : "★ Als wichtig markieren", () => { ToggleImportant(s.Key); return Task.CompletedTask; }));
-            if (s.HasSwitch && s.IsPresent)
+            foreach (var pa in Products.ActionsFor(s, AppSettingsStore.Current.ExperimentalControl))
             {
-                bool on = s.SwitchOn == true;
-                info.Actions.Add((on ? "⏻ Ausschalten" : "⏻ Einschalten", () => Safe(async () =>
-                {
-                    if (!NeedClient()) return;
-                    if (!Confirm($"„{s.DisplayName}“ {(on ? "ausschalten" : "einschalten")}?\n\nAngeschlossene Geräte werden {(on ? "vom Strom getrennt" : "mit Strom versorgt")}.")) return;
-                    await _client!.SetSwitchAsync(s.Ain, !on);
-                    await Task.Delay(1500);
-                    await RefreshAsync();
-                })));
-            }
-            if (s.HasThermostat && s.IsPresent)
-            {
-                info.Actions.Add(("🌡 Temperatur setzen …", () => { SetTemperature(s); return Task.CompletedTask; }));
-                info.Actions.Add(("❄ Heizung aus (Frostschutz)", () => { ThermostatOff(s); return Task.CompletedTask; }));
+                var act = pa; info.Actions.Add((act.Label, () => Safe(() => act.Run(this))));
             }
         }
     }

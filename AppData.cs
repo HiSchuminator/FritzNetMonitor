@@ -138,6 +138,7 @@ public class AppSettings
     public string AutoBackupDir { get; set; } = "";      // leer = Dokumente\FritzNetMonitor-Sicherung
     public int AutoBackupKeep { get; set; } = 7;
     public DateTime LastAutoBackup { get; set; }
+    public bool ExperimentalControl { get; set; }      // Dimmer, Rollläden, Lampen: ungetestet, deshalb nur auf Wunsch
     public bool NotifyUpdates { get; set; } = true;        // Hinweis auf Updates für Box und Geräte
     public bool NotifyProblems { get; set; } = true;       // Hinweis, wenn die Problemanalyse etwas Neues findet (Kabelsignal, Ausfälle …)
     public Dictionary<string, DateTime> ProblemSeen { get; set; } = new();

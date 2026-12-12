@@ -66,6 +66,7 @@ public class SmartDevice
     public string Level => !IsPresent ? "bad" : BatteryLow ? "warn" : "ok";
 
     // Steuerbare Funktionen
+    public Cap Caps { get; set; }
     public bool HasSwitch { get; set; }
     public bool HasSimpleOnOff { get; set; }
     public bool? SwitchOn { get; set; }

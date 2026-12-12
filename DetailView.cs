@@ -107,7 +107,7 @@ public static class DetailBuilder
         info.Add("Eigene Angaben", ("Eigener Name", s.Alias), ("Raum", s.Room), ("Notiz", s.Note),
             ("Erstmals gesehen", s.FirstSeen == default ? null : s.FirstSeen.ToString("dd.MM.yyyy HH:mm")),
             ("Hinweis", s.IsNew ? "Neues Gerät – noch nicht als bekannt markiert" : null));
-        info.Add("Allgemein", ("Name", s.Name), ("Typ", s.Type), ("Funk", s.Radio), ("Status", s.StatusText));
+        info.Add("Allgemein", ("Name", s.Name), ("Typ", s.Type), ("Funk", s.Radio), ("Status", s.StatusText), ("Fähigkeiten", Caps.Text(s.Caps) is { Length: > 0 } ct ? ct : null), ("Steuerung durch die App", Products.HasDriver(s) ? "ja" : (s.Caps != Cap.None ? "noch nicht vorhanden – nur Anzeige" : null)));
         info.Add("Gerät", ("Hersteller", s.Manufacturer), ("Modell", s.Product), ("Firmware", s.Firmware), ("Kennung (AIN)", s.Ain));
         var vals = new List<(string, string?)> { ("Batterie", s.Battery.Length > 0 ? s.Battery + (s.BatteryLow ? " – schwach" : "") : null) };
         int i = 1;

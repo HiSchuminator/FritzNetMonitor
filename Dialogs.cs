@@ -189,6 +189,9 @@ public static class SettingsDialog
             catch (Exception ex) { MessageBox.Show(w, "Das Paket konnte nicht erstellt werden: " + ex.Message); }
         };
         p.Children.Add(diag);
+        var expc = new CheckBox { Content = "Erweiterte Smart-Home-Steuerung (Lampen, Dimmer, Rollläden – noch nicht an echten Geräten geprüft)", IsChecked = AppSettingsStore.Current.ExperimentalControl, Margin = new Thickness(0, 12, 0, 0) };
+        expc.Click += (_, _) => { AppSettingsStore.Current.ExperimentalControl = expc.IsChecked == true; AppSettingsStore.Save(); };
+        p.Children.Add(expc);
         p.Children.Add(new TextBlock { Text = "Daten", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6) });
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         var known = Dlg.Btn("Alle als bekannt markieren"); known.Margin = new Thickness(0); known.Click += (_, _) => { markAllKnown(); MessageBox.Show(w, "Alle Geräte sind jetzt als bekannt markiert."); };

@@ -182,7 +182,7 @@ public class FritzClient : IDisposable
             {
                 HasSwitch = d.Element("switch") != null || (mask & (1L << 9)) != 0,
                 SwitchOn = swState == null || swState == "" ? null : swState == "1",
-                HasThermostat = hkr != null, TSoll = tsoll,
+                Caps = Products_Caps(d), HasThermostat = hkr != null, TSoll = tsoll,
                 TIst = hd?.Ist ?? (int.TryParse(d.Element("temperature")?.Element("celsius")?.Value, out var tc) && hkr != null ? tc / 10.0 : null),
                 Komfort = hd?.Komfort, Absenk = hd?.Absenk, WindowOpen = hd?.WindowOpen ?? false, Boost = hd?.Boost ?? false, BoostEnd = hd?.BoostEnd, NextChange = hd?.NextAt, NextTemp = hd?.NextTemp,
                 PowerW = int.TryParse(d.Element("powermeter")?.Element("power")?.Value, out var pmw) ? pmw / 1000.0 : null,
@@ -409,6 +409,21 @@ public class FritzClient : IDisposable
         int param = celsius == null ? 253 : (int)Math.Round(Math.Clamp(celsius.Value, 8, 28) * 2);
         await _http.GetStringAsync($"http://{_host}/webservices/homeautoswitch.lua?ain={Uri.EscapeDataString(ain)}&switchcmd=sethkrtsoll&param={param}&sid={_sid}");
     }
+
+    static Cap Products_Caps(XElement d) => Caps.From(d);
+
+    /// <summary>Beliebiger AHA-Befehl (für neue Produktarten); Parameter werden URL-kodiert angehängt.</summary>
+    public async Task<string> AhaCommandAsync(string ain, string cmd, params (string Key, string Value)[] args)
+    {
+        if (_sid.Length == 0) _sid = await LoginAsync();
+        var q = string.Concat(args.Select(a => $"&{a.Key}={Uri.EscapeDataString(a.Value)}"));
+        return await _http.GetStringAsync($"http://{_host}/webservices/homeautoswitch.lua?ain={Uri.EscapeDataString(ain)}&switchcmd={cmd}{q}&sid={_sid}");
+    }
+
+    public Task SetSimpleOnOffAsync(string ain, bool on) => AhaCommandAsync(ain, "setsimpleonoff", ("onoff", on ? "1" : "0"));
+    public Task SetLevelPercentAsync(string ain, int percent) => AhaCommandAsync(ain, "setlevelpercentage", ("level", Math.Clamp(percent, 0, 100).ToString()));
+    /// <summary>Rollladen: target = open, close oder stop.</summary>
+    public Task SetBlindAsync(string ain, string target) => AhaCommandAsync(ain, "setblind", ("target", target));
 
     /// <summary>Boost (volle Heizleistung) für die angegebenen Minuten; 0 beendet ihn. Die Box erlaubt höchstens 24 Stunden.</summary>
     public async Task SetBoostAsync(string ain, int minutes)

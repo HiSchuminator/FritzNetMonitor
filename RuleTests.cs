@@ -265,6 +265,23 @@ public static class RuleTests
         T("Auto-Sicherung: nach 2 h nicht fällig, ausgeschaltet nie", !AutoBackup.Due(abs, DateTime.Now) && !AutoBackup.Due(new AppSettings { LastAutoBackup = default }, DateTime.Now));
         System.IO.Directory.Delete(abDir, true);
 
+        // ---------- Produkt-Treiber
+        var cx = Caps.From(System.Xml.Linq.XElement.Parse("<device><switch><state>1</state></switch><powermeter/><temperature/></device>"));
+        T("Fähigkeiten: Steckdose mit Messung", cx.HasFlag(Cap.Switch) && cx.HasFlag(Cap.PowerMeter) && !cx.HasFlag(Cap.Thermostat));
+        var cy = Caps.From(System.Xml.Linq.XElement.Parse("<device><levelcontrol><level>128</level></levelcontrol><colorcontrol/><simpleonoff/></device>"));
+        T("Fähigkeiten: Dimmer mit Farbe und An/Aus", cy.HasFlag(Cap.Dimmer) && cy.HasFlag(Cap.Color) && cy.HasFlag(Cap.OnOff));
+        T("Fähigkeiten: Rollladen", Caps.From(System.Xml.Linq.XElement.Parse("<device><blind><mode>manuell</mode></blind></device>")).HasFlag(Cap.Blind));
+        T("Fähigkeiten: Text", Caps.Text(Cap.Switch | Cap.PowerMeter) == "Schalten, Strommessung");
+        SmartDevice Sd(Cap c, bool sw = false, bool th = false, bool present = true) => new() { Name = "X", Ain = "9", Caps = c, HasSwitch = sw, HasThermostat = th, IsPresent = present };
+        T("Treiber: Steckdose → Schalten, auch ohne erweiterte Steuerung", Products.ActionsFor(Sd(Cap.Switch, sw: true), false).Count == 1);
+        T("Treiber: Regler → Temperatur setzen und Aus", Products.ActionsFor(Sd(Cap.Thermostat, th: true), false).Count == 2);
+        T("Treiber: Dimmer erst mit erweiterter Steuerung", Products.ActionsFor(Sd(Cap.Dimmer), false).Count == 0 && Products.ActionsFor(Sd(Cap.Dimmer), true).Count == 3);
+        T("Treiber: Rollladen erst mit erweiterter Steuerung", Products.ActionsFor(Sd(Cap.Blind), false).Count == 0 && Products.ActionsFor(Sd(Cap.Blind), true).Count == 3);
+        T("Treiber: Lampe (nur An/Aus) experimentell", Products.ActionsFor(Sd(Cap.OnOff), false).Count == 0 && Products.ActionsFor(Sd(Cap.OnOff), true).Count == 1);
+        T("Treiber: nicht erreichbares Gerät → keine Aktionen", Products.ActionsFor(Sd(Cap.Switch, sw: true, present: false), true).Count == 0);
+        T("Treiber: Sensor hat keinen Treiber", !Products.HasDriver(Sd(Cap.TempSensor)) && Products.HasDriver(Sd(Cap.Switch, sw: true)));
+        T("Treiber: Standard ist ausgeschaltet (Sicherheit)", !new AppSettings().ExperimentalControl);
+
         // ---------- Diagnosepaket
         T("Diagnose: MAC-Adressen maskiert", !DiagPack.Mask("Gerät AA:BB:CC:DD:EE:FF online").Contains("AA:BB:CC") && DiagPack.Mask("AA:BB:CC:DD:EE:FF").EndsWith("EE:FF"));
         var red = DiagPack.Redact("{\"UpdateToken\": \"geheim123\", \"Provider\": \"X\", \"MasterPassword\":\"abc\"}");
