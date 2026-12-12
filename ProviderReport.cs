@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Net;
 using System.Text;
 
@@ -67,6 +67,8 @@ public static class ProviderReport
             foreach (var o in outs) sb.Append($"<tr><td>{o.From:dd.MM.yyyy HH:mm:ss}</td><td>{o.To:dd.MM.yyyy HH:mm:ss}</td><td class=\"bad\">{Dur(o.Length)}</td></tr>");
             sb.Append($"</table><p class=\"n\">Längster Ausfall: {Dur(outs.Max(o => o.Length))}</p>");
         }
+
+        sb.Append(OutageLog.Html(Math.Max(1, (int)Math.Ceiling((DateTime.Now - from).TotalDays))));
 
         // Geschwindigkeit
         sb.Append("<h2>Geschwindigkeitstests</h2>");

@@ -151,6 +151,22 @@ public partial class MainWindow
             L("PDF-Browser: " + (PdfExport.Browser() ?? "keiner"));
         });
 
+        await Step("Störungsprotokoll, Langzeitwerte, Ursachen", async () =>
+        {
+            Daily.Update(true);
+            L($"Langzeit-Tageswerte: {Daily.All.Count} Tage (ältester {Daily.All.Keys.DefaultIfEmpty(DateTime.Today).Min():dd.MM.yyyy})");
+            var st = OutageLog.Summary(90);
+            L($"Ausfälle {st.Count}, Ausfallzeit {OutageLog.Dur(st.Down)}, Verfügbarkeit {st.AvailPct:0.00} % über {st.Days} Tage");
+            foreach (var e in OutageLog.Episodes(90).TakeLast(5)) L($"   {e.From:dd.MM. HH:mm} {OutageLog.Dur(e.Length)} {e.Cause} {e.Cable}");
+            L("Belegtext (Anfang): " + OutageLog.Text(90).Split('\n')[0]);
+            var lt = CableTrend.LongTermFinding(); L("Langzeit-Befund: " + (lt?.Text ?? "zu wenig Daten"));
+            var offNow = _netAll.Where(d => !d.IsOnline && d.Key.Length > 0 && !d.IsGuest).ToList();
+            L($"Offline: {offNow.Count}; Gruppen nach Uplink: " + string.Join(" | ", Cause.Find(offNow, _netAll).Select(Cause.Text)));
+            L("Uplinks der Geräte: " + string.Join(", ", _netAll.Where(d => d.Uplink.Length > 0).GroupBy(d => d.Uplink).Select(g => $"{g.Key}={g.Count()}")));
+            foreach (var f in Cause.Findings(_netAll)) L($"   [{f.Sev}] {f.Text}");
+            await Task.CompletedTask;
+        });
+
         await Step("Hardware-Erkennung", () => { Hardware.Refresh(); L(Hardware.Current.Text); return Task.CompletedTask; });
 
         File.WriteAllText(Path.Combine(AppEnv.Dir, "selftest.txt"), sb.ToString(), new UTF8Encoding(true));

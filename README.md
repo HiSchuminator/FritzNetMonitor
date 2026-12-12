@@ -1,8 +1,25 @@
-# FritzNetMonitor
+﻿# FritzNetMonitor
 
-Windows-App (WPF, .NET 8) zur Überwachung des Heimnetzes einer FRITZ!Box (getestet mit FRITZ!Box 6690 Pro).
+**Heimnetz-Überwachung für die FRITZ!Box** – Windows-App (WPF, .NET 8), getestet mit FRITZ!Box 6690 Pro Cable. Sie zeigt auf einen Blick, was im Netz los ist, warnt vor Problemen und liefert Belege, wenn der Internetanbieter schwächelt.
 
-## Funktionen
+![Netzwerk-Karte (Demo-Daten)](docs/screenshot-karte.png)
+
+*Netzwerk-Karte mit LAN, WLAN, Powerline, Zigbee und DECT – Beispieldaten aus dem Demo-Modus.*
+
+## Highlights
+- **Netzwerk-Karte & Geräteliste:** alle Geräte mit Status, Verbindungsart, WLAN-Signal, eigenen Namen, Räumen, Gruppen und Wichtig-Markierung; Geräte per Klick sperren, aufwecken (Wake-on-LAN), identifizieren
+- **Internet & Kabel:** DOCSIS-Werte, Verlauf, Geschwindigkeitstest (auch nach Zeitplan)
+- **Störungsprotokoll mit Beweiskraft:** Ausfälle mit Dauer, Verfügbarkeit und Einschätzung „Anbieter oder lokal“, Kabelwerte zum Zeitpunkt des Ausfalls, Beleg-Text und Provider-Bericht (HTML/PDF)
+- **Langzeit-Trend:** Tageswerte 400 Tage, Wochenübersicht und Vorwarnung bei schleichender Verschlechterung der Leitung
+- **Ursachen statt Einzelmeldungen:** fallen mehrere Geräte hinter demselben Adapter aus, meldet die App die gemeinsame Ursache
+- **Analyse:** Problemübersicht nach festen Regeln, optionale KI-Auswertung mit lokalem Ollama, Firmware- und Sicherheitsprüfung, WLAN-Funkumgebung mit Kanalempfehlung
+- **Benachrichtigungen** mit stillen Zeiten, Ausfall-Alarm für wichtige Geräte, Infobereich-Symbol, Mini-Widget
+
+![Analyse mit Störungsprotokoll (Demo-Daten)](docs/screenshot-analyse.png)
+
+*Analyse: Störungsprotokoll, Firmware & Sicherheit, Kabel-Trend (Demo-Daten).*
+
+## Alle Funktionen
 - Seitenleisten-Navigation: Netzwerk-Karte, Raumplan, Geräte, Smart Home, Internet & Kabel, Verlauf, Analyse, Laufwerke
 - Netzwerkgeräte mit Status, automatische Aktualisierung alle 5 Minuten
 - Grafische Netzwerk-Karte (Mesh, Powerline, Zigbee/DECT) mit flexiblen Verbindungsarten
@@ -21,6 +38,9 @@ Windows-App (WPF, .NET 8) zur Überwachung des Heimnetzes einer FRITZ!Box (getes
 - Netzlaufwerke und SMB-Freigaben mit Zugangsdaten je Gerät
 - Export: PNG, CSV, HTML-Bericht
 - Kennwörter im Windows-Tresor, optional mit Master-Kennwort (AES-GCM)
+- Smart-Home-Geräte (Zigbee/DECT) und Stromverbrauch mit Kostenprognose
+- Geräteverlauf (30 Tage × 24 Stunden), Sicherung und Wiederherstellung, mehrere FRITZ!Boxen mit Überblick
+- Einrichtungsassistent, Selbsttest (auch nach App-Updates), Updates über GitHub-Releases, nur eine Instanz je Profil
 
 ## Bauen
 ```powershell

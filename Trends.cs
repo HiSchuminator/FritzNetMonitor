@@ -33,10 +33,36 @@ public static class CableTrend
         return list;
     }
 
+    /// <summary>Tageswerte aus dem Langzeitspeicher, überlagert von den genaueren Werten der letzten 30 Tage.</summary>
+    public static List<Day> LongDays()
+    {
+        var map = new SortedDictionary<DateTime, Day>();
+        foreach (var a in Daily.All.Values) map[a.D.Date] = new Day(a.D.Date, a.Mer, a.Unc, a.Us, a.DsMin, a.DsMax, a.N);
+        foreach (var d in Days()) map[d.Date] = d;
+        return map.Values.ToList();
+    }
+
+    /// <summary>Vergleicht die letzten 14 Tage mit den Wochen 5–17 davor – schleichende Veränderung über Monate.</summary>
+    public static Finding? LongTermFinding()
+    {
+        var all = LongDays().Where(d => d.Count >= 12).ToList(); var today = DateTime.Today;
+        var recent = all.Where(d => d.Date > today.AddDays(-15)).ToList();
+        var older = all.Where(d => d.Date <= today.AddDays(-35) && d.Date > today.AddDays(-125)).ToList();
+        if (recent.Count < 5 || older.Count < 14) return null;
+        double aR = recent.Average(d => (double)d.UncorrAdd), aB = older.Average(d => (double)d.UncorrAdd);
+        var mR = recent.Where(d => d.MerMin != null).Select(d => d.MerMin!.Value).ToList(); var mB = older.Where(d => d.MerMin != null).Select(d => d.MerMin!.Value).ToList();
+        string mer = mR.Count > 0 && mB.Count > 0 ? $", die schlechteste Signalqualität von Ø {mB.Average():0.#} dB auf Ø {mR.Average():0.#} dB" : "";
+        bool worseMer = mR.Count > 0 && mB.Count > 0 && mB.Average() - mR.Average() >= 2;
+        if ((aR >= 200 && aR >= aB * 1.8 + 50) || worseMer)
+            return new Finding(aR >= 500 || (worseMer && mR.Average() < 32) ? 2 : 1, "Kabel-Trend", $"Langzeit: Seit Monaten verschlechtert sich die Leitung – die Fehlerzahl stieg von Ø {aB:N0} auf Ø {aR:N0} pro Tag{mer}. Mit diesen Werten lässt sich beim Anbieter eine Leitungsprüfung verlangen.");
+        return new Finding(0, "Kabel-Trend", $"Langzeit: Keine schleichende Verschlechterung über {older.Count + recent.Count} Tage erkennbar (Ø {aB:N0} → Ø {aR:N0} Fehler pro Tag).");
+    }
+
     public static List<Finding> Findings()
     {
         var f = new List<Finding>();
-        var all = Days().Where(d => d.Count >= 12).ToList();    // mindestens ca. 1 Stunde Daten am Tag
+        var lt = LongTermFinding(); if (lt != null && lt.Sev > 0) f.Add(lt);
+        var all = LongDays().Where(d => d.Count >= 12).ToList();    // mindestens ca. 1 Stunde Daten am Tag
         var today = DateTime.Today;
         var recent = all.Where(d => d.Date > today.AddDays(-4)).ToList();                       // letzte 3 Tage + heute
         var baseline = all.Where(d => d.Date <= today.AddDays(-4) && d.Date > today.AddDays(-18)).ToList();

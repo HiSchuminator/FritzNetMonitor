@@ -13,6 +13,7 @@ public class LogEntry
     public string Kind { get; set; } = "";       // Internet | Gerät | Smart Home | Neu
     public string Text { get; set; } = "";
     public bool Bad { get; set; }
+    public string? Detail { get; set; }          // bei Internet-Ausfällen: Einschätzung und Kabelwerte zum Zeitpunkt
     [System.Text.Json.Serialization.JsonIgnore] public string TimeText => T.ToString("dd.MM.yyyy HH:mm");
     [System.Text.Json.Serialization.JsonIgnore] public string Level => Bad ? "bad" : "ok";
 }
@@ -39,9 +40,9 @@ public static class EventLog
         return l;
     }
 
-    public static void Add(string kind, string text, bool bad)
+    public static void Add(string kind, string text, bool bad, string? detail = null)
     {
-        var e = new LogEntry { T = DateTime.Now, Kind = kind, Text = text, Bad = bad };
+        var e = new LogEntry { T = DateTime.Now, Kind = kind, Text = text, Bad = bad, Detail = detail };
         All.Add(e);
         if (!AppEnv.Demo) { try { File.AppendAllText(FilePath, JsonSerializer.Serialize(e) + Environment.NewLine); } catch { } }
         Changed?.Invoke();
@@ -52,10 +53,11 @@ public static class EventLog
         var n = DateTime.Now; var l = All; l.Clear();
         void A(double h, string k, string t, bool bad) => l.Add(new LogEntry { T = n.AddHours(-h), Kind = k, Text = t, Bad = bad });
         A(2, "Gerät", "iPad-Kinder ist wieder online", false); A(2.6, "Gerät", "iPad-Kinder offline", true);
-        A(9, "Internet", "Internet wieder verbunden", false); A(9.1, "Internet", "Internetverbindung getrennt (ERROR_NO_CARRIER)", true);
+        A(9, "Internet", "Internet wieder verbunden", false); A(9.1, "Internet", "Internetverbindung getrennt (ERROR_NO_CARRIER)", true); l[^1].Detail = "Anbieter|Vermutlich Störung beim Anbieter oder an der Leitung (Kabelsignal fehlt).|kein Kabelsignal gemeldet";
         A(20, "Smart Home", "Heizung Bad: Batterie schwach", true); A(31, "Neu", "Neues Gerät im Netz: ESP_4F2A1C", true);
         A(50, "Gerät", "Synology-NAS ist wieder online", false); A(50.3, "Gerät", "Synology-NAS offline", true);
-        A(76, "Internet", "Internet wieder verbunden", false); A(76.02, "Internet", "Internetverbindung getrennt (ERROR_NONE)", true);
+        A(76, "Internet", "Internet wieder verbunden", false); A(76.02, "Internet", "Internetverbindung getrennt (ERROR_NONE)", true); l[^1].Detail = "Unklar|Die Einwahl beim Anbieter schlägt fehl – Ursache noch unklar.|Qualität min. 35.1 dB, DS -3…6 dBmV, US max. 45.5 dBmV";
+        A(30, "Internet", "Internet wieder verbunden", false); A(30.4, "Internet", "Internetverbindung getrennt (ERROR_NONE)", true); l[^1].Detail = "Anbieter|Die Ausfälle passen zu auffälligen Kabelwerten – vermutlich Leitungs-/Anbieterproblem.|Qualität min. 29.4 dB, DS -4…7 dBmV, US max. 51.2 dBmV";
     }
 }
 

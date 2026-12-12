@@ -62,7 +62,7 @@ public partial class MainWindow : Window
         var (net, smart, mesh) = DemoData.Create();
         _netAll = net; _zigAll = smart; _meshJson = mesh; _wlanEnv = WlanEnv.Demo();
         foreach (var d in _netAll) d.Smb = d.IsOnline ? true : null;
-        DemoData.Enrich(_netAll, _zigAll, out _wan); History.SeedDemo(_netAll, _zigAll); Extras.Security = SecurityInfo.Demo();
+        DemoData.Enrich(_netAll, _zigAll, out _wan); History.SeedDemo(_netAll, _zigAll); Extras.Security = SecurityInfo.Demo(); Daily.SeedDemo(); EventLog.Demo(); SpeedTest.Demo();
         FinishRefresh();
         LoginView.Visibility = Visibility.Collapsed;
         MainView.Visibility = Visibility.Visible;
@@ -74,7 +74,7 @@ public partial class MainWindow : Window
         StatZigOk.Text = z.Count(s => s.IsPresent && !s.BatteryLow).ToString();
         StatZigBad.Text = z.Count(s => !s.IsPresent || s.BatteryLow).ToString();
         RenderMap(true);
-        EventLog.Demo(); SpeedTest.Demo(); UpdatePlan(); LoadDemoPlan(); RenderInet();
+        UpdatePlan(); LoadDemoPlan(); RenderInet();
         { var a = Environment.GetCommandLineArgs(); int ti = Array.IndexOf(a, "--tab"); if (ti >= 0 && ti + 1 < a.Length) SelectTab(a[ti + 1]); else ApplyStartPage();
           int hi = Array.IndexOf(a, "--helpat"); if (hi >= 0 && hi + 1 < a.Length) { var id = a[hi + 1]; Dispatcher.BeginInvoke(() => ShowHelp(id), DispatcherPriority.ApplicationIdle); } }
 

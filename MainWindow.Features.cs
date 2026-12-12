@@ -73,6 +73,7 @@ public partial class MainWindow
         ApplyNetFilter();
         ZigGrid.Items.Refresh();
         History.Record(_netAll, _zigAll, _wan);
+        AssignUplinks();
         _watcher.Check(_netAll, _zigAll, _wan, fresh);
         RenderInet();
         RenderHistory();

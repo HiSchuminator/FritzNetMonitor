@@ -111,6 +111,7 @@ public static class History
             if (dx.Ds.Any(c => c.CorrErr != null)) s.Corr = dx.Ds.Sum(c => c.CorrErr ?? 0);
         }
         All.Add(s);
+        Daily.Update();
         if (AppEnv.Demo) return;
         try
         {

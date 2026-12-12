@@ -59,8 +59,10 @@ public partial class MainWindow
         AnalysisPanel.Children.Add(PlainCard(p));
         AnalysisPanel.Children.Add(AiCard());
         AddOutageCard();
+        AddOutageLogCard();
         AddSecurityCard();
         AddTrendCard();
+        AddLongTermCard();
         AddWlanCard();
         AddPowerlineCards();
     }

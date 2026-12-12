@@ -108,7 +108,7 @@ public class ChangeWatcher
                 // Wenn Geräte als „wichtig“ markiert sind, gelten die Meldungen nur für diese.
                 bool onlyImportant = net.Any(d => d.IsImportant);
                 int need = s.OfflineConfirm ? 2 : 1;
-                var went = new List<string>(); var urgent = new List<string>();
+                var went = new List<string>(); var urgent = new List<string>(); var confirmed = new List<NetDevice>(); var wentDev = new List<NetDevice>(); var urgentDev = new List<NetDevice>();
                 foreach (var d in net)
                 {
                     if (d.Key.Length == 0 || d.IsGuest) continue;
@@ -119,10 +119,29 @@ public class ChangeWatcher
                     if (_missing[d.Key] == need)
                     {
                         bool isUrgent = s.ImportantAlarm && (d.IsImportant || (d.Group.Length > 0 && s.AlarmGroups.Contains(d.Group, StringComparer.OrdinalIgnoreCase)));
-                        if (isUrgent) { urgent.Add(d.DisplayName); _urgentOff.Add(d.Key); }
-                        else if (!onlyImportant || d.IsImportant) went.Add(d.DisplayName);
+                        confirmed.Add(d);
+                        if (isUrgent) { urgent.Add(d.DisplayName); urgentDev.Add(d); _urgentOff.Add(d.Key); }
+                        else if (!onlyImportant || d.IsImportant) { went.Add(d.DisplayName); wentDev.Add(d); }
                     }
                 }
+                // Mehrere Geräte hinter demselben Adapter/Repeater (oder fast alle auf einmal): als eine Ursache melden
+                var causeKeys = new HashSet<string>();
+                foreach (var g in Cause.Find(confirmed, net))
+                {
+                    if (!g.Devices.Any(d => d.IsImportant || !onlyImportant)) continue;
+                    var line = ("Gerät offline", Cause.Text(g), true); lines.Add(line);
+                    if (g.Devices.Any(d => urgentDev.Contains(d))) urgentLines.Add(line);
+                    foreach (var d in g.Devices) causeKeys.Add(d.Key);
+                }
+                int onlineBefore = _net.Count(kv => kv.Value);
+                if (confirmed.Count >= 4 && onlineBefore > 0 && confirmed.Count >= 0.6 * onlineBefore)
+                {
+                    var line = ("Gerät offline", $"{confirmed.Count} von {onlineBefore} Geräten gleichzeitig ausgefallen – vermutlich ein gemeinsames Problem (Switch, Stromversorgung oder FRITZ!Box), nicht die einzelnen Geräte.", true);
+                    lines.Add(line); urgentLines.Add(line);
+                    foreach (var d in confirmed) causeKeys.Add(d.Key);
+                }
+                went = wentDev.Where(d => !causeKeys.Contains(d.Key)).Select(d => d.DisplayName).ToList();
+                urgent = urgentDev.Where(d => !causeKeys.Contains(d.Key)).Select(d => d.DisplayName).ToList();
                 if (went.Count > 0) lines.Add(("Gerät offline", Join(went), false));
                 if (urgent.Count > 0) { var l = ("Gerät offline", "★ Wichtig: " + Join(urgent), true); lines.Add(l); urgentLines.Add(l); }
                 foreach (var d in net)
@@ -164,7 +183,7 @@ public class ChangeWatcher
         if (_net != null)
         {
             foreach (var (t, x, w) in lines)
-                EventLog.Add(t.StartsWith("Internet") ? "Internet" : t.StartsWith("Gerät") ? "Gerät" : t.StartsWith("Neues") ? "Neu" : "Smart Home", t.StartsWith("Gerät") || t.StartsWith("Neues") || t.StartsWith("Batterie") ? $"{t}: {x}" : t.StartsWith("Smart") ? $"{x}: nicht erreichbar" : (t.Contains("getrennt") ? $"{t} ({x})" : t), w);
+                EventLog.Add(t.StartsWith("Internet") ? "Internet" : t.StartsWith("Gerät") ? "Gerät" : t.StartsWith("Neues") ? "Neu" : "Smart Home", t.StartsWith("Gerät") || t.StartsWith("Neues") || t.StartsWith("Batterie") ? $"{t}: {x}" : t.StartsWith("Smart") ? $"{x}: nicht erreichbar" : (t.Contains("getrennt") ? $"{t} ({x})" : t), w, t.Contains("getrennt") ? OutageLog.Snapshot(wan) : null);
             foreach (var d in net)
                 if (d.IsOnline && !d.IsGuest && d.Key.Length > 0 && _net.TryGetValue(d.Key, out var was0) && !was0 && (_wasOfflineLogged.Remove(d.Key)))
                     EventLog.Add("Gerät", $"{d.DisplayName} ist wieder online", false);

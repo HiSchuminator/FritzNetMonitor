@@ -347,6 +347,15 @@ li{margin:3px 0}
 <h2 class="sec" id="updatetest">Selbsttest nach App-Update &amp; PDF-Bericht</h2>
 <p>Nach einem App-Update prüft die App beim ersten Verbinden automatisch Verbindung, Geräte, Kabelwerte, Verlauf und Analyse und meldet das Ergebnis (auch im Ereignisprotokoll). Den Provider-Bericht kann die App zusätzlich als PDF speichern (benötigt Edge oder Chrome).</p>
 
+<h2 class="sec" id="stoerungsprotokoll">Störungsprotokoll (Beleg für den Anbieter)</h2>
+<p>Die Karte „Störungsprotokoll“ auf der Seite <b>Analyse</b> zeigt Ausfälle der letzten 90 Tage mit Dauer, Verfügbarkeit und einer Einschätzung (Anbieter/Leitung, unklar oder lokal). Zu jedem Ausfall merkt sich die App die Kabelwerte zum Zeitpunkt des Ausfalls. <b>Beleg als Text kopieren</b> erzeugt eine Zusammenfassung ohne Namen und Adressen für den Anbieter-Support; der Provider-Bericht enthält dieselbe Tabelle. Erfasst werden nur Zeiten, in denen die App lief.</p>
+
+<h2 class="sec" id="langzeit">Langzeit-Trend</h2>
+<p>Die App verdichtet den Verlauf zu Tageswerten, die 400 Tage erhalten bleiben (die Einzelmesswerte nur 30 Tage). Die Karte „Langzeit-Trend“ zeigt Wochenwerte für Kabelfehler, Signalqualität, Ausfälle und Ausfallzeit. Der Vergleich der letzten 14 Tage mit den Wochen davor macht eine schleichende Verschlechterung über Monate sichtbar – nach etwa fünf Wochen Betrieb ist er möglich.</p>
+
+<h2 class="sec" id="ursachen">Ursache bei Geräteausfällen</h2>
+<p>Fallen mehrere Geräte hinter demselben Powerline-Adapter oder Repeater gleichzeitig aus, meldet die App eine gemeinsame Ursache („Geräte hinter X ausgefallen – X prüfen“) statt vieler Einzelmeldungen. Fallen fast alle Geräte auf einmal aus, weist sie auf Switch, Stromversorgung oder Box hin. Dasselbe erscheint in der Problemanalyse, solange die Geräte offline sind.</p>
+
 <h2 class="sec" id="updates">Updates</h2>
 <p>Die App kann auf neue Versionen prüfen. Unter <b>Einstellungen → Updates</b> tragen Sie eine <b>Quelle</b> ein: einen Ordner oder eine Netzfreigabe (z. B. auf dem NAS) eine Adresse der Form <code>github:Besitzer/Repository</code> (die Releases dieses Repositories; bei privaten Repositories zusätzlich ein <b>Zugriffstoken</b> mit Lesezugriff, das unter Einstellungen im Windows-Tresor gespeichert wird; bei installierter Version wird das Update dann ohne Assistent eingespielt) oder eine https-Adresse, in der die Dateien <code>version.json</code> und <code>FritzNetMonitor-Setup.exe</code> liegen. Beide Dateien erzeugt <code>installer\build-installer.ps1</code> im Ordner <code>installer\Output</code>.</p>
 <ul>
