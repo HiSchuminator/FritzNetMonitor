@@ -17,7 +17,8 @@ public partial class MainWindow
     {
         public override string ToString() => $"{Name} · {Size / 1e9:0.0} GB · {Rating.Label}";
     }
-    Button? _aiGo, _aiStop;
+    Button? _aiGo, _aiStop, _aiPull;
+    CancellationTokenSource? _pullCts;
     TextBlock? _aiStatus;
     CancellationTokenSource? _aiCts;
     object? _uplinkFor;
@@ -71,9 +72,11 @@ public partial class MainWindow
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         _aiGo = new Button { Content = "✨ Mit KI auswerten", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0) };
         _aiStop = new Button { Content = "Stopp", Padding = new Thickness(14, 6, 14, 6), Visibility = Visibility.Collapsed, Style = (Style)FindResource("Ghost") };
+        _aiPull = new Button { Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0), Visibility = Visibility.Collapsed, Style = (Style)FindResource("Ghost") };
+        _aiPull.Click += (_, _) => PullBest();
         _aiGo.Click += (_, _) => RunAi();
         _aiStop.Click += (_, _) => _aiCts?.Cancel();
-        bar.Children.Add(_aiGo); bar.Children.Add(_aiStop);
+        bar.Children.Add(_aiGo); bar.Children.Add(_aiPull); bar.Children.Add(_aiStop);
         p.Children.Add(bar);
         _aiOut = new TextBox
         {
@@ -108,12 +111,15 @@ public partial class MainWindow
                       ?? opts.Where(o => o.Rating.Fits).OrderByDescending(o => o.Rating.Tps).FirstOrDefault();
             var saved = opts.FirstOrDefault(o => o.Name == AppSettingsStore.Current.OllamaModel);
             _aiModel.SelectedItem = saved ?? rec ?? opts.FirstOrDefault();
-            var pull = Hardware.SuggestPull();
+            var best = Hardware.Best();
+            bool haveBest = opts.Any(o => o.Rating.Rank >= 2 && o.Size >= best.gb * 0.8e9);
             string hint = rec == null ? (opts.Count == 0 ? "" : " Keines der installierten Modelle läuft auf diesem PC gut.") : $" Empfehlung für diesen PC: {rec.Name}.";
-            double pullGb = pull.StartsWith("gemma3") ? 8.1 : pull.StartsWith("llama3.1") ? 4.9 : pull == "llama3.2:3b" ? 2.0 : 1.3;
-            if (rec == null || rec.Size < pullGb * 0.8e9) hint += $" Größeres, auf diesem PC noch gut laufendes Modell: ollama pull {pull}";
-                hint += $" Passendes Modell nachladen: ollama pull {pull}";
-            _aiStatus.Text = models.Count == 0 ? $"Ollama läuft, aber es ist kein Modell installiert. Empfehlung für diesen PC: ollama pull {pull}" : $"Verbunden mit Ollama · {models.Count} Modell(e).{hint}";
+            if (haveBest) hint += " Das bestpassende Modell ist bereits installiert.";
+            else hint += $" Bestpassendes Modell für diesen PC: {best.name} (ca. {best.gb:0.#} GB).";
+            _aiStatus.Text = models.Count == 0 ? $"Ollama läuft, aber es ist noch kein Modell installiert. Bestpassendes Modell für diesen PC: {best.name} (ca. {best.gb:0.#} GB)." : $"Verbunden mit Ollama · {models.Count} Modell(e).{hint}";
+            _aiBest = best.name; _aiBestGb = best.gb;
+            _aiPull!.Content = $"⬇ {best.name} installieren (≈ {best.gb:0.#} GB)";
+            _aiPull.Visibility = haveBest ? Visibility.Collapsed : Visibility.Visible;
             _aiGo!.IsEnabled = models.Count > 0;
         }
         catch (Exception)
@@ -121,6 +127,32 @@ public partial class MainWindow
             _aiModel.Items.Clear(); _aiGo!.IsEnabled = false;
             _aiStatus.Text = "Ollama ist unter " + Ollama.BaseUrl + " nicht erreichbar. Ollama starten (ollama.com) oder die Adresse unter Einstellungen → KI-Auswertung ändern, dann ↻ drücken.";
         }
+    }
+
+    string _aiBest = ""; double _aiBestGb;
+
+    /// <summary>Lädt das bestpassende Modell über Ollama herunter (nach Bestätigung) und wählt es danach aus.</summary>
+    async void PullBest()
+    {
+        if (_aiPull == null || _aiStatus == null || _aiStop == null || _aiGo == null || _aiBest.Length == 0) return;
+        var name = _aiBest;
+        var ask = $"Das Modell „{name}“ (ca. {_aiBestGb:0.#} GB) wird über Ollama aus dem Internet geladen und lokal gespeichert.\n\nJetzt installieren?";
+        if (MessageBox.Show(this, ask, "KI-Modell installieren", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        _aiPull.IsEnabled = false; _aiGo.IsEnabled = false; _aiStop.Visibility = Visibility.Visible;
+        _pullCts = new CancellationTokenSource(); var ct = _pullCts.Token;
+        var stopHandler = new RoutedEventHandler((_, _) => _pullCts?.Cancel());
+        _aiStop.Click += stopHandler;
+        try
+        {
+            _aiStatus.Text = $"Lade {name} … (Start)";
+            await Task.Run(() => Ollama.PullAsync(name, (s, f) => Dispatcher.BeginInvoke(() =>
+                _aiStatus.Text = $"Lade {name} … {(f != null ? $"{f * 100:0} % " : "")}{s}"), ct));
+            AppSettingsStore.Current.OllamaModel = name; AppSettingsStore.Save();
+            LoadAiModels();
+        }
+        catch (OperationCanceledException) { _aiStatus.Text = "Installation abgebrochen (bereits geladene Teile bleiben für einen späteren Versuch erhalten)."; }
+        catch (Exception ex) { _aiStatus.Text = "Installation fehlgeschlagen: " + ex.Message; }
+        finally { _aiStop.Click -= stopHandler; _aiStop.Visibility = Visibility.Collapsed; _aiPull.IsEnabled = true; _aiGo.IsEnabled = true; _pullCts = null; }
     }
 
     async void RunAi()

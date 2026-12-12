@@ -151,6 +151,27 @@ public static class Ollama
         return d.RootElement.GetProperty("models").EnumerateArray().Select(m => new OModel(m.GetProperty("name").GetString() ?? "", m.TryGetProperty("size", out var sz) ? sz.GetInt64() : 0)).Where(n => n.Name.Length > 0).ToList();
     }
 
+    /// <summary>Lädt ein Modell herunter (wie "ollama pull"). Fortschritt: Text und Anteil 0..1 (falls bekannt).</summary>
+    public static async Task PullAsync(string model, Action<string, double?> progress, CancellationToken ct)
+    {
+        var body = JsonSerializer.Serialize(new { name = model, stream = true });
+        using var req = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/api/pull") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
+        if (!resp.IsSuccessStatusCode) throw new Exception($"Ollama antwortete mit {(int)resp.StatusCode}: {(await resp.Content.ReadAsStringAsync(ct)).Trim()}");
+        using var rd = new StreamReader(await resp.Content.ReadAsStreamAsync(ct));
+        string? line;
+        while ((line = await rd.ReadLineAsync(ct)) != null)
+        {
+            if (line.Length == 0) continue;
+            using var j = JsonDocument.Parse(line);
+            var r = j.RootElement;
+            if (r.TryGetProperty("error", out var er)) throw new Exception(er.GetString());
+            string status = r.TryGetProperty("status", out var st) ? st.GetString() ?? "" : "";
+            double? frac = r.TryGetProperty("total", out var tt) && tt.ValueKind == JsonValueKind.Number && tt.GetInt64() > 0 && r.TryGetProperty("completed", out var cc) ? (double)cc.GetInt64() / tt.GetInt64() : null;
+            progress(status, frac);
+        }
+    }
+
     public static async Task ChatAsync(string model, string facts, string question, Action<string> onText, CancellationToken ct, bool brief = false)
     {
         var user = "Messdaten meines Netzwerks:\n" + facts + "\n" + (question.Trim().Length > 0 ? "Mein Problem / meine Frage: " + question.Trim() : "Bitte werte die Daten aus und nenne die wichtigsten Auffälligkeiten.");

@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using Microsoft.Win32;
 
 namespace FritzNetMonitor;
@@ -67,12 +67,18 @@ public static class Hardware
         return new("✖ sehr langsam", 0, tps, true);
     }
 
-    /// <summary>Welches noch nicht installierte Modell würde auf diesem PC gut laufen (für den Hinweis „ollama pull …“).</summary>
-    public static string SuggestPull()
+    // Kandidaten, nach Qualität aufsteigend (Download-Größe in GB, ungefähr)
+    static readonly (string name, double gb)[] Candidates =
     {
-        var hw = Current;
-        double budget = hw.GpuUsable ? hw.VramGb : Math.Min(hw.FreeRamGb, hw.RamGb * 0.5);
-        if (!hw.GpuUsable) budget = Math.Min(budget, 6);   // CPU: größere Modelle werden zu langsam
-        return budget >= 9 ? "gemma3:12b" : budget >= 5.5 ? "llama3.1:8b" : budget >= 3 ? "llama3.2:3b" : "llama3.2:1b";
+        ("llama3.2:1b", 1.3), ("llama3.2:3b", 2.0), ("gemma3:4b", 3.3), ("qwen2.5:7b", 4.7),
+        ("llama3.1:8b", 4.9), ("gemma3:12b", 8.1), ("qwen2.5:14b", 9.0), ("gemma3:27b", 17.0),
+    };
+
+    /// <summary>Bestes Modell, das auf diesem PC noch "gut" läuft (Qualität steigt mit der Größe).</summary>
+    public static (string name, double gb) Best()
+    {
+        var best = Candidates[0];
+        foreach (var c in Candidates) if (Rate((long)(c.gb * 1e9)).Rank >= 2) best = c;
+        return best;
     }
 }
