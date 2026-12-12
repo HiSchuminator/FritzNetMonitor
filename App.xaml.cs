@@ -5,6 +5,7 @@ namespace FritzNetMonitor;
 public partial class App : Application
 {
     public static bool Dark { get; private set; }
+    static System.Threading.Mutex? _mutex; static System.Threading.EventWaitHandle? _showEvt;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -16,6 +17,27 @@ public partial class App : Application
             if (e.Args.Contains("--silent")) SetupWizard.RunSilent();
             else SetupWizard.Run(e.Args.Contains("--dry"), e.Args.Contains("--fresh"));
             Shutdown(); return;
+        }
+        // Nur eine Instanz je Profil: eine zweite Instanz holt das vorhandene Fenster nach vorn und beendet sich
+        bool testRun = e.Args.Any(x => x is "--demo" or "--selftest" or "--wizard-test" or "--backup-test" or "--wol-test" or "--update-test" or "--wizard");
+        if (!testRun)
+        {
+            int pi = Array.IndexOf(e.Args, "--profile");
+            var prof = pi >= 0 && pi + 1 < e.Args.Length ? e.Args[pi + 1] : "default";
+            var safe = new string(prof.Where(char.IsLetterOrDigit).ToArray());
+            _mutex = new System.Threading.Mutex(true, "FritzNetMonitor.Instance." + safe, out bool first);
+            _showEvt = new System.Threading.EventWaitHandle(false, System.Threading.EventResetMode.AutoReset, "FritzNetMonitor.Show." + safe);
+            if (!first) { _showEvt.Set(); ShutdownMode = ShutdownMode.OnExplicitShutdown; Shutdown(); return; }
+            new System.Threading.Thread(() =>
+            {
+                while (_showEvt.WaitOne())
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        var w = MainWindow; if (w == null) return;
+                        w.Show(); if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal;
+                        w.Activate(); w.Topmost = true; w.Topmost = false; w.Focus();
+                    }));
+            }) { IsBackground = true }.Start();
         }
         base.OnStartup(e);
         int ut = Array.IndexOf(e.Args, "--update-test");

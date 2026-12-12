@@ -18,7 +18,7 @@ public static class Tray
         _icon = new System.Windows.Forms.NotifyIcon
         {
             Icon = stream != null ? new System.Drawing.Icon(stream) : System.Drawing.SystemIcons.Application,
-            Text = "FritzNetMonitor", Visible = true
+            Text = "FritzNetMonitor " + Updater.Current.ToString(3), Visible = true
         };
         void Show() { win.Show(); if (win.WindowState == System.Windows.WindowState.Minimized) win.WindowState = System.Windows.WindowState.Maximized; win.Activate(); }
         var menu = new System.Windows.Forms.ContextMenuStrip();
