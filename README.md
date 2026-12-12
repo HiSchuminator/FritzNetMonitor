@@ -1,6 +1,11 @@
 ﻿# FritzNetMonitor
 
-**Heimnetz-Überwachung für die FRITZ!Box** – Windows-App (WPF, .NET 8), getestet mit FRITZ!Box 6690 Pro Cable. Sie zeigt auf einen Blick, was im Netz los ist, warnt vor Problemen und liefert Belege, wenn der Internetanbieter schwächelt.
+**Heimnetz-Überwachung und -Steuerung für die FRITZ!Box** – als Windows-App (WPF, .NET 8) und als Android-Begleiter-App. Entwickelt und getestet mit einer FRITZ!Box 6690 Pro Cable. Sie zeigt auf einen Blick, was im Netz los ist, warnt vor Problemen, steuert Heizung und Steckdosen und liefert Belege, wenn der Internetanbieter schwächelt.
+
+| App | Zweck | Download |
+|---|---|---|
+| **Windows** | Hauptanwendung: Überwachung rund um die Uhr, Analyse, Verlauf, Steuerung | [Releases](https://github.com/HiSchuminator/FritzNetMonitor/releases/latest) (Setup, Portable) |
+| **Android** (Vorabversion) | Fernbedienung und Ansicht im Heimnetz: Übersicht, Geräte, Heizung, Steckdosen | [Android-Release](https://github.com/HiSchuminator/FritzNetMonitor/releases) (APK, `android-v…`) |
 
 ![Netzwerk-Karte (Demo-Daten)](docs/screenshot-karte.png)
 
@@ -13,6 +18,8 @@
 - **Langzeit-Trend:** Tageswerte 400 Tage, Wochenübersicht und Vorwarnung bei schleichender Verschlechterung der Leitung
 - **Ursachen statt Einzelmeldungen:** fallen mehrere Geräte hinter demselben Adapter aus, meldet die App die gemeinsame Ursache
 - **Analyse:** Problemübersicht nach festen Regeln, optionale KI-Auswertung mit lokalem Ollama, Firmware- und Sicherheitsprüfung, WLAN-Funkumgebung mit Kanalempfehlung
+- **Heizung:** Übersicht je Raum (Ist/Soll, Batterie, Fenster offen), Temperaturverlauf, Heizprofile mit „Zurück“, Boost und Lüften, Hinweise und Spartipps, Vorschlag nach Anwesenheit (nur mit Rückfrage)
+- **Smart Home mit Sicherheitsnetz:** jede Schaltaktion mit Rückfrage, geführter Smart-Home-Test mit Zurücksetzen, Treiber-Schicht für weitere FRITZ!-Produkte (experimentelle Geräte erst auf Wunsch)
 - **Benachrichtigungen** mit stillen Zeiten, Ausfall-Alarm für wichtige Geräte, Infobereich-Symbol, Mini-Widget
 
 ![Analyse mit Störungsprotokoll (Demo-Daten)](docs/screenshot-analyse.png)
@@ -40,9 +47,19 @@
 - Kennwörter im Windows-Tresor, optional mit Master-Kennwort (AES-GCM)
 - Smart-Home-Geräte (Zigbee/DECT) und Stromverbrauch mit Kostenprognose
 - Geräteverlauf (30 Tage × 24 Stunden), Sicherung und Wiederherstellung, mehrere FRITZ!Boxen mit Überblick
+- Automatische Tagessicherung (Ordner/NAS) mit Aufbewahrung und Wiederherstellung, Diagnosepaket für die Fehlersuche
 - Einrichtungsassistent, Selbsttest (auch nach App-Updates), Updates über GitHub-Releases, nur eine Instanz je Profil
 
-## Bauen
+## Android-App (Begleiter, Vorabversion)
+Kleine App, die direkt mit der FRITZ!Box im Heimnetz spricht (kein PC nötig) und den Client-Code der Windows-App mitbenutzt.
+- **Übersicht** mit Internetstatus, Geräten und Heizung
+- **Geräte** online/offline, Internetzugang per Tipp sperren oder erlauben (mit Rückfrage)
+- **Heizung:** Ist/Soll, Temperatur setzen, Heizung aus, Boost
+- **Steckdosen:** Zustand, Leistung, schalten (mit Rückfrage)
+
+Kennwort verschlüsselt im Android-Keystore, keine Cloud. Noch nicht auf Geräten getestet; Verlauf, Analyse und Hintergrund-Benachrichtigungen gibt es nur in der Windows-App. Einzelheiten und Bauanleitung: [android/README.md](android/README.md).
+
+## Bauen (Windows)
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish
 ```
