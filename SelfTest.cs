@@ -117,6 +117,17 @@ public partial class MainWindow
             foreach (var (sev, tx) in e.Advice) L($"   [{sev}] {tx}");
         });
 
+        await Step("Kabel-Trend und Geräteverlauf", async () =>
+        {
+            var days = CableTrend.Days();
+            L($"Tage mit Daten: {days.Count} (Verlauf gesamt {History.All.Count} Messpunkte)");
+            foreach (var d in days.TakeLast(8)) L($"   {d.Date:dd.MM.}: Fehler +{d.UncorrAdd}, MER min {d.MerMin:0.#}, US {d.UsMax:0.#}, Messpunkte {d.Count}");
+            foreach (var f in CableTrend.Findings()) L($"   [{f.Sev}] {f.Text}");
+            var unst = _netAll.Select(d => (d.DisplayName, ch: DeviceHistory.Changes(d.Key, 7))).Where(x => x.ch > 0).OrderByDescending(x => x.ch).Take(5);
+            L("Geräte mit Wechseln (7 Tage): " + string.Join("; ", unst.Select(x => $"{x.DisplayName} {x.ch}")));
+            await Task.CompletedTask;
+        });
+
         await Step("Hardware-Erkennung", () => { Hardware.Refresh(); L(Hardware.Current.Text); return Task.CompletedTask; });
 
         File.WriteAllText(Path.Combine(AppEnv.Dir, "selftest.txt"), sb.ToString(), new UTF8Encoding(true));

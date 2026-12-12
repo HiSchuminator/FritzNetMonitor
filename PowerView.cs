@@ -41,6 +41,75 @@ public class PowerView : ScrollViewer
         return wh / 1000;
     }
 
+    /// <summary>Kwh und erfasste Stunden im Zeitraum.</summary>
+    static (double kwh, double hours) Cover(string key, DateTime from, DateTime to)
+    {
+        double wh = 0, h = 0; Snap? prev = null;
+        foreach (var s in History.All)
+        {
+            if (s.T < from || s.T > to || s.Pw == null || !s.Pw.TryGetValue(key, out var w)) { prev = null; continue; }
+            if (prev?.Pw != null && prev.Pw.TryGetValue(key, out var pw) && s.T - prev.T <= History.MaxGap)
+            { var dt = (s.T - prev.T).TotalHours; wh += (w + pw) / 2 * dt; h += dt; }
+            prev = s;
+        }
+        return (wh / 1000, h);
+    }
+
+    /// <summary>Prognose für Monat und Jahr aus der mittleren Leistung, Grundlast (Standby) und Trend gegenüber der Vorwoche.</summary>
+    Border Forecast(List<SmartDevice> meters, double price)
+    {
+        var now = DateTime.Now; var sp = new StackPanel();
+        sp.Children.Add(new TextBlock { Text = "Prognose", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 2) });
+        var rows = meters.Select(m =>
+        {
+            var c7 = Cover(m.Key, now.AddDays(-7), now); var c30 = Cover(m.Key, now.AddDays(-30), now);
+            var c = c7.hours >= 24 ? c7 : c30;                       // lieber die letzten 7 Tage, sonst alles Verfügbare
+            double avgW = c.hours > 1 ? c.kwh * 1000 / c.hours : 0;
+            var vals = History.All.Where(s => s.T >= now.AddDays(-30) && s.Pw != null && s.Pw.ContainsKey(m.Key)).Select(s => s.Pw![m.Key]).OrderBy(x => x).ToList();
+            double baseW = vals.Count >= 20 ? vals[(int)(vals.Count * 0.1)] : 0;   // 10-%-Quantil = Grundlast
+            var prevWeek = Cover(m.Key, now.AddDays(-14), now.AddDays(-7));
+            return (m, avgW, hours: c.hours, baseW, w7: c7, prevWeek);
+        }).Where(r => r.hours > 1).ToList();
+        if (rows.Count == 0)
+        {
+            sp.Children.Add(new TextBlock { Text = "Noch zu wenig Messdaten für eine Prognose (mindestens ein paar Stunden Verlauf nötig).", Foreground = Muted });
+            return Wrap(sp);
+        }
+        double totW = rows.Sum(r => r.avgW), maxHours = rows.Max(r => r.hours);
+        double monthKwh = totW * 24 * 30.4 / 1000, yearKwh = totW * 8760 / 1000;
+        sp.Children.Add(new TextBlock { Text = $"Datenbasis: {(maxHours >= 24 ? (maxHours / 24).ToString("0.#") + " Tage" : maxHours.ToString("0") + " Stunden")} erfasst" + (maxHours < 72 ? " – die Prognose ist noch ungenau und wird mit der Zeit besser." : "."), Foreground = Muted, FontSize = 12, Margin = new Thickness(0, 0, 0, 8) });
+
+        var big = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(-4, 0, -4, 6) };
+        void K(string l, string v, string s) { var p = new StackPanel(); p.Children.Add(new TextBlock { Text = l, Foreground = Muted, FontSize = 12 }); p.Children.Add(new TextBlock { Text = v, FontSize = 20, FontWeight = FontWeights.SemiBold }); p.Children.Add(new TextBlock { Text = s, Foreground = Muted, FontSize = 12 }); big.Children.Add(new Border { Margin = new Thickness(4), Padding = new Thickness(4, 2, 4, 2), Child = p }); }
+        K("Pro Monat (≈)", $"{monthKwh:0.0} kWh", $"≈ {monthKwh * price:0.00} €");
+        K("Pro Jahr (≈)", $"{yearKwh:0} kWh", $"≈ {yearKwh * price:0} €");
+        double baseTot = rows.Sum(r => r.baseW);
+        K("Grundlast (Standby)", $"{baseTot:0.#} W", $"≈ {baseTot * 8.76 * price:0} € pro Jahr");
+        sp.Children.Add(big);
+
+        // laufender Monat
+        var som = new DateTime(now.Year, now.Month, 1); int dim = DateTime.DaysInMonth(now.Year, now.Month);
+        double sofar = rows.Sum(r => Cover(r.m.Key, som, now).kwh);
+        double restH = (som.AddMonths(1) - now).TotalHours;
+        double eom = sofar + totW * restH / 1000;
+        sp.Children.Add(new TextBlock { Text = $"Laufender Monat: bisher {sofar:0.0} kWh ({sofar * price:0.00} €), bis Monatsende voraussichtlich {eom:0.0} kWh ≈ {eom * price:0.00} €.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 3) });
+        double w7 = rows.Sum(r => r.w7.kwh), p7 = rows.Sum(r => r.prevWeek.kwh), hw7 = rows.Min(r => r.w7.hours), hp7 = rows.Min(r => r.prevWeek.hours);
+        if (hw7 >= 100 && hp7 >= 100 && p7 > 0.05)
+        {
+            double ch = (w7 / p7 - 1) * 100;
+            sp.Children.Add(new TextBlock { Text = $"Trend: Die letzten 7 Tage lagen {Math.Abs(ch):0} % {(ch >= 0 ? "über" : "unter")} der Woche davor ({w7:0.0} kWh gegenüber {p7:0.0} kWh).", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3) });
+        }
+        // teuerste Verbraucher & Standby
+        var top = rows.OrderByDescending(r => r.avgW).Take(3).Where(r => r.avgW > 0.5).ToList();
+        if (top.Count > 0 && totW > 0)
+            sp.Children.Add(new TextBlock { Text = "Größte Verbraucher: " + string.Join(", ", top.Select(r => $"{r.m.DisplayName} ({r.avgW:0.#} W Ø, ≈ {r.avgW * 8.76 * price:0} €/Jahr, {100 * r.avgW / totW:0} %)")) + ".", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3) });
+        var sb = rows.Where(r => r.baseW >= 0.5 && r.avgW > 0 && r.baseW / r.avgW >= 0.6).OrderByDescending(r => r.baseW).ToList();
+        if (sb.Count > 0)
+            sp.Children.Add(new TextBlock { Text = "Dauerlast: " + string.Join(", ", sb.Select(r => $"{r.m.DisplayName} zieht ständig mindestens {r.baseW:0.#} W (≈ {r.baseW * 8.76 * price:0} € pro Jahr)")) + ". Wer das Gerät nicht dauernd braucht, spart durch Abschalten – oder ist es ein Gerät, das ohnehin durchlaufen muss (z. B. NAS, Router).", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3), Foreground = Muted });
+        sp.Children.Add(new TextBlock { Text = "Hochrechnung aus der mittleren Leistung der erfassten Zeit; tatsächliche Werte schwanken mit der Nutzung.", Foreground = Muted, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0) });
+        return Wrap(sp);
+    }
+
     void Render()
     {
         _p.Children.Clear();
@@ -89,6 +158,7 @@ public class PowerView : ScrollViewer
         Card("Letzte 7 Tage", $"{t7:0.0} kWh", $"≈ {t7 * price:0.00} €");
         Card("Letzte 30 Tage", $"{t30:0.0} kWh", $"≈ {t30 * price:0.00} € · Hochrechnung Jahr ≈ {t30 * 12.17 * price:0} €");
         _p.Children.Add(cards);
+        _p.Children.Add(Forecast(meters, price));
 
         var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, HeadersVisibility = DataGridHeadersVisibility.Column, CanUserAddRows = false, MaxHeight = 260 };
         void Col(string h, string path, double w, string? fmt = null) =>

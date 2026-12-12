@@ -58,6 +58,7 @@ public partial class MainWindow
         p.Children.Add(new TextBlock { Text = "Automatische Auswertung nach festen Regeln (Richtwerte, keine Garantie). Die KI-Auswertung darunter erklärt die Zusammenhänge ausführlicher.", Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 6, 0, 0) });
         AnalysisPanel.Children.Add(PlainCard(p));
         AnalysisPanel.Children.Add(AiCard());
+        AddTrendCard();
         AddWlanCard();
         AddPowerlineCards();
     }

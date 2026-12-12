@@ -221,6 +221,13 @@
                                           Checked="Filter_Changed" Unchecked="Filter_Changed"/>
                                 <CheckBox x:Name="OnlyOnline" DockPanel.Dock="Right" Content="Nur online" VerticalAlignment="Center" Margin="14,0,0,0"
                                           Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                                <ComboBox x:Name="NetStatus" DockPanel.Dock="Right" Width="150" Height="34" SelectedIndex="0" Margin="14,0,0,0" VerticalContentAlignment="Center" SelectionChanged="Filter_Changed" ToolTip="Gerätefilter nach Status">
+                                    <ComboBoxItem Content="Alle Geräte"/>
+                                    <ComboBoxItem Content="Nur offline"/>
+                                    <ComboBoxItem Content="Neue Geräte"/>
+                                    <ComboBoxItem Content="Wichtige Geräte"/>
+                                    <ComboBoxItem Content="Instabil (Wechsel)"/>
+                                </ComboBox>
                                 <TextBox x:Name="NetFilter" Height="34" VerticalContentAlignment="Center" TextChanged="Filter_Changed" ToolTip="Filter: Name, Raum, IP oder MAC"/>
                             </DockPanel>
                             <TextBlock DockPanel.Dock="Bottom" Margin="2,8,0,0" Foreground="{DynamicResource Muted}" FontSize="12"
@@ -241,6 +248,7 @@
                                     <ContextMenu>
                                         <MenuItem Header="Name / Raum / Notiz bearbeiten…" Click="DeviceEdit_Click"/>
                                         <MenuItem Header="Zugangsdaten für Freigaben…" Click="DeviceCred_Click"/>
+                                        <MenuItem Header="📅 Verlauf (30 Tage) …" Click="DeviceHistory_Click"/>
                                         <MenuItem Header="⏻ Aufwecken (Wake-on-LAN) …" Click="DeviceWake_Click"/>
                                     </ContextMenu>
                                 </DataGrid.ContextMenu>

@@ -360,6 +360,7 @@ public partial class MainWindow
                 await DeviceId.ProbeAsync(d);
                 ShowDetail(_detail!.Kind == "map" && _mapRoot != null && FindNode(_mapRoot, _detail.Key) is MapNode mn ? DetailBuilder.FromMap(mn, _shareAll) : DetailBuilder.FromNet(d, _shareAll));
             }));
+            if (d.Key.Length > 0) info.Actions.Add(("📅 Verlauf (30 Tage)", () => { ShowDeviceHistory(d); return Task.CompletedTask; }));
             if (d.Mac.Length > 0)
                 info.Actions.Add(("⏻ Aufwecken (WoL)", () => { WakeDevice(d); return Task.CompletedTask; }));
             if (d.Ip.Length > 0 && !d.IsGuest)

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -52,6 +52,38 @@ public static class History
         }
         catch { }
         return l;
+    }
+
+    /// <summary>Nur Demo-Modus: erzeugt 30 Tage Beispielverlauf (Geräte-Anwesenheit, Stromwerte, Kabelwerte mit steigender Fehlerrate in den letzten Tagen).</summary>
+    public static void SeedDemo(IReadOnlyList<NetDevice> net, IReadOnlyList<SmartDevice> smart)
+    {
+        if (!AppEnv.Demo || All.Count > 200) return;
+        var seeded = new List<Snap>();
+        var rnd = new Random(7); long unc = 100000; var start = DateTime.Now.AddDays(-30); var end = All.Count > 0 ? All.Min(x => x.T) : DateTime.Now;
+        for (var t = start; t < end; t = t.AddMinutes(10))
+        {
+            var on = new List<string>(); int hour = t.Hour; int day = (int)(DateTime.Now.Date - t.Date).TotalDays;
+            for (int i = 0; i < net.Count; i++)
+            {
+                var k = net[i].Key; if (k.Length == 0) continue;
+                bool up = i % 3 == 0 ? true : i % 3 == 1 ? (hour >= 7 && hour < 23 && rnd.NextDouble() > 0.04) : (i % 2 == 0 ? rnd.NextDouble() > 0.5 : hour >= 17 && hour < 22);
+                if (up) on.Add(k);
+            }
+            foreach (var s in smart) if (s.Key.Length > 0) on.Add(s.Key);
+            bool late = day <= 3;
+            unc += (long)(rnd.NextDouble() * (late ? 70 : 6));
+            var snap = new Snap
+            {
+                T = t, On = on, Total = net.Count + smart.Count, Inet = true,
+                DsMin = -2 + rnd.NextDouble(), DsMax = 5 + rnd.NextDouble(), UsMax = 44 + (late ? 2.5 : 0) + rnd.NextDouble(),
+                Mer = (late ? 34.2 : 36.5) + rnd.NextDouble() * 0.6, Uncorr = unc, Corr = unc * 20
+            };
+            var pw = new Dictionary<string, double>();
+            foreach (var s in smart.Where(x => x.PowerW != null)) pw[s.Key] = Math.Max(0.5, s.PowerW!.Value * (0.6 + rnd.NextDouble() * 0.8) * (hour >= 7 && hour < 23 ? 1 : 0.3));
+            if (pw.Count > 0) snap.Pw = pw;
+            seeded.Add(snap);
+        }
+        All.InsertRange(0, seeded);
     }
 
     public static void Record(List<NetDevice> net, List<SmartDevice> smart, WanInfo? wan)

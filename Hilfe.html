@@ -320,6 +320,15 @@ li{margin:3px 0}
 <h2 class="sec" id="wlanumgebung">WLAN-Funkumgebung</h2>
 <p>Auf der Seite <b>Analyse</b> zeigt die Karte „WLAN-Funkumgebung“ je Frequenzband die Nachbarnetze pro Kanal (aus der letzten Messung der FRITZ!Box) und eine Kanalempfehlung. Es werden nur Kanäle und Signalstärken ausgewertet, keine Netzwerknamen. Eine neue Messung startet man in der FRITZ!Box unter WLAN → Funkkanal.</p>
 
+<h2 class="sec" id="kabeltrend">Kabel-Trend (Vorwarnung)</h2>
+<p>Auf der Seite <b>Analyse</b> zeigt die Karte „Kabel-Trend“ die Tageswerte der letzten Tage: neue nicht korrigierbare Fehler, schlechteste Signalqualität und Upstream-Pegel. Die App vergleicht die letzten Tage mit den zwei Wochen davor und meldet eine <b>Vorwarnung</b>, wenn sich die Werte schleichend verschlechtern – bevor es zu Aussetzern kommt. Warnungen erscheinen auch als Windows-Hinweis (wie andere erkannte Probleme). Für einen Vergleich braucht die App mindestens etwa eine Woche Verlauf; sie muss dafür regelmäßig laufen (Infobereich).</p>
+
+<h2 class="sec" id="geraeteverlauf">Geräteverlauf &amp; Gerätefilter</h2>
+<p>Rechtsklick auf ein Gerät in der Geräteliste → <b>Verlauf (30 Tage)</b> (auch im Detailbereich): ein Raster aus Tagen und Stunden zeigt, wann das Gerät online war, dazu Online-Anteil, typisches Muster („meist online 07–23 Uhr“) und die Zahl der Wechsel. Das Auswahlfeld neben dem Filter schränkt die Liste ein: <b>Nur offline</b>, <b>Neue Geräte</b>, <b>Wichtige Geräte</b> oder <b>Instabil</b> (6 oder mehr Wechsel in 7 Tagen).</p>
+
+<h2 class="sec" id="stromprognose">Stromkosten-Prognose</h2>
+<p>Auf der Seite <b>Stromverbrauch</b> rechnet die Karte „Prognose“ aus der mittleren Leistung der erfassten Zeit auf Monat und Jahr hoch (kWh und Euro), zeigt die voraussichtlichen Kosten des laufenden Monats, den Trend gegenüber der Vorwoche, die größten Verbraucher und die <b>Grundlast</b> (Dauerverbrauch). Mit mehr Verlaufsdaten wird die Prognose genauer; die Datenbasis steht in der Karte.</p>
+
 <h2 class="sec" id="updates">Updates</h2>
 <p>Die App kann auf neue Versionen prüfen. Unter <b>Einstellungen → Updates</b> tragen Sie eine <b>Quelle</b> ein: einen Ordner oder eine Netzfreigabe (z. B. auf dem NAS) eine Adresse der Form <code>github:Besitzer/Repository</code> (die Releases dieses Repositories; bei privaten Repositories zusätzlich ein <b>Zugriffstoken</b> mit Lesezugriff, das unter Einstellungen im Windows-Tresor gespeichert wird; bei installierter Version wird das Update dann ohne Assistent eingespielt) oder eine https-Adresse, in der die Dateien <code>version.json</code> und <code>FritzNetMonitor-Setup.exe</code> liegen. Beide Dateien erzeugt <code>installer\build-installer.ps1</code> im Ordner <code>installer\Output</code>.</p>
 <ul>

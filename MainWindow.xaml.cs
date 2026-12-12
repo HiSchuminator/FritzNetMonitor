@@ -60,7 +60,7 @@ public partial class MainWindow : Window
         var (net, smart, mesh) = DemoData.Create();
         _netAll = net; _zigAll = smart; _meshJson = mesh; _wlanEnv = WlanEnv.Demo();
         foreach (var d in _netAll) d.Smb = d.IsOnline ? true : null;
-        DemoData.Enrich(_netAll, _zigAll, out _wan);
+        DemoData.Enrich(_netAll, _zigAll, out _wan); History.SeedDemo(_netAll, _zigAll);
         FinishRefresh();
         LoginView.Visibility = Visibility.Collapsed;
         MainView.Visibility = Visibility.Visible;
@@ -396,6 +396,13 @@ public partial class MainWindow : Window
         AssignUplinks();
         IEnumerable<NetDevice> q = _netAll;
         if (OnlyOnline.IsChecked == true) q = q.Where(d => d.IsOnline);
+        switch (NetStatus.SelectedIndex)
+        {
+            case 1: q = q.Where(d => !d.IsOnline); break;
+            case 2: q = q.Where(d => d.IsNew); break;
+            case 3: q = q.Where(d => d.IsImportant); break;
+            case 4: q = q.Where(d => DeviceHistory.Changes(d.Key, 7) >= 6); break;
+        }
         var f = NetFilter.Text.Trim();
         if (f.Length > 0)
             q = q.Where(d => d.Uplink.Contains(f, StringComparison.OrdinalIgnoreCase) || d.Name.Contains(f, StringComparison.OrdinalIgnoreCase) || d.Alias.Contains(f, StringComparison.OrdinalIgnoreCase)

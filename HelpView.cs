@@ -16,7 +16,7 @@ public class HelpView : Grid
     readonly Dictionary<string, Block> _anchors = new();
     readonly Dictionary<string, string> _titles = new();
     public Action? OpenInBrowser;
-    readonly TextBox _search = new() { Height = 34, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 6) };
+    readonly TextBox _search = new() { Height = 36, FontSize = 14, Padding = new Thickness(8, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 6) };
     readonly List<(string id, string title, string cat)> _entries = new();
     Dictionary<string, string>? _sectionText;
     bool _suppress;
@@ -25,7 +25,7 @@ public class HelpView : Grid
     {
         ("Erste Schritte", new[] { "start", "fritz", "login", "ueberblick" }),
         ("Anzeigen", new[] { "karte", "raumplan", "geraete", "detail", "meta", "neu", "ident", "smart", "steuern", "internet", "verlauf", "analyse", "laufwerke", "ereignisse", "tempo", "strom" }),
-        ("Komfort", new[] { "suche", "meldungen", "widget", "export", "boxen", "design", "einstellungen", "providerbericht", "sicherung", "alleboxen", "wol", "wlanumgebung", "einrichtung", "startseite", "updates", "portabel" }),
+        ("Komfort", new[] { "suche", "meldungen", "widget", "export", "boxen", "design", "einstellungen", "providerbericht", "sicherung", "alleboxen", "wol", "wlanumgebung", "kabeltrend", "geraeteverlauf", "stromprognose", "einrichtung", "startseite", "updates", "portabel" }),
         ("Hilfe & Technik", new[] { "sicherheit", "problem", "kommando", "dateien" }),
     };
 

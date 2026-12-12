@@ -50,6 +50,7 @@ public static class Diagnose
             if (unc >= 500) f.Add(new(3, "Kabel", $"{unc:N0} neue nicht korrigierbare Fehler in 24 Stunden – deutliche Störungen auf der Leitung."));
             else if (unc > 0) f.Add(new(1, "Kabel", $"{unc:N0} neue nicht korrigierbare Fehler in 24 Stunden (gering)."));
             if (f.All(x => x.Area != "Kabel")) f.Add(new(0, "Kabel", "Pegel und Signalqualität liegen im üblichen Bereich."));
+            f.AddRange(CableTrend.Findings());
         }
 
         // ---- Geschwindigkeit ----
