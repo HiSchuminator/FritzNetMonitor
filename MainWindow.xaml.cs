@@ -28,6 +28,7 @@ public partial class MainWindow : Window
         InitPlan(); InitViews();
         GroupRoom.IsChecked = AppSettingsStore.Current.GroupByRoom; ApplyColumnVisibility();
         MapRenderer.NodeClicked += n => ShowDetail(DetailBuilder.FromMap(n, _shareAll));
+        MapRenderer.AssignRequested += n => Dispatcher.BeginInvoke(new Action(() => AssignToAdapter(n)));
         MapRenderer.Toggled += () => Dispatcher.BeginInvoke(new Action(() => RenderMap()));
         _demo = Environment.GetCommandLineArgs().Contains("--demo");
         AppEnv.Demo = _demo;

@@ -36,6 +36,8 @@ public static class MapRenderer
     public static event Action<MapNode>? NodeClicked;
     /// <summary>Wird ausgelöst, wenn die Geräte eines Adapters ein- oder ausgeklappt wurden (Karte neu zeichnen).</summary>
     public static event Action? Toggled;
+    /// <summary>Rechtsklick auf Adapter/Repeater: Geräte zuordnen.</summary>
+    public static event Action<MapNode>? AssignRequested;
 
     const int AutoCollapseAbove = 6;   // mehr angeschlossene Geräte als hier: standardmäßig eingeklappt
 
@@ -225,14 +227,14 @@ public static class MapRenderer
         if (CanToggle(n))
         {
             bool col = IsCollapsed(n);
-            var names = new List<string>(); void Collect(MapNode x) { foreach (var c in x.Children) { names.Add(c.Name); Collect(c); } }
+            var names = new List<string>(); int offl = 0; void Collect(MapNode x) { foreach (var c in x.Children) { names.Add(c.Name + (c.Online ? "" : " (offline)")); if (!c.Online) offl++; Collect(c); } }
             Collect(n);
             var pill = new Border
             {
                 CornerRadius = new CornerRadius(8), Background = col ? B("#FDE047") : B("#FEF9C3"), BorderBrush = B("#CA8A04"), BorderThickness = new Thickness(1),
                 Padding = new Thickness(6, 0, 6, 1), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 6, 4),
                 Cursor = System.Windows.Input.Cursors.Hand,
-                Child = new TextBlock { Text = (col ? "▸ " : "▾ ") + names.Count + (names.Count == 1 ? " Gerät" : " Geräte"), FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = B("#713F12") },
+                Child = new TextBlock { Text = (col ? "▸ " : "▾ ") + names.Count + (names.Count == 1 ? " Gerät" : " Geräte") + (offl > 0 ? " · " + offl + " offline" : ""), FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = B("#713F12") },
                 ToolTip = (col ? "Angeschlossene Geräte anzeigen:\n" : "Angeschlossene Geräte ausblenden:\n") + string.Join("\n", names.Take(10)) + (names.Count > 10 ? $"\n… (+{names.Count - 10})" : "")
             };
             pill.MouseLeftButtonUp += (_, e) => { e.Handled = true; Toggle(n); };
@@ -254,6 +256,13 @@ public static class MapRenderer
         };
         _origBorder[card] = card.BorderBrush;
         card.Cursor = System.Windows.Input.Cursors.Hand;
+        if (n.Kind == NodeKind.Powerline || n.Kind == NodeKind.Repeater)
+        {
+            var cm = new ContextMenu();
+            var mi = new MenuItem { Header = "Geräte diesem " + (n.Kind == NodeKind.Powerline ? "Powerline-Adapter" : "Repeater") + " zuordnen …" };
+            mi.Click += (_, _) => AssignRequested?.Invoke(n);
+            cm.Items.Add(mi); card.ContextMenu = cm;
+        }
         card.MouseLeftButtonUp += (_, e) => { Select(card); NodeClicked?.Invoke(n); e.Handled = true; };
         Canvas.SetLeft(card, n.X); Canvas.SetTop(card, n.Y);
         c.Children.Add(card);

@@ -279,6 +279,30 @@ public partial class MainWindow
         ReapplyMeta();
     }
 
+    /// <summary>Rechtsklick auf einen Powerline-Adapter/Repeater: Geräte zuordnen (auch ausgeschaltete).</summary>
+    void AssignToAdapter(MapNode adapter)
+    {
+        if (adapter.Net == null) { MessageBox.Show(this, "Dieses Gerät hat keinen eindeutigen Schlüssel – Zuordnung nicht möglich.", "Geräte zuordnen"); return; }
+        string ak = adapter.Net.Key;
+        var childKeys = adapter.Children.Where(c => c.Net != null).Select(c => c.Net!.Key).ToHashSet();
+        var devs = _netAll.Where(d => d.Key != ak && d.Key.Length > 0 && !IsAdapterDevice(d) && !d.IsGuest)
+            .Select(d => (d.Key, d.DisplayName, d.IsOnline, assigned: d.ViaKey == ak || (d.ViaKey.Length == 0 && childKeys.Contains(d.Key)))).ToList();
+        var res = AssignDialog.Show(this, adapter.Name, devs);
+        if (res == null) return;
+        foreach (var (key, on) in res)
+        {
+            var dv = _netAll.First(x => x.Key == key);
+            if (on) MetaStore.SetVia(key, ak);
+            else if (dv.ViaKey == ak) MetaStore.SetVia(key, "");
+            else if (childKeys.Contains(key)) MetaStore.SetVia(key, "-");   // war automatisch zugeordnet, soll aber direkt an der Box hängen
+        }
+        _uplinkFor = null; ReapplyMeta(); AddAnalysisRefresh();
+    }
+
+    static bool IsAdapterDevice(NetDevice d) => System.Text.RegularExpressions.Regex.IsMatch(d.Name + " " + d.Model, "powerline|repeater|fritz!box|dlan", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    void AddAnalysisRefresh() { try { RenderAnalysis(); } catch { } }
+
     void ToggleImportant(string key)
     {
         var m = MetaStore.Get(key);

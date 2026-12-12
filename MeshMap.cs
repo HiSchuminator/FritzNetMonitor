@@ -84,7 +84,7 @@ public static class MeshBuilder
         foreach (var d in net)
         {
             if (used.Contains(d)) continue;
-            if (!d.IsOnline && !showOffline) continue;
+            if (!d.IsOnline && !showOffline && !(d.ViaKey.Length > 0 && d.ViaKey != "-")) continue;   // einem Adapter zugeordnete Geräte bleiben sichtbar (z. B. NAS offline)
             root.Children.Add(new MapNode
             {
                 Id = "h" + d.Mac + d.Ip, Name = d.Name.Length > 0 ? d.Name : d.Ip, Ip = d.Ip, Mac = d.Mac,
@@ -165,7 +165,7 @@ public static class MeshBuilder
 
     static void PruneOffline(MapNode n)
     {
-        n.Children.RemoveAll(c => !c.Online && c.Children.Count == 0 &&
+        n.Children.RemoveAll(c => !c.Online && c.Children.Count == 0 && !(c.Net != null && c.Net.ViaKey.Length > 0 && c.Net.ViaKey != "-") &&
             (c.Kind == NodeKind.Client || c.Kind == NodeKind.Powerline || c.Kind == NodeKind.Repeater));   // Zigbee/DECT bleiben sichtbar (Problemanzeige)
         foreach (var c in n.Children) PruneOffline(c);
     }

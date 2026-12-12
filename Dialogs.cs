@@ -163,3 +163,31 @@ public static class SettingsDialog
         onChanged();
     }
 }
+
+
+/// <summary>Auswahl, welche Geräte an einem Powerline-Adapter/Repeater hängen (auch ausgeschaltete wie ein NAS).</summary>
+public static class AssignDialog
+{
+    /// <summary>Gibt je Gerät-Schlüssel an, ob es an den Adapter gehört; null bei Abbruch.</summary>
+    public static Dictionary<string, bool>? Show(Window owner, string adapterName, List<(string key, string name, bool online, bool assigned)> devices)
+    {
+        var w = Dlg.Base(owner, "Geräte zuordnen", 460);
+        var list = new StackPanel();
+        var boxes = new List<(string key, CheckBox cb)>();
+        foreach (var dv in devices.OrderByDescending(x => x.assigned).ThenBy(x => x.name, StringComparer.OrdinalIgnoreCase))
+        {
+            var cb = new CheckBox { Content = dv.name + (dv.online ? "" : "  (offline)"), IsChecked = dv.assigned, Margin = new Thickness(0, 2, 0, 2) };
+            list.Children.Add(cb); boxes.Add((dv.key, cb));
+        }
+        var p = new StackPanel { Margin = new Thickness(18) };
+        p.Children.Add(new TextBlock { Text = "Geräte an „" + adapterName + "“", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
+        p.Children.Add(new TextBlock { Text = "Markieren Sie die Geräte, die an der LAN-Buchse dieses Geräts hängen. Das gilt auch, wenn sie gerade ausgeschaltet sind – sie erscheinen dann grau auf der Karte.", TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Gray, Margin = new Thickness(0, 0, 0, 8) });
+        p.Children.Add(new ScrollViewer { Content = list, MaxHeight = 340, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        var b = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 14, 0, 0) };
+        var ok = Dlg.Btn("Speichern", def: true); ok.Click += (_, _) => w.DialogResult = true;
+        b.Children.Add(Dlg.Btn("Abbrechen", cancel: true)); b.Children.Add(ok); p.Children.Add(b);
+        w.Content = p;
+        if (w.ShowDialog() != true) return null;
+        return boxes.ToDictionary(x => x.key, x => x.cb.IsChecked == true);
+    }
+}
