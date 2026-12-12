@@ -361,11 +361,12 @@ public partial class MainWindow : Window
 
     void ApplyNetFilter()
     {
+        AssignUplinks();
         IEnumerable<NetDevice> q = _netAll;
         if (OnlyOnline.IsChecked == true) q = q.Where(d => d.IsOnline);
         var f = NetFilter.Text.Trim();
         if (f.Length > 0)
-            q = q.Where(d => d.Name.Contains(f, StringComparison.OrdinalIgnoreCase) || d.Alias.Contains(f, StringComparison.OrdinalIgnoreCase)
+            q = q.Where(d => d.Uplink.Contains(f, StringComparison.OrdinalIgnoreCase) || d.Name.Contains(f, StringComparison.OrdinalIgnoreCase) || d.Alias.Contains(f, StringComparison.OrdinalIgnoreCase)
                           || d.Room.Contains(f, StringComparison.OrdinalIgnoreCase)
                           || d.Ip.Contains(f) || d.Mac.Contains(f, StringComparison.OrdinalIgnoreCase));
         var list = q.ToList();

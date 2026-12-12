@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -26,6 +26,7 @@ public partial class MainWindow
     {
         if (!IsLoaded) return;
         AnalysisPanel.Children.Clear();
+        AddProblemCards();
 
         // ---------- WLAN ----------
         var wl = _netAll.Where(d => d.IsOnline && d.Signal != null).OrderBy(d => d.Signal).ToList();

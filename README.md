@@ -11,7 +11,7 @@ Windows-App (WPF, .NET 8) zur Überwachung des Heimnetzes einer FRITZ!Box (getes
 - Gerät identifizieren (Hersteller, offene Dienste, Namenshinweise)
 - Smart Home (Zigbee/DECT) inkl. Steckdose/Heizkörper schalten (mit Rückfrage)
 - Internet- und Kabelstatus (DOCSIS) mit Verlauf der Signalwerte, Geräte-Verlauf
-- Analyse: WLAN-Auswertung, Sicherheitsüberblick
+- Analyse: automatische Problemübersicht, optionale KI-Auswertung über lokales Ollama, Powerline-Adapter mit angeschlossenen Geräten (Spalte „Angeschlossen an“), WLAN-Auswertung, Sicherheitsüberblick
 - Windows-Benachrichtigungen (ruhiger, Stille Zeiten), Infobereich mit Schnellzugriff und Gastzugang
 - Schwebendes Mini-Widget, wöchentlicher HTML-Bericht, mehrere FRITZ!Boxen (Profile)
 - Integrierte Hilfe mit Suche (F1), globale Schnellsuche (Strg+K)

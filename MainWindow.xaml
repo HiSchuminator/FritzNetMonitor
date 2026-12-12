@@ -246,11 +246,12 @@
                                 </DataGrid.ContextMenu>
                                 <DataGrid.Columns>
                                     <DataGridTemplateColumn Header="Status" Width="100" CellTemplate="{StaticResource PillCell}"/>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="240"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="220"/>
                                     <DataGridTextColumn Header="Raum" Binding="{Binding Room}" Width="110"/>
                                     <DataGridTextColumn Header="IP-Adresse" Binding="{Binding Ip}" Width="120"/>
                                     <DataGridTextColumn Header="MAC" Binding="{Binding Mac}" Width="140"/>
                                     <DataGridTextColumn Header="Verbindung" Binding="{Binding Detail}" Width="170"/>
+                                    <DataGridTextColumn Header="Angeschlossen an" Binding="{Binding Uplink}" Width="230"/>
                                     <DataGridTextColumn Header="WLAN-Signal" Binding="{Binding SignalText}" Width="110"/>
                                     <DataGridTextColumn Header="Band" Binding="{Binding Band}" Width="85"/>
                                     <DataGridTextColumn Header="Dateifreigabe (SMB)" Binding="{Binding SmbText}" Width="175"/>
@@ -270,7 +271,7 @@
                             <DataGrid x:Name="ZigGrid" SelectionChanged="ZigGrid_SelectionChanged">
                                 <DataGrid.Columns>
                                     <DataGridTemplateColumn Header="Status" Width="150" CellTemplate="{StaticResource PillCell}"/>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="240"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="220"/>
                                     <DataGridTextColumn Header="Raum" Binding="{Binding Room}" Width="110"/>
                                     <DataGridTextColumn Header="Funk" Binding="{Binding Radio}" Width="130"/>
                                     <DataGridTextColumn Header="Typ" Binding="{Binding Type}" Width="160"/>

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 
 namespace FritzNetMonitor;
@@ -109,6 +109,8 @@ public class AppSettings
     public bool UpdateCheck { get; set; } = true;
     public string UpdateSource { get; set; } = "";        // Ordner/Freigabe mit version.json + FritzNetMonitor-Setup.exe, oder https-Adresse einer version.json
     public DateTime LastUpdateCheck { get; set; }
+    public string OllamaUrl { get; set; } = "http://localhost:11434";   // KI-Auswertung der Analyse (lokal)
+    public string OllamaModel { get; set; } = "";
 }
 
 public static class AppSettingsStore

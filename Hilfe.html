@@ -39,7 +39,7 @@ li{margin:3px 0}
   <h2>Funktionen</h2>
   <a href="#karte">Netzwerk-Karte</a><a href="#raumplan">Raumplan</a><a href="#geraete">Netzwerkgeräte</a><a href="#detail">Detailfenster</a><a href="#meta">Eigene Namen &amp; Räume</a>
   <a href="#neu">Neue Geräte</a><a href="#ident">Gerät identifizieren</a><a href="#smart">Smart Home / Zigbee</a><a href="#steuern">Schalten &amp; Steuern</a>
-  <a href="#internet">Internet &amp; Kabel</a><a href="#verlauf">Verlauf</a><a href="#analyse">Analyse (WLAN, Sicherheit)</a><a href="#laufwerke">Laufwerke &amp; Freigaben</a>
+  <a href="#internet">Internet &amp; Kabel</a><a href="#verlauf">Verlauf</a><a href="#analyse">Analyse (Probleme, KI, Powerline, WLAN, Sicherheit)</a><a href="#laufwerke">Laufwerke &amp; Freigaben</a>
   <h2>Komfort</h2>
   <a href="#ereignisse">Ereignisse</a><a href="#tempo">Geschwindigkeitstest</a><a href="#strom">Stromverbrauch</a><a href="#suche">Suche</a><a href="#design">Design</a><a href="#updates">Updates</a><a href="#meldungen">Meldungen &amp; Infobereich</a><a href="#widget">Widget</a><a href="#export">Export &amp; Bericht</a><a href="#boxen">Mehrere Boxen</a><a href="#einstellungen">Einstellungen</a>
   <h2>Hilfe</h2>
@@ -227,7 +227,7 @@ li{margin:3px 0}
 <li><b>Einstellungen → Verlauf löschen</b> entfernt alle gespeicherten Daten.</li>
 </ul>
 
-<h2 class="sec" id="analyse">Analyse: WLAN und Sicherheit</h2>
+<h2 class="sec" id="analyse">Analyse: Probleme, KI, Powerline, WLAN, Sicherheit</h2>
 <h3>WLAN-Auswertung</h3>
 <p>Listet die Geräte, die direkt an der FRITZ!Box funken, nach Signalstärke (schwächste zuerst) mit Band, Datenrate und Bewertung:</p>
 <ul>
@@ -235,6 +235,18 @@ li{margin:3px 0}
 <li><b>2,4 GHz trotz gutem Signal:</b> Das Gerät wäre auf 5 GHz ggf. schneller.</li>
 </ul>
 <div class="tip">Gemessen wird, wie stark die FRITZ!Box das Gerät empfängt. Geräte an Repeatern erscheinen hier nicht, weil die Box deren Signal nicht meldet.</div>
+<h3>Problemanalyse (automatisch)</h3>
+<p>Oben auf der Seite fasst die App zusammen, was auffällt – sortiert nach Schwere (✖ Problem, ⚠ Warnung, ℹ Hinweis, ✔ in Ordnung). Berücksichtigt werden Internet-Ausfälle der letzten 7 Tage, Kabelpegel und Signalqualität (inkl. Zuwachs der Fehler in 24 Stunden), der letzte Geschwindigkeitstest, schwaches WLAN, Geräte, die oft offline gehen, und Smart-Home-Geräte. Die Schwellen sind Richtwerte.</p>
+<h3 id="ki">KI-Auswertung mit Ollama</h3>
+<p>Darunter kann ein lokal laufendes <b>Ollama</b> (ollama.com) die Messwerte ausführlicher erklären: Kurzfazit, wahrscheinliche Ursachen, nächste Schritte. Optional beschreiben Sie das Problem in eigenen Worten (z. B. „Videocalls ruckeln abends“).</p>
+<ul>
+<li><b>Einrichtung:</b> Ollama installieren und ein Modell laden (z. B. <code>ollama pull llama3.2</code>). Die App findet es unter <code>http://localhost:11434</code>; die Adresse steht unter <b>Einstellungen → KI-Auswertung</b>. Mit ↻ wird die Modellliste neu geladen.</li>
+<li><b>Datenschutz:</b> Gesendet werden nur Messwerte und Gerätenamen/Räume, keine MAC-Adressen und keine öffentliche IP – und nur beim Klick auf <b>Mit KI auswerten</b>. Läuft Ollama auf einem anderen Rechner, weist die App darauf hin.</li>
+<li><b>Qualität:</b> Größere Modelle antworten besser, brauchen aber mehr Zeit und Speicher. Die KI kann irren – Aussagen mit den Messwerten der Problemanalyse abgleichen.</li>
+</ul>
+<h3 id="powerline">Powerline-Adapter und angeschlossene Geräte</h3>
+<p>Unter der Problemanalyse steht je Powerline-Adapter eine Karte: Status, Verbindung zur Box bzw. zum Nachbar-Adapter, Verbindungsqualität (falls gemeldet) und die <b>direkt angeschlossenen Geräte</b>. In der <b>Geräteliste</b> zeigt die Spalte <b>Angeschlossen an</b>, woran jedes Gerät hängt (leer = direkt an der Box); das Filterfeld sucht auch danach, z. B. „Garage“.</p>
+<div class="tip">Die Zuordnung kommt aus dem Mesh der FRITZ!Box. Bei Adaptern anderer Hersteller (z. B. devolo) kann die Box die Geräte dahinter oft nicht zuordnen – sie erscheinen dann als normale LAN-Geräte.</div>
 <h3>Sicherheitsüberblick</h3>
 <p>Neue unbestätigte Geräte, Geräte im Gastnetz, gesperrter Internetzugang, gemeldete Firmware-Updates, Anzahl zufälliger MAC-Adressen und Geräte mit offenem Fernzugriff (SSH, Telnet, Remotedesktop – nur sichtbar nach einer Prüfung). <b>Alle Online-Geräte prüfen</b> startet die Prüfung für alle Online-Geräte nacheinander (4 gleichzeitig).</p>
 

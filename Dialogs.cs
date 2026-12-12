@@ -98,6 +98,7 @@ public static class SettingsDialog
         var updSrc = new TextBox { Text = s.UpdateSource, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(22, 0, 0, 4), ToolTip = "Ordner/Netzfreigabe oder https-Adresse, in der version.json und FritzNetMonitor-Setup.exe liegen" };
         var updBtn = Dlg.Btn("Jetzt prüfen"); updBtn.Margin = new Thickness(22, 0, 0, 0); updBtn.HorizontalAlignment = HorizontalAlignment.Left;
         updBtn.Click += (_, _) => { s.UpdateSource = updSrc.Text.Trim(); AppSettingsStore.Save(); w.DialogResult = false; checkUpdate?.Invoke(); };
+        var ollama = new TextBox { Text = s.OllamaUrl, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(0, 0, 0, 4), ToolTip = "Adresse des Ollama-Servers. Standard: http://localhost:11434 (dieser PC)" };
         var p = new StackPanel { Margin = new Thickness(18) };
         p.Children.Add(new TextBlock { Text = "Einstellungen", FontWeight = FontWeights.SemiBold, FontSize = 16, Margin = new Thickness(0, 0, 0, 8) });
         p.Children.Add(auto); p.Children.Add(tray);
@@ -108,6 +109,9 @@ public static class SettingsDialog
         p.Children.Add(confirm); p.Children.Add(quiet); p.Children.Add(quietRow);
         p.Children.Add(new TextBlock { Text = "Bericht", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
         p.Children.Add(rep); p.Children.Add(repDir);
+        p.Children.Add(new TextBlock { Text = "KI-Auswertung (Ollama)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        p.Children.Add(ollama);
+        p.Children.Add(new TextBlock { Text = "Es werden nur Messwerte und Gerätenamen gesendet (keine MAC-Adressen, keine öffentliche IP), nur auf Knopfdruck. Bei einer Adresse außerhalb dieses PCs verlassen diese Angaben den Rechner.", TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.Gray, FontSize = 11, Margin = new Thickness(0, 0, 0, 2) });
         p.Children.Add(new TextBlock { Text = "Updates", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
         p.Children.Add(updOn); p.Children.Add(updSrc); p.Children.Add(updBtn);
         p.Children.Add(new TextBlock { Text = "Daten", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6) });
@@ -123,6 +127,7 @@ public static class SettingsDialog
         w.SizeToContent = SizeToContent.Height; w.MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height * 0.92);
         if (w.ShowDialog() != true) return;
         s.Theme = theme.SelectedIndex == 1 ? "light" : theme.SelectedIndex == 2 ? "dark" : "auto";
+        s.OllamaUrl = ollama.Text.Trim();
         s.UpdateCheck = updOn.IsChecked == true; s.UpdateSource = updSrc.Text.Trim();
         s.Autostart = auto.IsChecked == true; s.CloseToTray = tray.IsChecked == true;
         s.NotifyOffline = nOff.IsChecked == true; s.NotifyNew = nNew.IsChecked == true;
