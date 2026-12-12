@@ -100,6 +100,7 @@ li{margin:3px 0}
 <li><b>Karte anklicken:</b> öffnet das Detailfenster; die Karte wird hervorgehoben.</li>
 <li><b>Zoom:</b> Tasten <b>−</b> / <b>+</b>, <kbd>Strg</kbd> + Mausrad, <b>Einpassen</b> passt alles ins Fenster.</li>
 <li><b>Offline-Geräte</b>: Häkchen blendet nicht verbundene Geräte ein.</li>
+<li><b>Powerline-Adapter und Repeater:</b> Geräte, die daran hängen, stehen dahinter. Die gelbe Markierung („▾ 3 Geräte · 1 offline“) klappt sie ein und aus. <b>Rechtsklick → Geräte zuordnen …</b> legt fest, was am Adapter hängt – auch für ausgeschaltete Geräte wie ein NAS (Näheres unter Analyse).</li>
 <li><b>Orange Umrandung</b> = neues, noch nicht bestätigtes Gerät. <b>Grauer Punkt</b> = offline, <b>gelber Punkt</b> = Warnung (z. B. Batterie schwach), <b>grüner Punkt</b> = in Ordnung.</li>
 <li>Lange Namen werden umbrochen und nie mit „…“ abgeschnitten.</li>
 </ul>
@@ -367,8 +368,8 @@ li{margin:3px 0}
 <h2 class="sec" id="sicherheit">Sicherheit &amp; Datenschutz</h2>
 <ul>
 <li>Die App kommuniziert mit Ihrer <b>FRITZ!Box im lokalen Netz</b> (Port 80 und 49000). Für Netzwerkdaten, Karte, Smart Home und Internetstatus ist <b>keine Internetverbindung nötig</b>.</li>
-<li>Einziger Aufruf ins Internet: die Herstellersuche beim Identifizieren (nur die Herstellerkennung, auf Knopfdruck).</li>
-<li>Kennwörter liegen im Windows-Tresor, optional zusätzlich mit Master-Kennwort verschlüsselt. Sie werden nie im Klartext gespeichert oder angezeigt.</li>
+<li>Ins Internet geht die App nur auf Ihre Veranlassung: Herstellersuche beim Identifizieren (nur die Herstellerkennung), Geschwindigkeitstest (Cloudflare, nur Testdaten) und – wenn Sie eine https-Adresse eintragen – die Update-Prüfung. Die KI-Auswertung spricht nur mit der eingetragenen Ollama-Adresse (Standard: dieser PC).</li>
+<li>Kennwörter liegen im Windows-Tresor, optional zusätzlich mit Master-Kennwort verschlüsselt. Sie werden nie im Klartext gespeichert oder angezeigt. In der portablen Version liegen sie ausschließlich mit Master-Kennwort verschlüsselt neben der EXE.</li>
 <li>Namen, Räume, Notizen, Verlauf und Einstellungen liegen lokal im Ordner <code>%AppData%\FritzNetMonitor</code>.</li>
 <li>Schalt-Aktionen (Steckdose, Heizung, Internet sperren, Gastzugang, WoL) werden vor der Ausführung bestätigt.</li>
 <li>Geräteprüfungen (Ports) nur im eigenen Netz verwenden.</li>
@@ -396,6 +397,10 @@ li{margin:3px 0}
 <tr><td><code>--tray</code></td><td>Startet ohne Fenster im Infobereich (so startet der Autostart).</td></tr>
 <tr><td><code>--profile NAME</code></td><td>Startet mit dem Datenprofil einer weiteren FRITZ!Box.</td></tr>
 <tr><td><code>--demo</code></td><td>Beispieldaten, ohne Verbindung zur FRITZ!Box (nichts wird gespeichert). Zum Ausprobieren.</td></tr>
+<tr><td><code>--portable</code></td><td>Portabler Modus (wie eine Datei <code>portable.txt</code> neben der EXE): Daten liegen im Ordner <code>Daten</code> daneben.</td></tr>
+<tr><td><code>--tab NAME</code></td><td>Öffnet eine bestimmte Seite, z. B. <code>MapTab</code>, <code>NetTab</code>, <code>AnalysisTab</code> (überstimmt die Startseite).</td></tr>
+<tr><td><code>--dark</code></td><td>Erzwingt das dunkle Design für diesen Start.</td></tr>
+<tr><td><code>--dump-mesh</code></td><td>Schreibt zur Fehlersuche <code>mesh-debug.json</code> und <code>devices-debug.json</code> in den Datenordner (enthalten Gerätenamen und MAC-Adressen; danach löschen).</td></tr>
 <tr><td><code>--demo --png Datei.png</code></td><td>Rendert die Demo-Karte in ein Bild und beendet die App.</td></tr>
 </table>
 
@@ -403,16 +408,17 @@ li{margin:3px 0}
 <table>
 <tr><th>Datei</th><th>Inhalt</th></tr>
 <tr><td><code>%AppData%\FritzNetMonitor\settings.json</code></td><td>Adresse, Benutzer, Master-Kennwort-Prüfwerte, Benutzernamen für Freigaben (keine Kennwörter)</td></tr>
-<tr><td><code>meta.json</code></td><td>Eigene Namen, Räume, Notizen, „bekannt“, „wichtig“</td></tr>
+<tr><td><code>meta.json</code></td><td>Eigene Namen, Räume, Notizen, „bekannt“, „wichtig“, Zuordnung zu Adaptern („Angeschlossen an“)</td></tr>
 <tr><td><code>plan.json</code>, <code>plans\</code></td><td>Raumpläne: Bilder, Geräte-Positionen, Maßstab, Messpunkte</td></tr>
 <tr><td><code>events.jsonl</code>, <code>speed.jsonl</code></td><td>Störungsprotokoll (90 Tage), Ergebnisse der Geschwindigkeitstests</td></tr>
 <tr><td><code>history.jsonl</code></td><td>Verlauf (30 Tage)</td></tr>
-<tr><td><code>appsettings.json</code></td><td>Einstellungen der App (Meldungen, Autostart, Widget-Position)</td></tr>
+<tr><td><code>appsettings.json</code></td><td>Einstellungen der App (Meldungen, Design, Startseite, Box-Name, Ollama, Karten-Auswahl, Widget-Position)</td></tr>
 <tr><td><code>vendors.json</code></td><td>Zwischenspeicher der Hersteller-Suche</td></tr>
 <tr><td><code>profiles\NAME\</code></td><td>Dieselben Dateien für weitere FRITZ!Boxen</td></tr>
 <tr><td>Windows-Tresor</td><td>Alle Kennwörter (Einträge „FritzNetMonitor …“)</td></tr>
+<tr><td><code>Daten\</code> neben der EXE</td><td>Portabler Modus: alle obigen Dateien; Kennwörter in <code>secrets.json</code> (nur mit Master-Kennwort verschlüsselt)</td></tr>
 </table>
-<p style="margin-top:40px;color:#6B7280">FritzNetMonitor · Hilfe · erstellt für die Version mit Verlauf, Analyse, Widget und Mehrfach-Box-Unterstützung.</p>
+<p style="margin-top:40px;color:#6B7280">FritzNetMonitor · Hilfe · Version 1.3.0</p>
 </main>
 </div>
 </body>
