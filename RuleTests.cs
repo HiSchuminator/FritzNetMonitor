@@ -285,6 +285,26 @@ public static class RuleTests
         T("Treiber: Sensor hat keinen Treiber", !Products.HasDriver(Sd(Cap.TempSensor)) && Products.HasDriver(Sd(Cap.Switch, sw: true)));
         T("Treiber: Standard ist ausgeschaltet (Sicherheit)", !new AppSettings().ExperimentalControl);
 
+        // ---------- Heizkosten / Handy-Alarm
+        T("Regler-XML: 254 = dauerhaft an (28 °C), 253 = aus", Hkr.Parse(System.Xml.Linq.XElement.Parse("<hkr><tsoll>254</tsoll></hkr>")).Soll == 28 && Hkr.Parse(System.Xml.Linq.XElement.Parse("<hkr><tsoll>253</tsoll></hkr>")).Soll == null);
+        var hcMap = new Dictionary<string, string> { ["a"] = "Bad", ["b"] = "Büro" };
+        var hcFrom = new DateTime(2026, 12, 1, 0, 0, 0);
+        var hcSnaps = new List<Snap>();
+        for (int k = 0; k <= 288; k++) hcSnaps.Add(new Snap { T = hcFrom.AddMinutes(5 * k), On = new(), Th = new() { ["a"] = new[] { 21.0, 23.0 }, ["b"] = new[] { 18.0, 17.0 } } });
+        var hcr = HeatCost.Shares(hcSnaps, hcMap, hcFrom, hcFrom.AddDays(2));
+        T("Heizkosten: Gradstunden (Soll 23 → 8 K, Soll 17 → 2 K) × 24 h", hcr.Count == 2 && Math.Abs(hcr[0].DegreeHours - 8 * 24) < 0.01 && Math.Abs(hcr[1].DegreeHours - 2 * 24) < 0.01);
+        T("Heizkosten: Anteile 80 % / 20 %, größter zuerst", hcr[0].Name == "Bad" && Math.Abs(hcr[0].Share - 0.8) < 0.001 && Math.Abs(hcr[1].Share - 0.2) < 0.001);
+        T("Heizkosten: Heizung aus (Soll −1) zählt nicht", HeatCost.Shares(new[] { new Snap { T = hcFrom, On = new(), Th = new() { ["a"] = new[] { 20.0, -1.0 } } }, new Snap { T = hcFrom.AddHours(1), On = new(), Th = new() { ["a"] = new[] { 20.0, -1.0 } } } }, hcMap, hcFrom, hcFrom.AddDays(1)).All(r => r.Share == 0));
+        T("Heizkosten: Lücken über MaxGap werden nicht mitgezählt", HeatCost.Shares(new[] { new Snap { T = hcFrom, On = new(), Th = new() { ["a"] = new[] { 20.0, 22.0 } } }, new Snap { T = hcFrom.AddHours(5), On = new(), Th = new() { ["a"] = new[] { 20.0, 22.0 } } } }, hcMap, hcFrom, hcFrom.AddDays(1)).Count == 0);
+        T("Handy-Alarm: Thema und Server werden geprüft", PhoneAlert.Valid("https://ntfy.sh", "fnm-abcdefgh") && !PhoneAlert.Valid("https://ntfy.sh", "kurz") && !PhoneAlert.Valid("ftp://x", "fnm-abcdefgh") && !PhoneAlert.Valid("ntfy.sh", "fnm-abcdefgh") && !PhoneAlert.Valid("https://ntfy.sh", "fnm abcdefgh"));
+        var rt = PhoneAlert.RandomTopic();
+        T("Handy-Alarm: zufälliges Thema ist gültig und verschieden", PhoneAlert.Valid("https://ntfy.sh", rt) && rt != PhoneAlert.RandomTopic() && rt.Length >= 20);
+        var pj = System.Text.Json.JsonDocument.Parse(PhoneAlert.Payload("fnm-abcdefgh", "Internet weg", "Größe: ü", true)).RootElement;
+        T("Handy-Alarm: JSON mit Umlauten und Priorität", pj.GetProperty("topic").GetString() == "fnm-abcdefgh" && pj.GetProperty("message").GetString() == "Größe: ü" && pj.GetProperty("priority").GetInt32() == 4);
+        var rn = new DateTime(2026, 12, 12, 10, 0, 0);
+        T("Handy-Alarm: gleiche Meldung nicht doppelt innerhalb 30 s", PhoneAlert.RateOk("x1", rn) && !PhoneAlert.RateOk("x1", rn.AddSeconds(10)) && PhoneAlert.RateOk("x1", rn.AddSeconds(40)));
+        T("Handy-Alarm: standardmäßig aus", !new AppSettings().PhoneAlerts);
+
         // ---------- Diagnosepaket
         T("Diagnose: MAC-Adressen maskiert", !DiagPack.Mask("Gerät AA:BB:CC:DD:EE:FF online").Contains("AA:BB:CC") && DiagPack.Mask("AA:BB:CC:DD:EE:FF").EndsWith("EE:FF"));
         var red = DiagPack.Redact("{\"UpdateToken\": \"geheim123\", \"Provider\": \"X\", \"MasterPassword\":\"abc\"}");

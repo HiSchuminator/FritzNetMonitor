@@ -31,6 +31,25 @@ public partial class MainWindow
             return Task.CompletedTask;
         });
 
+        await Step("Heizung / Smart Home (nur lesend)", async () =>
+        {
+            var th = _zigAll.Where(d => d.HasThermostat).ToList();
+            L($"Smart-Home-Geräte {_zigAll.Count}, Heizkörperregler {th.Count}, schaltbar {_zigAll.Count(d => d.HasSwitch)}");
+            foreach (var g in _zigAll.GroupBy(d => Caps.Text(d.Caps).Length > 0 ? Caps.Text(d.Caps) : "(keine Fähigkeit erkannt)")) L($"   Fähigkeiten „{g.Key}“: {g.Count()}");
+            foreach (var d in th)
+                L($"   Regler: erreichbar {d.IsPresent}, Ist {(d.TIst?.ToString("0.0") ?? "–")}, Soll {(d.TSoll?.ToString("0.0") ?? "aus")}, Komfort {(d.Komfort?.ToString("0.0") ?? "–")}, Absenk {(d.Absenk?.ToString("0.0") ?? "–")}, Fenster offen {d.WindowOpen}, Boost {d.Boost}, nächster Wechsel {(d.NextChange?.ToString("ddd HH:mm") ?? "–")} auf {(d.NextTemp?.ToString("0.0") ?? "–")}, Batterie {(d.Battery.Length > 0 ? d.Battery : "–")}");
+            if (_client != null)
+            {
+                var xml = await _client.AhaCommandAsync("", "getdevicelistinfos");
+                var doc = System.Xml.Linq.XDocument.Parse(xml);
+                var hk = doc.Descendants("hkr").FirstOrDefault();
+                if (hk != null) L("   Elemente im <hkr>: " + string.Join(", ", hk.Elements().Select(e => e.Name.LocalName)));
+                var other = doc.Descendants("device").SelectMany(x => x.Elements()).Select(e => e.Name.LocalName).Distinct().OrderBy(x => x);
+                L("   Alle Elemente der Geräteliste: " + string.Join(", ", other));
+                L("   Anwesenheits-Geräte gewählt: " + AppSettingsStore.Current.PresenceKeys.Count + ", Zustand: " + (AppSettingsStore.Current.PresenceState.Length > 0 ? AppSettingsStore.Current.PresenceState : "unklar"));
+            }
+        });
+
         await Step("Mesh / Powerline", () =>
         {
             L(_meshJson == null ? "Keine Mesh-Daten erhalten." : $"Mesh-JSON erhalten ({_meshJson.Length} Zeichen).");

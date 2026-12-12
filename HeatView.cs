@@ -207,6 +207,9 @@ public class HeatView : ScrollViewer
             _p.Children.Add(Card(rp));
         }
 
+        // ---- Energie und Kosten
+        _p.Children.Add(Card(CostPanel(devs)));
+
         // ---- Verlauf
         var vp = new StackPanel();
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
@@ -223,6 +226,38 @@ public class HeatView : ScrollViewer
         }
         _p.Children.Add(Card(vp));
         _p.Children.Add(new TextBlock { Text = "Der Heizplan (Zeitschaltung) selbst lässt sich über die Schnittstellen der FRITZ!Box nicht ändern, nur in der Box: Heimnetz → Smart Home → Gerät → Heizplan. Die App zeigt Komfort-/Absenktemperatur und den nächsten Wechsel und kann Boost, Lüften sowie Komfort-/Absenktemperatur setzen (Schaltfläche ⋯).", Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 0, 0, 0) });
+    }
+
+    StackPanel CostPanel(List<SmartDevice> devs)
+    {
+        var s = AppSettingsStore.Current; var now = DateTime.Now;
+        var sp = new StackPanel();
+        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 4) };
+        var box = new TextBox { Width = 80, Text = s.HeatCostPerMonth > 0 ? s.HeatCostPerMonth.ToString("0.##") : "", Padding = new Thickness(6, 3, 6, 3), VerticalContentAlignment = VerticalAlignment.Center };
+        box.LostFocus += (_, _) =>
+        {
+            var v = double.TryParse(box.Text.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var x) && x >= 0 ? x : 0;
+            if (v != s.HeatCostPerMonth) { s.HeatCostPerMonth = v; AppSettingsStore.Save(); Render(); }
+        };
+        var inp = new StackPanel { Orientation = Orientation.Horizontal }; inp.Children.Add(new TextBlock { Text = "Heizkosten pro Monat (€): ", Foreground = Muted, VerticalAlignment = VerticalAlignment.Center }); inp.Children.Add(box);
+        DockPanel.SetDock(inp, Dock.Right); head.Children.Add(inp);
+        head.Children.Add(new TextBlock { Text = "Energie und Kosten (letzte 30 Tage)", FontWeight = FontWeights.SemiBold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center });
+        sp.Children.Add(head);
+        var map = devs.ToDictionary(d => d.Key, d => d.Room.Length > 0 ? d.Room : d.DisplayName);
+        var rooms = HeatCost.Shares(History.All, map, now.AddDays(-30), now);
+        double price = s.PricePerKwh, kwh = _smart.Where(d => d.PowerW != null).Sum(d => PowerView.Kwh(d.Key, now.AddDays(-30), now));
+        var lines = new List<string>();
+        if (kwh > 0) lines.Add($"Strom der Steckdosen: {kwh:0.0} kWh ≈ {kwh * price:0.00} €");
+        if (rooms.Count == 0 || rooms.Sum(r => r.DegreeHours) <= 0) lines.Add("Für die Heizung liegen noch zu wenig Messwerte vor (der Verlauf wird ab dieser Version aufgezeichnet).");
+        else
+        {
+            foreach (var r in rooms.Where(r => r.Share > 0))
+                lines.Add($"{r.Name}: {r.Share * 100:0} % des Heizaufwands (Ø Soll {r.AvgSoll:0.#} °C)" + (s.HeatCostPerMonth > 0 ? $" ≈ {r.Share * s.HeatCostPerMonth:0.00} € pro Monat" : ""));
+            if (s.HeatCostPerMonth > 0 && kwh > 0) lines.Add($"Zusammen (Heizung + Steckdosen): ≈ {s.HeatCostPerMonth + kwh * price:0.00} € pro Monat");
+        }
+        foreach (var l in lines) sp.Children.Add(new TextBlock { Text = "• " + l, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 2) });
+        sp.Children.Add(new TextBlock { Text = "Die Regler messen keinen Verbrauch. Der Heizaufwand wird aus Soll-Temperatur und Zeit geschätzt (Grundtemperatur 15 °C) und auf den eingetragenen Monatsbetrag verteilt, den Sie z. B. aus Ihrer Abschlagszahlung kennen. Das ist eine Schätzung, keine Abrechnung.", Foreground = Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+        return sp;
     }
 
     UIElement Chart(string key, DateTime from)

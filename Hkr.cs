@@ -8,7 +8,7 @@ public record HkrData(double? Ist, double? Soll, double? Komfort, double? Absenk
 public static class Hkr
 {
     // AHA: Temperaturen in 0,5-°C-Schritten; 253 = aus, 254 = an (Dauerheizen)
-    static double? T(string? v) => int.TryParse(v, out var x) && x is >= 16 and <= 56 ? x / 2.0 : null;
+    static double? T(string? v) => int.TryParse(v, out var x) ? (x is >= 16 and <= 56 ? x / 2.0 : x == 254 ? 28.0 : null) : null;   // 253 = aus (null), 254 = dauerhaft an (≈ 28 °C)
 
     public static HkrData Parse(XElement hkr)
     {

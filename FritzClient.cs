@@ -420,7 +420,7 @@ public class FritzClient : IDisposable
     {
         if (_sid.Length == 0) _sid = await LoginAsync();
         var q = string.Concat(args.Select(a => $"&{a.Key}={Uri.EscapeDataString(a.Value)}"));
-        return await _http.GetStringAsync($"http://{_host}/webservices/homeautoswitch.lua?ain={Uri.EscapeDataString(ain)}&switchcmd={cmd}{q}&sid={_sid}");
+        return await _http.GetStringAsync($"http://{_host}/webservices/homeautoswitch.lua?{(ain.Length > 0 ? "ain=" + Uri.EscapeDataString(ain) + "&" : "")}switchcmd={cmd}{q}&sid={_sid}");
     }
 
     public Task SetSimpleOnOffAsync(string ain, bool on) => AhaCommandAsync(ain, "setsimpleonoff", ("onoff", on ? "1" : "0"));

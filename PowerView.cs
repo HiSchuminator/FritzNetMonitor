@@ -28,7 +28,7 @@ public class PowerView : ScrollViewer
     public void Update(List<SmartDevice> smart) { _smart = smart; Render(); }
 
     /// <summary>kWh im Zeitraum: Leistungsmittel zwischen zwei Messpunkten × Zeit (Lücken der App werden nicht mitgerechnet).</summary>
-    static double Kwh(string key, DateTime from, DateTime to)
+    internal static double Kwh(string key, DateTime from, DateTime to)
     {
         double wh = 0; Snap? prev = null;
         foreach (var s in History.All)

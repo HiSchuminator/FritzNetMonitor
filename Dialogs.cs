@@ -192,6 +192,28 @@ public static class SettingsDialog
         var expc = new CheckBox { Content = "Erweiterte Smart-Home-Steuerung (Lampen, Dimmer, Rollläden – noch nicht an echten Geräten geprüft)", IsChecked = AppSettingsStore.Current.ExperimentalControl, Margin = new Thickness(0, 12, 0, 0) };
         expc.Click += (_, _) => { AppSettingsStore.Current.ExperimentalControl = expc.IsChecked == true; AppSettingsStore.Save(); };
         p.Children.Add(expc);
+        var ph = AppSettingsStore.Current;
+        var php = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var phc = new CheckBox { Content = "Warnungen zusätzlich aufs Handy senden (ntfy)", IsChecked = ph.PhoneAlerts };
+        php.Children.Add(phc);
+        php.Children.Add(new TextBlock { Text = "Installieren Sie die App „ntfy“ auf dem Handy und abonnieren Sie dort dasselbe Thema. Wer das Thema kennt, kann mitlesen – nehmen Sie deshalb das zufällige Thema oder einen eigenen Server. Gesendet werden Warntexte mit Gerätenamen.", TextWrapping = TextWrapping.Wrap, FontSize = 12, Foreground = (System.Windows.Media.Brush)Application.Current.FindResource("Muted"), Margin = new Thickness(0, 4, 0, 6) });
+        var phs = new TextBox { Text = ph.NtfyServer, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(0, 0, 0, 4), ToolTip = "Server, z. B. https://ntfy.sh" };
+        var pht = new TextBox { Text = ph.NtfyTopic, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(0, 0, 0, 4), ToolTip = "Thema (mindestens 8 Zeichen: Buchstaben, Ziffern, - und _)" };
+        php.Children.Add(phs); php.Children.Add(pht);
+        void SavePh() { ph.PhoneAlerts = phc.IsChecked == true; ph.NtfyServer = phs.Text.Trim(); ph.NtfyTopic = pht.Text.Trim(); AppSettingsStore.Save(); }
+        phc.Click += (_, _) => { if (phc.IsChecked == true && !PhoneAlert.Valid(phs.Text.Trim(), pht.Text.Trim())) { MessageBox.Show(w, "Bitte zuerst Server und Thema eintragen (Thema: mindestens 8 Zeichen)."); phc.IsChecked = false; } SavePh(); };
+        phs.LostFocus += (_, _) => SavePh(); pht.LostFocus += (_, _) => SavePh();
+        var phr = new StackPanel { Orientation = Orientation.Horizontal };
+        var phg = Dlg.Btn("Zufälliges Thema"); phg.Margin = new Thickness(0); phg.Style = (Style)Application.Current.FindResource("Ghost"); phg.Click += (_, _) => { pht.Text = PhoneAlert.RandomTopic(); SavePh(); };
+        var pht2 = Dlg.Btn("Testnachricht"); pht2.Style = (Style)Application.Current.FindResource("Ghost");
+        pht2.Click += async (_, _) =>
+        {
+            if (!PhoneAlert.Valid(phs.Text.Trim(), pht.Text.Trim())) { MessageBox.Show(w, "Bitte zuerst Server und Thema eintragen."); return; }
+            var err = await PhoneAlert.SendAsync(phs.Text.Trim(), pht.Text.Trim(), "FritzNetMonitor", "Testnachricht – die Verbindung funktioniert.", false);
+            MessageBox.Show(w, err == null ? "Gesendet. Sie sollte gleich in der ntfy-App erscheinen." : "Das Senden ist fehlgeschlagen: " + err);
+        };
+        phr.Children.Add(phg); phr.Children.Add(pht2); php.Children.Add(phr);
+        p.Children.Add(php);
         p.Children.Add(new TextBlock { Text = "Daten", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6) });
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         var known = Dlg.Btn("Alle als bekannt markieren"); known.Margin = new Thickness(0); known.Click += (_, _) => { markAllKnown(); MessageBox.Show(w, "Alle Geräte sind jetzt als bekannt markiert."); };

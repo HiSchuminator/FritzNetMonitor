@@ -54,6 +54,7 @@ public static class Tray
     public static void Notify(string title, string text, bool warn = false)
     {
         _icon?.ShowBalloonTip(8000, title, text, warn ? System.Windows.Forms.ToolTipIcon.Warning : System.Windows.Forms.ToolTipIcon.Info);
+        if (warn) PhoneAlert.Send(title, text, true);
     }
 
     public static void Dispose() { if (_icon != null) { _icon.Visible = false; _icon.Dispose(); _icon = null; } }
