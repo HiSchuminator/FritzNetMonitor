@@ -78,6 +78,7 @@ public class HeatView : ScrollViewer
     public Action<SmartDevice, string>? HeatAction;
     public Action? PickPresence, TestRequested, FullTestRequested, ApplySuggestion, DismissSuggestion;
     public Func<(string Profile, string Text)?>? Suggestion;
+    public Func<List<(string Ain, string Text)>>? WindowHints; public Action<string>? WindowApply, WindowDismiss;
     static Brush B(string h) => (Brush)new BrushConverter().ConvertFromString(h)!;
     static Brush Muted => (Brush)Application.Current.FindResource("Muted");
 
@@ -155,6 +156,17 @@ public class HeatView : ScrollViewer
             r2.Children.Add(Btn("Anwenden …", () => ApplySuggestion?.Invoke())); r2.Children.Add(Btn("Verwerfen", () => DismissSuggestion?.Invoke()));
             sp2.Children.Add(r2);
             _p.Children.Add(Card(sp2));
+        }
+
+        // ---- Fenster-offen-Verdacht
+        foreach (var (wain, wtext) in WindowHints?.Invoke() ?? new())
+        {
+            var wp = new StackPanel();
+            wp.Children.Add(new TextBlock { Text = "Fenster offen?", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
+            wp.Children.Add(new TextBlock { Text = wtext, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+            var wr = new StackPanel { Orientation = Orientation.Horizontal };
+            wr.Children.Add(Btn("Lüften starten …", () => WindowApply?.Invoke(wain))); wr.Children.Add(Btn("Verwerfen", () => WindowDismiss?.Invoke(wain)));
+            wp.Children.Add(wr); _p.Children.Add(Card(wp));
         }
 
         // ---- Hinweise
@@ -320,6 +332,7 @@ public partial class MainWindow
         _heat.UndoRequested = UndoHeatProfile;
         _heat.HeatAction = HeatAction; _heat.PickPresence = PickPresenceDevices; _heat.TestRequested = SmartHomeTest; _heat.FullTestRequested = FullHeatTest;
         _heat.Suggestion = () => _presenceSuggestion;
+        _heat.WindowHints = () => _windowHints.Select(kv => (kv.Key, kv.Value.Text)).ToList(); _heat.WindowApply = WindowHintApply; _heat.WindowDismiss = WindowHintDismiss;
         _heat.ApplySuggestion = () => { var s = _presenceSuggestion; _presenceSuggestion = null; if (s != null) ApplyHeatProfile(s.Value.Profile, ""); UpdateHeat(); };
         _heat.DismissSuggestion = () => { _presenceSuggestion = null; UpdateHeat(); };
         HeatHost.Content = _heat;
@@ -330,6 +343,7 @@ public partial class MainWindow
         bool any = _zigAll.Any(d => d.HasThermostat);
         NavHeat.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
         CheckPresence();
+        CheckWindowHints();
         _heat?.Update(_zigAll);
     }
 

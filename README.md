@@ -5,7 +5,7 @@
 | App | Zweck | Download |
 |---|---|---|
 | **Windows** | Hauptanwendung: Überwachung rund um die Uhr, Analyse, Verlauf, Steuerung | [Releases](https://github.com/HiSchuminator/FritzNetMonitor/releases/latest) (Setup, Portable) |
-| **Android** (Vorabversion) | Fernbedienung und Ansicht im Heimnetz: Übersicht, Geräte, Heizung, Steckdosen | [Android-Release](https://github.com/HiSchuminator/FritzNetMonitor/releases) (APK, `android-v…`) |
+| **Android** (Vorabversion) | Fernbedienung und Ansicht im Heimnetz: Übersicht, Geräte, Heizung, Steckdosen, Verlauf mit Warnungen | [Android-Release](https://github.com/HiSchuminator/FritzNetMonitor/releases) (APK, `android-v…`) |
 
 ![Netzwerk-Karte (Demo-Daten)](docs/screenshot-karte.png)
 
@@ -56,8 +56,9 @@ Kleine App, die direkt mit der FRITZ!Box im Heimnetz spricht (kein PC nötig) un
 - **Geräte** online/offline, Internetzugang per Tipp sperren oder erlauben (mit Rückfrage)
 - **Heizung:** Ist/Soll, Temperatur setzen, Heizung aus, Boost
 - **Steckdosen:** Zustand, Leistung, schalten (mit Rückfrage)
+- **Verlauf:** Diagramme der letzten 24 Stunden (Internet, Geräte online, Heizung) und optionale Warnungen im Hintergrund (Internet getrennt, neues Gerät, Regler ausgefallen/Batterie schwach)
 
-Kennwort verschlüsselt im Android-Keystore, keine Cloud. Noch nicht auf Geräten getestet; Verlauf, Analyse und Hintergrund-Benachrichtigungen gibt es nur in der Windows-App. Einzelheiten und Bauanleitung: [android/README.md](android/README.md).
+Kennwort verschlüsselt im Android-Keystore, keine Cloud. Analyse, Störungsprotokoll und Heizprofile gibt es nur in der Windows-App. Einzelheiten und Bauanleitung: [android/README.md](android/README.md).
 
 ## Bauen (Windows)
 ```powershell

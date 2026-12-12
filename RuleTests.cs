@@ -305,6 +305,20 @@ public static class RuleTests
         T("Handy-Alarm: gleiche Meldung nicht doppelt innerhalb 30 s", PhoneAlert.RateOk("x1", rn) && !PhoneAlert.RateOk("x1", rn.AddSeconds(10)) && PhoneAlert.RateOk("x1", rn.AddSeconds(40)));
         T("Handy-Alarm: standardmäßig aus", !new AppSettings().PhoneAlerts);
 
+        // ---------- Fenster-offen-Erkennung
+        var wn = new DateTime(2026, 12, 12, 9, 0, 0);
+        List<Snap> Ws(params double[] ist) => ist.Select((v, i) => new Snap { T = wn.AddMinutes(-5 * (ist.Length - 1 - i)), On = new(), Th = new() { ["k"] = new[] { v, 21.0 } } }).ToList();
+        var wh = WindowDetect.Check(Ws(21.0, 20.8, 19.9, 19.1), "k", wn, 21, false, false);
+        T("Fenster: Abfall 21 → 19,1 °C in 15 min wird erkannt", wh != null && wh.From == 21.0 && wh.To == 19.1 && wh.Minutes == 15);
+        T("Fenster: langsamer Abfall (0,5 °C) wird nicht erkannt", WindowDetect.Check(Ws(21.0, 20.9, 20.7, 20.5), "k", wn, 21, false, false) == null);
+        T("Fenster: Regler meldet Fenster/Boost schon selbst → kein Hinweis", WindowDetect.Check(Ws(21.0, 20.2, 19.5, 19.0), "k", wn, 21, true, false) == null && WindowDetect.Check(Ws(21.0, 20.2, 19.5, 19.0), "k", wn, 21, false, true) == null);
+        T("Fenster: Heizung aus (Soll < 15) → kein Hinweis", WindowDetect.Check(Ws(21.0, 20.2, 19.5, 19.0), "k", wn, null, false, false) == null && WindowDetect.Check(Ws(21.0, 20.2, 19.5, 19.0), "k", wn, 8, false, false) == null);
+        var wlow = Ws(21.0, 20.2, 19.5, 19.0); wlow[2].Th!["k"][1] = 17;
+        T("Fenster: Soll wurde abgesenkt → gewollte Abkühlung, kein Hinweis", WindowDetect.Check(wlow, "k", wn, 21, false, false) == null);
+        T("Fenster: Messung wieder steigend → kein Hinweis", WindowDetect.Check(Ws(21.0, 19.5, 19.2, 20.0), "k", wn, 21, false, false) == null);
+        T("Fenster: zu wenige Messpunkte → kein Hinweis", WindowDetect.Check(Ws(21.0, 19.0), "k", wn, 21, false, false) == null);
+        T("Fenster: veraltete Messung (App war nicht aktiv) → kein Hinweis", WindowDetect.Check(Ws(21.0, 20.0, 19.0, 18.5), "k", wn.AddMinutes(30), 21, false, false) == null);
+
         // ---------- WLAN-Optimierung
         NetDevice W(string n, int sig, string band, bool guest = false) => new() { Name = n, IsOnline = true, Signal = sig, Band = band, Ssid = "Box", IsGuest = guest, Mac = "AA:00:00:00:00:" + (n.GetHashCode() & 0xFF).ToString("X2") };
         var wo1 = WlanOpt.Analyze(null, new[] { W("a", 80, "5 GHz"), W("b", 70, "2,4 GHz") });

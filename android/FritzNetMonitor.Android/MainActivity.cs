@@ -29,6 +29,7 @@ public class MainActivity : Activity
         FritzClient.HandlerFactory = c => new SocketsHttpHandler { Credentials = c };
         Window!.SetStatusBarColor(Bg); Window.DecorView.SystemUiVisibility = (StatusBarVisibility)SystemUiFlags.LightStatusBar;
         Build();
+        if (Watch.Enabled(this)) Watch.Schedule(this, true);
         if (SecureStore.Get(this, "pw").Length == 0) ShowLogin(); else Connect();
     }
 
@@ -47,9 +48,9 @@ public class MainActivity : Activity
         var sv = new ScrollView(this); _content = new LinearLayout(this) { Orientation = Orientation.Vertical }; _content.SetPadding(Dp(12), Dp(4), Dp(12), Dp(12));
         sv.AddView(_content); root.AddView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
         _nav = new LinearLayout(this) { Orientation = Orientation.Horizontal }; _nav.SetBackgroundColor(Card); _nav.SetPadding(0, Dp(6), 0, Dp(10));
-        foreach (var (id, label) in new[] { ("home", "Übersicht"), ("devices", "Geräte"), ("heat", "Heizung"), ("plugs", "Steckdosen") })
+        foreach (var (id, label) in new[] { ("home", "Übersicht"), ("devices", "Geräte"), ("heat", "Heizung"), ("plugs", "Steckdosen"), ("history", "Verlauf") })
         {
-            var t = Tv(label, 13, Muted, false); t.Gravity = GravityFlags.Center; t.Tag = id; t.SetPadding(0, Dp(10), 0, Dp(10));
+            var t = Tv(label, 12, Muted, false); t.Gravity = GravityFlags.Center; t.Tag = id; t.SetPadding(0, Dp(10), 0, Dp(10));
             t.Click += (_, _) => { _page = id; Render(); };
             _nav.AddView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         }
@@ -123,6 +124,7 @@ public class MainActivity : Activity
             _net = await _client.GetNetworkDevicesAsync();
             try { _smart = await _client.GetSmartDevicesAsync(); } catch (Exception ex) { _smart = new(); AppEnv.Log("Smart Home: " + ex.Message); }
             try { _wan = await _client.GetWanAsync(); } catch (Exception ex) { _wan = null; AppEnv.Log("WAN: " + ex.Message); }
+            try { Hist.Record(this, _net, _smart, _wan); } catch (Exception ex) { AppEnv.Log("Verlauf: " + ex.Message); }
             _loaded = DateTime.Now; _status.Text = "Stand: " + _loaded.ToString("HH:mm:ss");
         }
         catch (Exception ex) { _status.Text = "Keine Verbindung: " + ex.Message; }
@@ -142,7 +144,7 @@ public class MainActivity : Activity
         for (int i = 0; i < _nav.ChildCount; i++) { var t = (TextView)_nav.GetChildAt(i)!; bool on = (string?)t.Tag == _page; t.SetTextColor(on ? Accent : Muted); t.SetTypeface(on ? Typeface.DefaultBold : Typeface.Default, on ? TypefaceStyle.Bold : TypefaceStyle.Normal); }
         _content.RemoveAllViews();
         if (_client == null) { var c = NewCard(); c.AddView(Tv("Noch nicht verbunden. Tippen Sie auf ⚙, um die FRITZ!Box einzutragen.", 14, Ink, false)); return; }
-        switch (_page) { case "devices": Devices(); break; case "heat": Heat(); break; case "plugs": Plugs(); break; default: Home(); break; }
+        switch (_page) { case "devices": Devices(); break; case "heat": Heat(); break; case "plugs": Plugs(); break; case "history": HistoryPage(); break; default: Home(); break; }
     }
 
     static string Rate(long? bps) => bps == null ? "–" : bps >= 1_000_000 ? $"{bps / 1_000_000.0:0.#} Mbit/s" : $"{bps / 1000.0:0} kbit/s";
@@ -220,6 +222,48 @@ public class MainActivity : Activity
                 if (!double.TryParse(e.Text!.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var t) || t < 8 || t > 28) { Toast("Bitte einen Wert zwischen 8 und 28 °C eingeben."); return; }
                 _ = Act($"Soll auf {t:0.#} °C gesetzt", c => c.SetThermostatAsync(d.Ain, t));
             })!.SetNegativeButton("Abbrechen", (_, _) => { })!.Show();
+    }
+
+    // ---------- Verlauf und Warnungen ----------
+    void HistoryPage()
+    {
+        var wc = NewCard(); wc.AddView(Tv("Warnungen im Hintergrund", 16, Ink, true));
+        wc.AddView(Tv("Etwa alle 15 Minuten prüft das Handy im Heimnetz, ob das Internet getrennt ist, ein neues Gerät auftaucht oder ein Heizkörperregler ausfällt, und meldet es als Benachrichtigung. Außerhalb des Heimnetzes passiert nichts. Android kann die Prüfung bei Energiesparmodus verzögern.", 12, Muted, false));
+        var sw = new Switch(this) { Text = "Warnungen einschalten", Checked = Watch.Enabled(this) }; sw.SetPadding(0, Dp(8), 0, Dp(4));
+        sw.CheckedChange += (_, e) =>
+        {
+            if (e.IsChecked && global::Android.OS.Build.VERSION.SdkInt >= BuildVersionCodes.Tiramisu && CheckSelfPermission("android.permission.POST_NOTIFICATIONS") != global::Android.Content.PM.Permission.Granted)
+                RequestPermissions(new[] { "android.permission.POST_NOTIFICATIONS" }, 7);
+            Watch.SetEnabled(this, e.IsChecked);
+        };
+        wc.AddView(sw);
+        var last = Watch.LastRun(this);
+        wc.AddView(Tv(last == null ? "Noch keine Hintergrundprüfung." : "Letzte Prüfung: " + last.Value.ToString("dd.MM. HH:mm"), 12, Muted, false));
+        var row0 = new LinearLayout(this) { Orientation = Orientation.Horizontal }; row0.SetPadding(0, Dp(8), 0, 0);
+        row0.AddView(Btn("Jetzt prüfen", async () =>
+        {
+            Toast("Prüfe …"); var a = await Watch.RunAsync(this, true);
+            Toast(a.Count == 0 ? "Keine Auffälligkeiten (oder Box nicht erreichbar)." : a.Count + " Meldung(en)"); Render();
+        }));
+        wc.AddView(row0);
+
+        var pts = Hist.Load(this, TimeSpan.FromHours(24)); var now = DateTime.Now; var from = now.AddHours(-24);
+        if (pts.Count < 2) { NewCard().AddView(Tv("Der Verlauf füllt sich bei jeder Aktualisierung der App und, wenn die Warnungen an sind, alle 15 Minuten im Hintergrund.", 13, Muted, false)); return; }
+        void Chart(string title, string note, string unit, IEnumerable<ChartView.Series> s, double? min = null, double? max = null)
+        {
+            var c = NewCard(); c.AddView(Tv(title, 15, Ink, true)); if (note.Length > 0) c.AddView(Tv(note, 12, Muted, false));
+            var cv = new ChartView(this); cv.Set(from, now, unit, s, min, max); c.AddView(cv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
+        }
+        var down = pts.Where(p => p.Down != null).Select(p => (p.T, p.Down!.Value * 8 / 1_000_000.0)).ToList();
+        var outs = pts.Where(p => p.Inet == false).ToList();
+        Chart("Internet (letzte 24 Stunden)", outs.Count == 0 ? "Keine Ausfälle erkannt." : $"{outs.Count} Messpunkt(e) ohne Internet, zuletzt {outs[^1].T:dd.MM. HH:mm}.", "Mbit/s", new[] { new ChartView.Series("Download Mbit/s", Accent, down) }, 0);
+        Chart("Geräte online", "", "", new[] { new ChartView.Series("Geräte online", Good, pts.Select(p => (p.T, (double)p.Online)).ToList(), true) }, 0);
+        foreach (var name in pts.SelectMany(p => p.Th.Select(t => t.Name)).Distinct())
+        {
+            var ist = pts.Select(p => (p, t: p.Th.FirstOrDefault(x => x.Name == name))).Where(x => x.t.Name != null).Select(x => (x.p.T, x.t.Ist)).ToList();
+            var soll = pts.Select(p => (p, t: p.Th.FirstOrDefault(x => x.Name == name))).Where(x => x.t.Name != null && x.t.Soll > 0).Select(x => (x.p.T, x.t.Soll)).ToList();
+            Chart("Heizung · " + name, "Ist und Soll in °C", "°C", new[] { new ChartView.Series("Ist", Accent, ist), new ChartView.Series("Soll", Warn, soll, true) });
+        }
     }
 
     void Plugs()
