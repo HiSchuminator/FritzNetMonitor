@@ -305,6 +305,19 @@ public static class RuleTests
         T("Handy-Alarm: gleiche Meldung nicht doppelt innerhalb 30 s", PhoneAlert.RateOk("x1", rn) && !PhoneAlert.RateOk("x1", rn.AddSeconds(10)) && PhoneAlert.RateOk("x1", rn.AddSeconds(40)));
         T("Handy-Alarm: standardmäßig aus", !new AppSettings().PhoneAlerts);
 
+        // ---------- WLAN-Optimierung
+        NetDevice W(string n, int sig, string band, bool guest = false) => new() { Name = n, IsOnline = true, Signal = sig, Band = band, Ssid = "Box", IsGuest = guest, Mac = "AA:00:00:00:00:" + (n.GetHashCode() & 0xFF).ToString("X2") };
+        var wo1 = WlanOpt.Analyze(null, new[] { W("a", 80, "5 GHz"), W("b", 70, "2,4 GHz") });
+        T("WLAN-Opt: alles gut → eine Entwarnung", wo1.Count == 1 && wo1[0].Sev == 0);
+        var wo2 = WlanOpt.Analyze(null, new[] { W("a", 20, "2,4 GHz"), W("b", 35, "5 GHz"), W("c", 90, "5 GHz") });
+        T("WLAN-Opt: schwache Geräte genannt, schwächstes zuerst", wo2[0].Sev == 2 && wo2[0].Devices.Count == 2 && wo2[0].Devices[0].StartsWith("a"));
+        T("WLAN-Opt: Gastgeräte und Offline-Geräte zählen nicht", WlanOpt.Analyze(null, new[] { W("g", 10, "2,4 GHz", true), new NetDevice { Name = "o", IsOnline = false, Signal = 10, Ssid = "Box" } }).Count == 0);
+        var many = Enumerable.Range(0, 9).Select(i => W("m" + i, 80, "2,4 GHz")).Append(W("f", 80, "5 GHz"));
+        T("WLAN-Opt: viele Geräte auf 2,4 GHz → Hinweis", WlanOpt.Analyze(null, many).Any(x => x.Title.Contains("teilen sich 2,4 GHz")));
+        var envBs = new WlanEnv { BandSteering = false, Bands = { new WlanBand { Id = "24ghz", Label = "2,4 GHz", OwnChannel = 6 }, new WlanBand { Id = "5ghz", Label = "5 GHz", OwnChannel = 36 } } };
+        T("WLAN-Opt: Bandsteuerung aus → Hinweis", WlanOpt.Analyze(envBs, new[] { W("a", 80, "2,4 GHz"), W("b", 80, "2,4 GHz"), W("c", 80, "5 GHz") }).Any(x => x.Title.Contains("Bandsteuerung")));
+        T("WLAN-Opt: Handlungsbedarf steht vor Hinweisen", wo2.Select(x => x.Sev).SequenceEqual(wo2.Select(x => x.Sev).OrderByDescending(x => x)));
+
         // ---------- Diagnosepaket
         T("Diagnose: MAC-Adressen maskiert", !DiagPack.Mask("Gerät AA:BB:CC:DD:EE:FF online").Contains("AA:BB:CC") && DiagPack.Mask("AA:BB:CC:DD:EE:FF").EndsWith("EE:FF"));
         var red = DiagPack.Redact("{\"UpdateToken\": \"geheim123\", \"Provider\": \"X\", \"MasterPassword\":\"abc\"}");

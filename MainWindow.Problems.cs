@@ -64,6 +64,7 @@ public partial class MainWindow
         AddTrendCard();
         AddLongTermCard();
         AddWlanCard();
+        AddWlanOptCard();
         AddPowerlineCards();
     }
 

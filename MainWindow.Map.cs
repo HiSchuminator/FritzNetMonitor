@@ -121,6 +121,7 @@ public partial class MainWindow
             _tick.Start();
             await RefreshAsync();
             if (Environment.GetCommandLineArgs().Contains("--selftest")) await SelfTestAsync();
+            if (Environment.GetCommandLineArgs().Contains("--heat-write-test")) await HeatWriteTestAsync();
         }
         catch (Exception ex)
         {

@@ -317,6 +317,8 @@ li{margin:3px 0}
 <h2 class="sec" id="wol">Gerät aufwecken (Wake-on-LAN)</h2>
 <p>Rechtsklick auf ein ausgeschaltetes Gerät (z. B. das NAS) in der Netzwerk-Karte oder in der Geräteliste → <b>Aufwecken (Wake-on-LAN)</b>; ebenso im Detailbereich des Geräts. Das Signal wird über alle aktiven Netzwerkkarten des PCs gesendet. Nach Rückfrage sendet die App das Signal und meldet, sobald das Gerät online ist. Das Gerät muss Wake-on-LAN im BIOS/in der Netzwerkkarte aktiviert haben.</p>
 
+<h2 class="sec" id="wlanopt">WLAN-Optimierung</h2>
+<p>Unter der Karte „WLAN-Funkumgebung“ zeigt die Karte „WLAN-Optimierung“ konkrete Vorschläge: Geräte mit schwachem Signal (unter 40 %), viele Geräte auf dem langsameren 2,4-GHz-Band, ausgeschaltete Bandsteuerung und stark belegte Kanäle. Die Vorschläge sind Richtwerte; die App ändert nichts an der FRITZ!Box.</p>
 <h2 class="sec" id="wlanumgebung">WLAN-Funkumgebung</h2>
 <p>Auf der Seite <b>Analyse</b> zeigt die Karte „WLAN-Funkumgebung“ je Frequenzband die Nachbarnetze pro Kanal (aus der letzten Messung der FRITZ!Box) und eine Kanalempfehlung. Es werden nur Kanäle und Signalstärken ausgewertet, keine Netzwerknamen. Eine neue Messung startet man in der FRITZ!Box unter WLAN → Funkkanal.</p>
 
@@ -385,6 +387,7 @@ li{margin:3px 0}
 <li><b>Energie und Kosten</b>: Strom der Steckdosen der letzten 30 Tage und – wenn Sie den Monatsbetrag Ihrer Heizkosten eintragen – eine geschätzte Verteilung auf die Räume. Die Regler messen keinen Verbrauch; die Verteilung beruht auf Soll-Temperatur und Zeit (Grundtemperatur 15 °C) und ist eine Schätzung.</li>
 <li>Heizpläne (Zeitschaltung) lassen sich über die Schnittstellen der FRITZ!Box nicht ändern; das geht nur in der Box selbst. Die App zeigt Komfort-/Absenktemperatur und den nächsten Wechsel.</li>
 <li><b>Anwesenheit</b>: Wählen Sie unter <b>Anwesenheits-Geräte wählen …</b> Handys (am besten mit fester MAC-Adresse). Sind alle 60 Minuten offline, schlägt die App das Profil „Abwesend“ vor, kommt eines zurück, „Komfort“. Es wird nie automatisch geschaltet; der Vorschlag erscheint auf der Heizungsseite und als Hinweis im Tray.</li>
+<li><b>Vollständiger Schreibtest</b>: prüft nach Rückfrage am ersten erreichbaren Regler nacheinander Soll-Temperatur, Heizung aus, Boost, Lüften und ein Heizprofil samt „Zurück“ über die Box und stellt am Ende den alten Zustand wieder her (Dauer etwa 1 Minute).</li>
 <li><b>Smart-Home-Test</b>: schaltet einen gewählten Regler oder eine Steckdose kurz um, prüft den Zustand über die Box und stellt den alten Zustand wieder her. Das Ergebnis steht im Ereignisprotokoll.</li>
 </ul>
 

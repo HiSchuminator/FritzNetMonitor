@@ -50,6 +50,12 @@ public partial class MainWindow
             }
         });
 
+        await Step("WLAN-Optimierung", () =>
+        {
+            foreach (var tp in WlanOpt.Analyze(_wlanEnv, _netAll)) L($"   [{tp.Sev}] {tp.Title} ({tp.Devices.Count} Gerät(e))");
+            return Task.CompletedTask;
+        });
+
         await Step("Mesh / Powerline", () =>
         {
             L(_meshJson == null ? "Keine Mesh-Daten erhalten." : $"Mesh-JSON erhalten ({_meshJson.Length} Zeichen).");

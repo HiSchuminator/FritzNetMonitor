@@ -76,7 +76,7 @@ public class HeatView : ScrollViewer
     public Action<string>? ProfileEditRequested;
     public Action? UndoRequested;
     public Action<SmartDevice, string>? HeatAction;
-    public Action? PickPresence, TestRequested, ApplySuggestion, DismissSuggestion;
+    public Action? PickPresence, TestRequested, FullTestRequested, ApplySuggestion, DismissSuggestion;
     public Func<(string Profile, string Text)?>? Suggestion;
     static Brush B(string h) => (Brush)new BrushConverter().ConvertFromString(h)!;
     static Brush Muted => (Brush)Application.Current.FindResource("Muted");
@@ -141,6 +141,7 @@ public class HeatView : ScrollViewer
         pr.Children.Add(new TextBlock { Text = pst.PresenceKeys.Count == 0 ? "" : pst.PresenceState == "home" ? "Zurzeit: zu Hause" : pst.PresenceState == "away" ? $"Zurzeit: abwesend seit {pst.PresenceSince:dd.MM. HH:mm}" : "Zurzeit: noch unklar", Foreground = Muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 6) });
         pp.Children.Add(pr);
         var tb = Btn("Smart-Home-Test …", () => TestRequested?.Invoke()); tb.ToolTip = "Schaltet ein Gerät kurz, prüft es und stellt den alten Zustand wieder her"; tb.HorizontalAlignment = HorizontalAlignment.Left; pp.Children.Add(tb);
+        var tb2 = Btn("Vollständiger Schreibtest …", () => FullTestRequested?.Invoke()); tb2.ToolTip = "Prüft Soll, Aus, Boost, Lüften und Heizprofil am Regler und stellt danach den alten Zustand wieder her"; tb2.HorizontalAlignment = HorizontalAlignment.Left; tb2.Margin = new Thickness(0, 6, 0, 0); pp.Children.Add(tb2);
         _p.Children.Add(Card(pp));
 
         // ---- Vorschlag nach Anwesenheit
@@ -317,7 +318,7 @@ public partial class MainWindow
         _heat.ProfileRequested = (p, room) => ApplyHeatProfile(p, room);
         _heat.ProfileEditRequested = EditHeatProfile;
         _heat.UndoRequested = UndoHeatProfile;
-        _heat.HeatAction = HeatAction; _heat.PickPresence = PickPresenceDevices; _heat.TestRequested = SmartHomeTest;
+        _heat.HeatAction = HeatAction; _heat.PickPresence = PickPresenceDevices; _heat.TestRequested = SmartHomeTest; _heat.FullTestRequested = FullHeatTest;
         _heat.Suggestion = () => _presenceSuggestion;
         _heat.ApplySuggestion = () => { var s = _presenceSuggestion; _presenceSuggestion = null; if (s != null) ApplyHeatProfile(s.Value.Profile, ""); UpdateHeat(); };
         _heat.DismissSuggestion = () => { _presenceSuggestion = null; UpdateHeat(); };

@@ -7,13 +7,21 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>FritzNetMonitor.Droid</RootNamespace>
     <ApplicationId>de.fritznetmonitor.android</ApplicationId>
-    <ApplicationVersion>2</ApplicationVersion>
-    <ApplicationDisplayVersion>0.1.1</ApplicationDisplayVersion>
+    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.2</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
-    <AndroidSupportedAbis>arm64-v8a</AndroidSupportedAbis>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <NoWarn>$(NoWarn);CA1416;CS8618</NoWarn>
+  </PropertyGroup>
+  <!-- Release: nur arm64 (alle aktuellen Handys), ungenutzten Framework-Code entfernen, keine Debug-Laufzeit -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <AndroidLinkMode>SdkOnly</AndroidLinkMode>
+    <DebugSymbols>false</DebugSymbols>
+    <DebugType>none</DebugType>
+    <AndroidUseSharedRuntime>false</AndroidUseSharedRuntime>
+    <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <!-- Code der Windows-App, der unverändert mitbenutzt wird -->
   <ItemGroup>

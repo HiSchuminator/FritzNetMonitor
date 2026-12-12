@@ -17,9 +17,9 @@
 - **Störungsprotokoll mit Beweiskraft:** Ausfälle mit Dauer, Verfügbarkeit und Einschätzung „Anbieter oder lokal“, Kabelwerte zum Zeitpunkt des Ausfalls, Beleg-Text und Provider-Bericht (HTML/PDF)
 - **Langzeit-Trend:** Tageswerte 400 Tage, Wochenübersicht und Vorwarnung bei schleichender Verschlechterung der Leitung
 - **Ursachen statt Einzelmeldungen:** fallen mehrere Geräte hinter demselben Adapter aus, meldet die App die gemeinsame Ursache
-- **Analyse:** Problemübersicht nach festen Regeln, optionale KI-Auswertung mit lokalem Ollama, Firmware- und Sicherheitsprüfung, WLAN-Funkumgebung mit Kanalempfehlung
+- **Analyse:** Problemübersicht nach festen Regeln, optionale KI-Auswertung mit lokalem Ollama, Firmware- und Sicherheitsprüfung, WLAN-Funkumgebung mit Kanalempfehlung, WLAN-Optimierung (schwache Geräte, Bandwahl, Bandsteuerung)
 - **Heizung:** Übersicht je Raum (Ist/Soll, Batterie, Fenster offen), Temperaturverlauf, Heizprofile mit „Zurück“, Boost und Lüften, Hinweise und Spartipps, Vorschlag nach Anwesenheit (nur mit Rückfrage)
-- **Smart Home mit Sicherheitsnetz:** jede Schaltaktion mit Rückfrage, geführter Smart-Home-Test mit Zurücksetzen, Treiber-Schicht für weitere FRITZ!-Produkte (experimentelle Geräte erst auf Wunsch)
+- **Smart Home mit Sicherheitsnetz:** jede Schaltaktion mit Rückfrage, geführter Smart-Home-Test und vollständiger Schreibtest mit Zurücksetzen, Treiber-Schicht für weitere FRITZ!-Produkte (experimentelle Geräte erst auf Wunsch)
 - **Benachrichtigungen** mit stillen Zeiten, Ausfall-Alarm für wichtige Geräte, Infobereich-Symbol, Mini-Widget
 
 ![Analyse mit Störungsprotokoll (Demo-Daten)](docs/screenshot-analyse.png)
