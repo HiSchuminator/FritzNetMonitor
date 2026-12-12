@@ -281,6 +281,7 @@ public partial class MainWindow : Window
             {
                 _netAll = await netTask;
                 _meshJson = await _client.GetMeshJsonAsync();
+                if (Environment.GetCommandLineArgs().Contains("--dump-mesh") && _meshJson != null) System.IO.File.WriteAllText(System.IO.Path.Combine(AppEnv.Dir, "mesh-debug.json"), _meshJson); if (Environment.GetCommandLineArgs().Contains("--dump-mesh")) System.IO.File.WriteAllText(System.IO.Path.Combine(AppEnv.Dir, "devices-debug.json"), System.Text.Json.JsonSerializer.Serialize(_netAll.Select(d => new { d.Name, d.Alias, d.Room, d.Connection, d.Detail, d.Model, d.IsOnline })));
                 _settings = CredentialStore.Load();
                 foreach (var d in _netAll) d.HasLogin = _settings.DeviceCreds.ContainsKey(CredentialStore.DeviceKey(d));
                 ApplyNetFilter();

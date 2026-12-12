@@ -34,6 +34,7 @@ public class NetDevice
     public string Key => Mac.Length > 0 ? Mac.ToUpperInvariant() : Ip;
     public string DisplayName => Alias.Length > 0 ? Alias : (Name.Length > 0 ? Name : Ip);
     public string Uplink { get; set; } = "";   // woran angeschlossen (Repeater/Powerline-Adapter), leer = direkt an der Box
+    public string ViaKey { get; set; } = "";   // manuell gewählt: Schlüssel des Adapters ("-" = direkt an der Box)
     public string Info => IsNew ? "● Neu" : IsGuest ? "Gastnetz" : IsImportant ? "★ Wichtig" : "";
 
     // WLAN-Details (falls das Gerät direkt an der FRITZ!Box funkt)
@@ -82,6 +83,5 @@ public class SmartDevice
     public DateTime FirstSeen { get; set; }
     public string Key => "zb:" + Ain;
     public string DisplayName => Alias.Length > 0 ? Alias : Name;
-    public string Uplink { get; set; } = "";   // woran angeschlossen (Repeater/Powerline-Adapter), leer = direkt an der Box
     public string Info => IsNew ? "● Neu" : "";
 }

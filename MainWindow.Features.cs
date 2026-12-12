@@ -75,6 +75,7 @@ public partial class MainWindow
         RenderInet();
         RenderHistory();
         RenderAnalysis();
+        UpdateBoxButton();
         var online = _netAll.Count(d => d.IsOnline);
         Tray.SetTooltip($"FRITZ!Box · {online} online" + (_wan != null && _wan.Status.Length > 0 ? " · Internet " + (_wan.Connected ? "ok" : "getrennt") : ""));
         SubText.Text = $"Verbunden mit {_host}" + (_wan != null && _wan.Status.Length > 0 ? " · Internet: " + (_wan.Connected ? "verbunden" : "GETRENNT") : "");
@@ -264,8 +265,17 @@ public partial class MainWindow
     {
         var m = MetaStore.Get(key);
         string alias = m.Alias, room = m.Room, note = m.Note; bool imp = m.Important;
-        if (!MetaDialog.Show(this, title, original, ref alias, ref room, ref note, ref imp)) return;
+        var adapters = new List<(string key, string name)>();
+        var tree = BuildTree();
+        if (tree != null)
+        {
+            void W(MapNode n) { foreach (var c in n.Children) { if ((c.Kind == NodeKind.Powerline || c.Kind == NodeKind.Repeater) && c.Net != null && c.Net.Key != key) adapters.Add((c.Net.Key, c.Name)); W(c); } }
+            W(tree);
+        }
+        MetaDialog.ViaResult = null;
+        if (!MetaDialog.Show(this, title, original, ref alias, ref room, ref note, ref imp, adapters, m.Via)) return;
         MetaStore.SetInfo(key, alias, room, note, imp);
+        if (MetaDialog.ViaResult != null) { MetaStore.SetVia(key, MetaDialog.ViaResult); _uplinkFor = null; }
         ReapplyMeta();
     }
 
@@ -455,11 +465,13 @@ public partial class MainWindow
         {
             OpenMain = () => { Show(); if (WindowState == WindowState.Minimized) WindowState = WindowState.Maximized; Activate(); },
         };
-        _widget.Closed2 = () => { _widget = null; AppSettingsStore.Current.WidgetOpen = false; AppSettingsStore.Save(); };
+        _widget.Closed2 = () => { _widget = null; AppSettingsStore.Current.WidgetOpen = false; AppSettingsStore.Save(); UpdateWidgetButton(); };
         AppSettingsStore.Current.WidgetOpen = true; AppSettingsStore.Save();
         _widget.Show();
-        UpdateWidget();
+        UpdateWidget(); UpdateWidgetButton();
     }
+
+    void UpdateWidgetButton() { WidgetButton.Content = _widget != null ? "🖼  Widget · angezeigt" : "🖼  Widget · aus"; }
 
     void UpdateWidget()
     {
@@ -506,11 +518,36 @@ public partial class MainWindow
     }
 
     // ================= Mehrere FRITZ!Boxen =================
+    /// <summary>Anzeigename der Box: eigener Name, sonst Modell aus dem Mesh, sonst Profilname bzw. "FRITZ!Box".</summary>
+    string BoxDisplayName()
+    {
+        var own = AppSettingsStore.Current.BoxName.Trim();
+        if (own.Length > 0) return own;
+        var mm = _meshJson == null ? null : System.Text.RegularExpressions.Regex.Match(_meshJson, "\"device_model\"\\s*:\\s*\"(FRITZ!Box[^\"]*)\"");
+        if (mm is { Success: true }) return mm.Groups[1].Value;
+        return AppEnv.Profile.Length > 0 ? AppEnv.Profile : "FRITZ!Box";
+    }
+
+    void UpdateBoxButton()
+    {
+        var n = BoxDisplayName();
+        BoxButton.Content = new TextBlock { Text = "📡  " + n + " ▾", TextTrimming = TextTrimming.CharacterEllipsis };
+        BoxButton.ToolTip = n + (_host != null && _host.Length > 0 ? " (" + _host + ")" : "") + " – Box wechseln oder umbenennen";
+    }
+
     void Box_Click(object sender, RoutedEventArgs e)
     {
         var m = new ContextMenu { PlacementTarget = BoxButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         string cur = AppEnv.Profile.Length == 0 ? "Standard" : AppEnv.Profile;
-        m.Items.Add(new MenuItem { Header = "Aktuell: " + cur + " (" + _host + ")", IsEnabled = false });
+        m.Items.Add(new MenuItem { Header = "Aktuell: " + BoxDisplayName() + " (" + _host + ")", IsEnabled = false });
+        var ren = new MenuItem { Header = "Box umbenennen …" };
+        ren.Click += (_, _) =>
+        {
+            var nn = Prompt.Ask(this, "Box umbenennen", "Anzeigename dieser FRITZ!Box (leer = automatisch):", AppSettingsStore.Current.BoxName);
+            if (nn == null) return;
+            AppSettingsStore.Current.BoxName = nn.Trim(); AppSettingsStore.Save(); UpdateBoxButton();
+        };
+        m.Items.Add(ren);
         m.Items.Add(new Separator());
         if (AppEnv.Profile.Length > 0)
         { var mi = new MenuItem { Header = "Standard-Box öffnen" }; mi.Click += (_, _) => Profiles.Open(""); m.Items.Add(mi); }

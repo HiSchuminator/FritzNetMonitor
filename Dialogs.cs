@@ -25,7 +25,10 @@ static class Dlg
 /// <summary>Eigener Name, Raum und Notiz zu einem Gerät.</summary>
 public static class MetaDialog
 {
-    public static bool Show(Window owner, string title, string original, ref string alias, ref string room, ref string note, ref bool important)
+    /// <summary>Ergebnis "Angeschlossen an": "" automatisch, "-" direkt an der Box, sonst Schlüssel des Adapters (nur gültig, wenn Adapter übergeben wurden).</summary>
+    public static string? ViaResult;
+
+    public static bool Show(Window owner, string title, string original, ref string alias, ref string room, ref string note, ref bool important, List<(string key, string name)>? adapters = null, string via = "")
     {
         var w = Dlg.Base(owner, "Gerät bearbeiten", 420);
         var a = new TextBox { Text = alias, Padding = new Thickness(6, 4, 6, 4) };
@@ -38,6 +41,16 @@ public static class MetaDialog
         p.Children.Add(Dlg.Label("Eigener Name (wird in Karte und Listen angezeigt)")); p.Children.Add(a);
         p.Children.Add(Dlg.Label("Raum / Ort")); p.Children.Add(r);
         p.Children.Add(Dlg.Label("Notiz")); p.Children.Add(n);
+        ComboBox? via2 = null;
+        if (adapters is { Count: > 0 })
+        {
+            via2 = new ComboBox { Padding = new Thickness(6, 4, 6, 4) };
+            via2.Items.Add("Automatisch (laut FRITZ!Box)"); via2.Items.Add("Direkt an der FRITZ!Box");
+            foreach (var ad in adapters) via2.Items.Add(ad.name);
+            int ix = adapters.FindIndex(x => x.key == via);
+            via2.SelectedIndex = via == "-" ? 1 : ix >= 0 ? ix + 2 : 0;
+            p.Children.Add(Dlg.Label("Angeschlossen an (Powerline-Adapter / Repeater)")); p.Children.Add(via2);
+        }
         var imp = new CheckBox { Content = "★ Wichtiges Gerät (Offline-Meldungen, oben im Verlauf)", IsChecked = important, Margin = new Thickness(0, 10, 0, 0) };
         p.Children.Add(imp);
         p.Children.Add(new TextBlock { Text = "Wird nur lokal auf diesem PC gespeichert.", Foreground = System.Windows.Media.Brushes.Gray, FontSize = 11, Margin = new Thickness(0, 6, 0, 10) });
@@ -48,6 +61,7 @@ public static class MetaDialog
         w.Content = p; w.Loaded += (_, _) => a.Focus();
         if (w.ShowDialog() != true) return false;
         alias = a.Text.Trim(); room = r.Text.Trim(); note = n.Text.Trim(); important = imp.IsChecked == true;
+        if (via2 != null) ViaResult = via2.SelectedIndex == 0 ? "" : via2.SelectedIndex == 1 ? "-" : adapters![via2.SelectedIndex - 2].key;
         return true;
     }
 }

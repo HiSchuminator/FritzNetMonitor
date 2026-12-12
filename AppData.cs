@@ -117,6 +117,7 @@ public class AppSettings
     public DateTime LastUpdateCheck { get; set; }
     public string OllamaUrl { get; set; } = "http://localhost:11434";   // KI-Auswertung der Analyse (lokal)
     public string OllamaModel { get; set; } = "";
+    public string BoxName { get; set; } = "";             // eigener Anzeigename der FRITZ!Box (Seitenleiste)
 }
 
 public static class AppSettingsStore
@@ -148,6 +149,7 @@ public class DeviceMeta
     public string Note { get; set; } = "";
     public bool Known { get; set; }
     public bool Important { get; set; }
+    public string Via { get; set; } = "";
     public DateTime FirstSeen { get; set; } = DateTime.Now;
 }
 
@@ -194,7 +196,7 @@ public static class MetaStore
                 F.Devices[d.Key] = m;
                 if (!baseline) fresh.Add(d.DisplayName);
             }
-            d.Alias = m.Alias; d.Room = m.Room; d.Note = m.Note; d.IsNew = !m.Known; d.FirstSeen = m.FirstSeen; d.IsImportant = m.Important;
+            d.Alias = m.Alias; d.Room = m.Room; d.Note = m.Note; d.IsNew = !m.Known; d.FirstSeen = m.FirstSeen; d.IsImportant = m.Important; d.ViaKey = m.Via;
         }
         foreach (var s in smart)
         {
@@ -219,6 +221,12 @@ public static class MetaStore
         m.Alias = alias.Trim(); m.Room = room.Trim(); m.Note = note.Trim();
         if (important != null) m.Important = important.Value;
         Save();
+    }
+
+    public static void SetVia(string key, string via)
+    {
+        if (!F.Devices.TryGetValue(key, out var m)) F.Devices[key] = m = new DeviceMeta { Known = true };
+        m.Via = via; Save();
     }
 
     public static void MarkKnown(string key)

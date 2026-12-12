@@ -82,7 +82,7 @@
                 <StackPanel DockPanel.Dock="Bottom">
                     <Border Height="1" Background="{DynamicResource Line}" Margin="0,8,0,6"/>
                     <Button x:Name="BoxButton" Content="📡  Box ▾" Style="{StaticResource SideBtn}" Click="Box_Click" ToolTip="Zwischen mehreren FRITZ!Boxen wechseln"/>
-                    <Button Content="🖼  Widget" Style="{StaticResource SideBtn}" Click="Widget_Click" ToolTip="Kleines schwebendes Fenster mit dem Wichtigsten"/>
+                    <Button x:Name="WidgetButton" Content="🖼  Widget · aus" Style="{StaticResource SideBtn}" Click="Widget_Click" ToolTip="Kleines schwebendes Fenster mit dem Wichtigsten"/>
                     <Button x:Name="SecurityButton" Content="🔓  Sicherheit" Style="{StaticResource SideBtn}" Click="Security_Click"/>
                     <Button Content="?  Hilfe" Style="{StaticResource SideBtn}" Click="Help_Click" ToolTip="Hilfe (F1)"/>
                     <Button Content="⎋  Abmelden" Style="{StaticResource SideBtn}" Click="Logout_Click"/>

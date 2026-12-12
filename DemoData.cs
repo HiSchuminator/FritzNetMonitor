@@ -13,11 +13,12 @@ public static class DemoData
         int mac = 0x10;
         string Mac() => $"3C:A6:2F:00:00:{mac++:X2}";
 
+        int lanN = 0;
         string Add(string uid, string name, string ip, string type, string parent, bool meshed = false, string role = "", string model = "", bool online = true)
         {
             var m = Mac();
             nodes.Add(new() { ["uid"] = uid, ["device_name"] = name, ["device_model"] = model, ["device_mac_address"] = m, ["is_meshed"] = meshed, ["meshd_role"] = role });
-            net.Add(new NetDevice { Name = name, Ip = ip, Mac = m, Connection = type, Detail = type == "LAN" ? "LAN Port 1 (1000 Mbit/s)" : type == "Powerline" ? "Powerline (1200 Mbit/s)" : "WLAN (866 Mbit/s)", IsOnline = online });
+            net.Add(new NetDevice { Name = name, Ip = ip, Mac = m, Connection = type, Detail = type == "LAN" ? $"LAN Port {(model.Contains("Powerline") ? 1 : parent == "box" ? 2 + (lanN++ % 3) : 1)} (1000 Mbit/s)" : type == "Powerline" ? "Powerline (1200 Mbit/s)" : "WLAN (866 Mbit/s)", IsOnline = online });
             if (parent != "")
             {
                 if (!links.TryGetValue((parent, type), out var l)) links[(parent, type)] = l = new();

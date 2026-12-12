@@ -247,6 +247,7 @@ li{margin:3px 0}
 </ul>
 <h3 id="powerline">Powerline-Adapter und angeschlossene Geräte</h3>
 <p>Unter der Problemanalyse steht je Powerline-Adapter eine Karte: Status, Verbindung zur Box bzw. zum Nachbar-Adapter, Verbindungsqualität (falls gemeldet) und die <b>direkt angeschlossenen Geräte</b>. In der <b>Geräteliste</b> zeigt die Spalte <b>Angeschlossen an</b>, woran jedes Gerät hängt (leer = direkt an der Box); das Filterfeld sucht auch danach, z. B. „Garage“.</p>
+<p><b>Auch auf der Netzwerk-Karte:</b> Geräte hinter einem Adapter erscheinen dort unter dem Adapter. Die App erkennt das automatisch, wenn ein LAN-Gerät am selben Port der Box hängt wie der Adapter (ein Port hat nur ein Kabel, alles dahinter gehört zum Adapter). Erkennt die Box die Zuordnung nicht – etwa bei ausgeschalteten Geräten – wählen Sie sie selbst: Gerät markieren → <b>Bearbeiten</b> → <b>Angeschlossen an</b> (Automatisch, Direkt an der FRITZ!Box oder ein Adapter/Repeater). Offline-Geräte sehen Sie mit „Offline-Geräte“ über der Karte.</p>
 <div class="tip">Die Zuordnung kommt aus dem Mesh der FRITZ!Box. Bei Adaptern anderer Hersteller (z. B. devolo) kann die Box die Geräte dahinter oft nicht zuordnen – sie erscheinen dann als normale LAN-Geräte.</div>
 <h3>Sicherheitsüberblick</h3>
 <p>Neue unbestätigte Geräte, Geräte im Gastnetz, gesperrter Internetzugang, gemeldete Firmware-Updates, Anzahl zufälliger MAC-Adressen und Geräte mit offenem Fernzugriff (SSH, Telnet, Remotedesktop – nur sichtbar nach einer Prüfung). <b>Alle Online-Geräte prüfen</b> startet die Prüfung für alle Online-Geräte nacheinander (4 gleichzeitig).</p>
@@ -343,6 +344,9 @@ li{margin:3px 0}
 <li>Jede Box hat eigene Daten: Zugangsdaten, Namen, Räume, Verlauf und Master-Kennwort sind getrennt.</li>
 </ol>
 <p>Zwischen den Boxen wechseln Sie über dasselbe Menü („… öffnen“). Mit „Profil entfernen“ verschwindet der Eintrag aus der Liste; die Daten bleiben auf dem PC und können im Ordner <code>%AppData%\FritzNetMonitor\profiles</code> gelöscht werden.</p>
+
+<h3>Name der Box</h3>
+<p>Links unten steht der Name der FRITZ!Box (Modell aus dem Mesh, sonst der Profilname). Über das Menü <b>Box ▾</b> → <b>Box umbenennen …</b> vergeben Sie einen eigenen Namen, z. B. „Büro“. Der Eintrag <b>Widget</b> zeigt daneben, ob das Mini-Widget gerade angezeigt wird („angezeigt“ oder „aus“).</p>
 
 <h2 class="sec" id="einstellungen">Einstellungen</h2>
 <table>

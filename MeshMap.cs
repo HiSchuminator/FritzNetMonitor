@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace FritzNetMonitor;
 
@@ -105,6 +105,7 @@ public static class MeshBuilder
                 Smart = s
             });
         ApplyMeta(root);
+        ApplyVia(root);
         AssignParents(root);
         return (root, note);
     }
@@ -123,6 +124,38 @@ public static class MeshBuilder
             n.Room = n.Smart.Room; n.IsNew = n.Smart.IsNew;
         }
         foreach (var c in n.Children) ApplyMeta(c);
+    }
+
+    /// <summary>
+    /// Geräte hinter Powerline-Adaptern: manuelle Zuordnung (Gerät bearbeiten, "Angeschlossen an") hat Vorrang.
+    /// Automatisch gilt: Ein LAN-Gerät am selben Port der FRITZ!Box wie ein Powerline-Adapter hängt hinter diesem Adapter.
+    /// </summary>
+    static void ApplyVia(MapNode root)
+    {
+        var all = new List<MapNode>(); var parent = new Dictionary<MapNode, MapNode>();
+        void C(MapNode n) { all.Add(n); foreach (var c in n.Children) { parent[c] = n; C(c); } }
+        C(root);
+        bool IsUnder(MapNode n, MapNode anc) { for (var p = n; parent.TryGetValue(p, out var q); p = q) if (q == anc) return true; return false; }
+        void Move(MapNode n, MapNode target)
+        {
+            if (n == target || n == root || IsUnder(target, n) || parent.GetValueOrDefault(n) == target) return;
+            if (parent.TryGetValue(n, out var old)) old.Children.Remove(n);
+            target.Children.Add(n); parent[n] = target;
+        }
+        foreach (var n in all.Where(n => n.Net != null && n.Net.ViaKey.Length > 0 && n.Net.ViaKey != "-").ToList())
+        {
+            var target = all.FirstOrDefault(x => x.Net != null && x.Net.Key == n.Net!.ViaKey);
+            if (target != null) Move(n, target);
+        }
+        var port = new System.Text.RegularExpressions.Regex(@"LAN\s*Port\s*(\d+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        string? PortOf(MapNode n) { var m = port.Match(n.Detail ?? ""); return m.Success ? m.Groups[1].Value : null; }
+        foreach (var ad in root.Children.Where(c => c.Kind == NodeKind.Powerline && c.Net != null).ToList())
+        {
+            var p = PortOf(ad); if (p == null) continue;
+            var end = ad; while (end.Children.FirstOrDefault(c => c.Kind == NodeKind.Powerline) is { } nx) end = nx;   // entferntester Adapter der Kette
+            foreach (var n in root.Children.Where(c => c != ad && c.Kind == NodeKind.Client && c.Net != null && c.Net.ViaKey.Length == 0 && PortOf(c) == p).ToList())
+                Move(n, end);
+        }
     }
 
     static void AssignParents(MapNode n)
