@@ -113,12 +113,18 @@ public static class SettingsDialog
         var updSrc = new TextBox { Text = s.UpdateSource, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(22, 0, 0, 4), ToolTip = "Ordner/Netzfreigabe oder https-Adresse, in der version.json und FritzNetMonitor-Setup.exe liegen" };
         var updBtn = Dlg.Btn("Jetzt prüfen"); updBtn.Margin = new Thickness(22, 0, 0, 0); updBtn.HorizontalAlignment = HorizontalAlignment.Left;
         updBtn.Click += (_, _) => { s.UpdateSource = updSrc.Text.Trim(); AppSettingsStore.Save(); w.DialogResult = false; checkUpdate?.Invoke(); };
+        var startKeys = new List<string> { "last" }; var startCombo = new ComboBox { Width = 230, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) };
+        startCombo.Items.Add("Zuletzt geöffnete Seite");
+        foreach (var kv in MainWindow.PageTitles.Where(k => k.Key != "HelpTab")) { startKeys.Add(kv.Key); startCombo.Items.Add(kv.Value); }
+        startCombo.SelectedIndex = Math.Max(0, startKeys.IndexOf(s.StartPage));
         var ollama = new TextBox { Text = s.OllamaUrl, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(0, 0, 0, 4), ToolTip = "Adresse des Ollama-Servers. Standard: http://localhost:11434 (dieser PC)" };
         var p = new StackPanel { Margin = new Thickness(18) };
         p.Children.Add(new TextBlock { Text = "Einstellungen", FontWeight = FontWeights.SemiBold, FontSize = 16, Margin = new Thickness(0, 0, 0, 8) });
         p.Children.Add(auto); p.Children.Add(tray);
         p.Children.Add(new TextBlock { Text = "Design (wirkt nach Neustart der App)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
         p.Children.Add(theme);
+        p.Children.Add(new TextBlock { Text = "Startseite (nach dem Anmelden)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        p.Children.Add(startCombo);
         p.Children.Add(new TextBlock { Text = "Benachrichtigungen (Windows-Hinweis)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
         p.Children.Add(nOff); p.Children.Add(nNew); p.Children.Add(nBat); p.Children.Add(nNet);
         p.Children.Add(confirm); p.Children.Add(quiet); p.Children.Add(quietRow);
@@ -143,6 +149,7 @@ public static class SettingsDialog
         if (w.ShowDialog() != true) return;
         s.Theme = theme.SelectedIndex == 1 ? "light" : theme.SelectedIndex == 2 ? "dark" : "auto";
         s.OllamaUrl = ollama.Text.Trim();
+        s.StartPage = startKeys[Math.Max(0, startCombo.SelectedIndex)];
         s.UpdateCheck = updOn.IsChecked == true; s.UpdateSource = updSrc.Text.Trim();
         s.Autostart = auto.IsChecked == true; s.CloseToTray = tray.IsChecked == true;
         s.NotifyOffline = nOff.IsChecked == true; s.NotifyNew = nNew.IsChecked == true;

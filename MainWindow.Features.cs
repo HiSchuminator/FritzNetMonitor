@@ -402,6 +402,7 @@ public partial class MainWindow
     {
         if (e.OriginalSource != Tabs) return;                    // nur das TabControl selbst, nicht Combos/Listen darin
         var name = (Tabs.SelectedItem as TabItem)?.Name;
+        if (name != null && name != "HelpTab" && PageTitles.ContainsKey(name) && AppSettingsStore.Current.LastPage != name) { AppSettingsStore.Current.LastPage = name; AppSettingsStore.Save(); }
         foreach (var rb in new[] { NavMap, NavPlan, NavNet, NavZig, NavPower, NavInet, NavHist, NavAna, NavLog, NavDrive })
         {
             bool on = (string?)rb.Tag == name;

@@ -7,7 +7,7 @@ namespace FritzNetMonitor;
 
 public partial class MainWindow
 {
-    static readonly Dictionary<string, string> PageTitles = new()
+    internal static readonly Dictionary<string, string> PageTitles = new()
     {
         ["MapTab"] = "Netzwerk-Karte", ["PlanTab"] = "Raumplan", ["NetTab"] = "Geräte", ["ZigTab"] = "Zigbee / Smart Home",
         ["InetTab"] = "Internet & Kabel", ["HistTab"] = "Verlauf", ["AnalysisTab"] = "Analyse", ["DriveTab"] = "Laufwerke", ["HelpTab"] = "Hilfe",

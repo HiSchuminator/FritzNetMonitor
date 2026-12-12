@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -34,6 +34,33 @@ public static class MapRenderer
 
     /// <summary>Wird ausgelöst, wenn ein Gerät in der Karte angeklickt wird.</summary>
     public static event Action<MapNode>? NodeClicked;
+    /// <summary>Wird ausgelöst, wenn die Geräte eines Adapters ein- oder ausgeklappt wurden (Karte neu zeichnen).</summary>
+    public static event Action? Toggled;
+
+    const int AutoCollapseAbove = 6;   // mehr angeschlossene Geräte als hier: standardmäßig eingeklappt
+
+    static int CountBelow(MapNode n) => n.Children.Sum(c => 1 + CountBelow(c));
+    static bool CanToggle(MapNode n) => (n.Kind == NodeKind.Powerline || n.Kind == NodeKind.Repeater) && n.Children.Count > 0;
+
+    static bool IsCollapsed(MapNode n)
+    {
+        if (!CanToggle(n)) return false;
+        var s = AppSettingsStore.Current;
+        if (s.MapExpanded.Contains(n.Id)) return false;
+        if (s.MapCollapsed.Contains(n.Id)) return true;
+        return CountBelow(n) > AutoCollapseAbove;
+    }
+
+    static void Toggle(MapNode n)
+    {
+        var s = AppSettingsStore.Current; bool was = IsCollapsed(n);
+        s.MapCollapsed.Remove(n.Id); s.MapExpanded.Remove(n.Id);
+        (was ? s.MapExpanded : s.MapCollapsed).Add(n.Id);
+        AppSettingsStore.Save();
+        Toggled?.Invoke();
+    }
+
+    static List<MapNode> Kids(MapNode n) => IsCollapsed(n) ? new List<MapNode>() : n.Children;
     static Border? _selected;
     static readonly Dictionary<Border, Brush> _origBorder = new();
 
@@ -63,8 +90,9 @@ public static class MapRenderer
     static double Layout(MapNode n, double left, double top)
     {
         n.Y = top;
-        n.Branches = n.Children.Where(c => c.Children.Count > 0).OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        n.Blocks = n.Children.Where(c => c.Children.Count == 0)
+        var kids = Kids(n);
+        n.Branches = kids.Where(c => Kids(c).Count > 0).OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        n.Blocks = kids.Where(c => Kids(c).Count == 0)
             .GroupBy(c => string.IsNullOrEmpty(c.Conn) ? "Sonstige" : c.Conn)
             .OrderBy(g => ConnOrder(g.Key))
             .Select(g => new MapBlock { Conn = g.Key, Items = g.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList() })
@@ -194,6 +222,23 @@ public static class MapRenderer
         texts.Children.Add(new TextBlock { Text = line2, FontSize = 11, Foreground = sub, TextWrapping = TextWrapping.Wrap });
         Grid.SetColumn(texts, 1);
         grid.Children.Add(texts);
+        if (CanToggle(n))
+        {
+            bool col = IsCollapsed(n);
+            var names = new List<string>(); void Collect(MapNode x) { foreach (var c in x.Children) { names.Add(c.Name); Collect(c); } }
+            Collect(n);
+            var pill = new Border
+            {
+                CornerRadius = new CornerRadius(8), Background = col ? B("#FDE047") : B("#FEF9C3"), BorderBrush = B("#CA8A04"), BorderThickness = new Thickness(1),
+                Padding = new Thickness(6, 0, 6, 1), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 6, 4),
+                Cursor = System.Windows.Input.Cursors.Hand,
+                Child = new TextBlock { Text = (col ? "▸ " : "▾ ") + names.Count + (names.Count == 1 ? " Gerät" : " Geräte"), FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = B("#713F12") },
+                ToolTip = (col ? "Angeschlossene Geräte anzeigen:\n" : "Angeschlossene Geräte ausblenden:\n") + string.Join("\n", names.Take(10)) + (names.Count > 10 ? $"\n… (+{names.Count - 10})" : "")
+            };
+            pill.MouseLeftButtonUp += (_, e) => { e.Handled = true; Toggle(n); };
+            Grid.SetColumnSpan(pill, 2);
+            grid.Children.Add(pill);
+        }
         var d = new Ellipse { Width = 9, Height = 9, Fill = dot, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 7, 0) };
         Grid.SetColumnSpan(d, 2);
         grid.Children.Add(d);

@@ -117,7 +117,11 @@ public class AppSettings
     public DateTime LastUpdateCheck { get; set; }
     public string OllamaUrl { get; set; } = "http://localhost:11434";   // KI-Auswertung der Analyse (lokal)
     public string OllamaModel { get; set; } = "";
-    public string BoxName { get; set; } = "";             // eigener Anzeigename der FRITZ!Box (Seitenleiste)
+    public string StartPage { get; set; } = "MapTab";     // Seite nach dem Start: Tab-Name oder "last" (zuletzt geöffnete Seite)
+    public string LastPage { get; set; } = "MapTab";
+    public string BoxName { get; set; } = "";
+    public List<string> MapCollapsed { get; set; } = new();   // Knoten (Powerline/Repeater), deren Geräte auf der Karte eingeklappt sind
+    public List<string> MapExpanded { get; set; } = new();    // Knoten, die der Nutzer bewusst aufgeklappt hat             // eigener Anzeigename der FRITZ!Box (Seitenleiste)
 }
 
 public static class AppSettingsStore

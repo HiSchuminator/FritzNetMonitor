@@ -28,6 +28,7 @@ public partial class MainWindow : Window
         InitPlan(); InitViews();
         GroupRoom.IsChecked = AppSettingsStore.Current.GroupByRoom; ApplyColumnVisibility();
         MapRenderer.NodeClicked += n => ShowDetail(DetailBuilder.FromMap(n, _shareAll));
+        MapRenderer.Toggled += () => Dispatcher.BeginInvoke(new Action(() => RenderMap()));
         _demo = Environment.GetCommandLineArgs().Contains("--demo");
         AppEnv.Demo = _demo;
         Application.Current.SessionEnding += (_, _) => Tray.Exiting = true;      // Windows-Abmeldung nie blockieren
@@ -70,7 +71,7 @@ public partial class MainWindow : Window
         StatZigBad.Text = z.Count(s => !s.IsPresent || s.BatteryLow).ToString();
         RenderMap(true);
         EventLog.Demo(); SpeedTest.Demo(); UpdatePlan(); LoadDemoPlan(); RenderInet();
-        { var a = Environment.GetCommandLineArgs(); int ti = Array.IndexOf(a, "--tab"); if (ti >= 0 && ti + 1 < a.Length) SelectTab(a[ti + 1]);
+        { var a = Environment.GetCommandLineArgs(); int ti = Array.IndexOf(a, "--tab"); if (ti >= 0 && ti + 1 < a.Length) SelectTab(a[ti + 1]); else ApplyStartPage();
           int hi = Array.IndexOf(a, "--helpat"); if (hi >= 0 && hi + 1 < a.Length) { var id = a[hi + 1]; Dispatcher.BeginInvoke(() => ShowHelp(id), DispatcherPriority.ApplicationIdle); } }
 
         // Testhilfe: --png <datei> rendert die Karte in eine Bilddatei und beendet die App
@@ -216,6 +217,14 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Wählt die in den Einstellungen festgelegte Startseite (Standard: Netzwerk-Karte); ein Startparameter --tab hat Vorrang.</summary>
+    void ApplyStartPage()
+    {
+        if (Environment.GetCommandLineArgs().Contains("--tab")) return;
+        var sp = AppSettingsStore.Current.StartPage; if (sp == "last") sp = AppSettingsStore.Current.LastPage;
+        SelectTab(PageTitles.ContainsKey(sp) ? sp : "MapTab");
+    }
+
     void PwBox_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) Login_Click(sender, e); }
     async void Login_Click(object sender, RoutedEventArgs e) => await ConnectAsync(true);
 
@@ -249,6 +258,7 @@ public partial class MainWindow : Window
             SubText.Text = $"Verbunden mit {_host}";
             if (AppEnv.Profile.Length > 0) { TitleText.Text = "Netzwerkübersicht · " + AppEnv.Profile; Title = "FRITZ!Box Netzwerkübersicht – " + AppEnv.Profile; }
             if (AppSettingsStore.Current.WidgetOpen && _widget == null) OpenWidget();
+            ApplyStartPage();
             AutoUpdateCheck();
             SecurityButton.Content = SecretStore.MasterEnabled ? "🔒  Master aktiv" : "🔓  Sicherheit";
             _tick.Start();
