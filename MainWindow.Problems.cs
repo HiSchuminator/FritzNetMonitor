@@ -11,6 +11,12 @@ public partial class MainWindow
     Border? _aiCard;
     TextBox? _aiOut, _aiQ;
     ComboBox? _aiModel;
+    TextBlock? _aiHw;
+
+    sealed record AiOpt(string Name, ModelRating Rating, long Size)
+    {
+        public override string ToString() => $"{Name} · {Size / 1e9:0.0} GB · {Rating.Label}";
+    }
     Button? _aiGo, _aiStop;
     TextBlock? _aiStatus;
     CancellationTokenSource? _aiCts;
@@ -49,9 +55,11 @@ public partial class MainWindow
         p.Children.Add(new TextBlock { Text = "KI-Auswertung (Ollama)", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 6) });
         _aiStatus = new TextBlock { Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
         p.Children.Add(_aiStatus);
+        _aiHw = new TextBlock { Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) };
+        p.Children.Add(_aiHw);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         row.Children.Add(new TextBlock { Text = "Modell:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
-        _aiModel = new ComboBox { Width = 200, Margin = new Thickness(0, 0, 10, 0) };
+        _aiModel = new ComboBox { Width = 430, Margin = new Thickness(0, 0, 10, 0) };
         row.Children.Add(_aiModel);
         var reload = new Button { Content = "↻", ToolTip = "Modellliste neu laden", Padding = new Thickness(10, 4, 10, 4), Style = (Style)FindResource("Ghost") };
         reload.Click += (_, _) => LoadAiModels();
@@ -90,11 +98,22 @@ public partial class MainWindow
         {
             _aiStatus.Text = "Suche Ollama unter " + Ollama.BaseUrl + " …";
             var models = await Ollama.ModelsAsync();
+            Hardware.Refresh(); var hw = Hardware.Current;
+            _aiHw!.Text = "Dieser PC: " + hw.Text + ". Die Bewertung der Modelle ist eine grobe Schätzung.";
+            var opts = models.Select(m => new AiOpt(m.Name, Hardware.Rate(m.Size), m.Size)).ToList();
             _aiModel.Items.Clear();
-            foreach (var m in models) _aiModel.Items.Add(m);
-            var saved = AppSettingsStore.Current.OllamaModel;
-            _aiModel.SelectedItem = models.Contains(saved) ? saved : models.FirstOrDefault();
-            _aiStatus.Text = models.Count == 0 ? "Ollama läuft, aber es ist kein Modell installiert (z. B. in einer Konsole: ollama pull llama3.2)." : $"Verbunden mit Ollama · {models.Count} Modell(e) verfügbar.";
+            foreach (var o in opts) _aiModel.Items.Add(o);
+            // Empfehlung: größtes Modell, das mindestens „gut“ läuft; sonst das schnellste nutzbare
+            var rec = opts.Where(o => o.Rating.Rank >= 2).OrderByDescending(o => o.Size).FirstOrDefault()
+                      ?? opts.Where(o => o.Rating.Fits).OrderByDescending(o => o.Rating.Tps).FirstOrDefault();
+            var saved = opts.FirstOrDefault(o => o.Name == AppSettingsStore.Current.OllamaModel);
+            _aiModel.SelectedItem = saved ?? rec ?? opts.FirstOrDefault();
+            var pull = Hardware.SuggestPull();
+            string hint = rec == null ? (opts.Count == 0 ? "" : " Keines der installierten Modelle läuft auf diesem PC gut.") : $" Empfehlung für diesen PC: {rec.Name}.";
+            double pullGb = pull.StartsWith("gemma3") ? 8.1 : pull.StartsWith("llama3.1") ? 4.9 : pull == "llama3.2:3b" ? 2.0 : 1.3;
+            if (rec == null || rec.Size < pullGb * 0.8e9) hint += $" Größeres, auf diesem PC noch gut laufendes Modell: ollama pull {pull}";
+                hint += $" Passendes Modell nachladen: ollama pull {pull}";
+            _aiStatus.Text = models.Count == 0 ? $"Ollama läuft, aber es ist kein Modell installiert. Empfehlung für diesen PC: ollama pull {pull}" : $"Verbunden mit Ollama · {models.Count} Modell(e).{hint}";
             _aiGo!.IsEnabled = models.Count > 0;
         }
         catch (Exception)
@@ -106,12 +125,13 @@ public partial class MainWindow
 
     async void RunAi()
     {
-        if (_aiModel?.SelectedItem is not string model || _aiOut == null || _aiGo == null || _aiStop == null || _aiStatus == null || _aiQ == null) return;
+        if (_aiModel?.SelectedItem is not AiOpt sel || _aiOut == null || _aiGo == null || _aiStop == null || _aiStatus == null || _aiQ == null) return;
+        var model = sel.Name; bool brief = sel.Rating.Rank <= 1;
         AppSettingsStore.Current.OllamaModel = model; AppSettingsStore.Save();
         var facts = Diagnose.Facts(_wan, _netAll, _zigAll, Diagnose.Rules(_wan, _netAll, _zigAll));
         _aiOut.Text = ""; _aiOut.Visibility = Visibility.Visible;
         _aiGo.IsEnabled = false; _aiStop.Visibility = Visibility.Visible;
-        _aiStatus.Text = "Modell " + model + " wird geladen und antwortet … (bei kleinen Modellen auf einem PC ohne Grafikkarte kann das etwas dauern)";
+        _aiStatus.Text = "Modell " + model + " wird geladen und antwortet … " + (sel.Rating.Rank <= 1 ? " Dieses Modell ist auf diesem PC langsam – ein kleineres wäre schneller." : "");
         _aiCts = new CancellationTokenSource();
         var ct = _aiCts.Token; var q = _aiQ.Text; bool first = true;
         try
@@ -120,7 +140,7 @@ public partial class MainWindow
             {
                 if (first) { first = false; _aiStatus.Text = "Antwort von " + model + " …"; }
                 _aiOut.AppendText(t); _aiOut.ScrollToEnd();
-            }), ct));
+            }), ct, brief));
             _aiOut.Text = Regex.Replace(_aiOut.Text, @"\*\*|^#{1,4}\s*", "", RegexOptions.Multiline).Trim();
             _aiStatus.Text = $"Fertig ({model}, {DateTime.Now:HH:mm}). Die KI kann irren – Ergebnis mit den Messwerten oben abgleichen.";
         }

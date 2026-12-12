@@ -141,22 +141,24 @@ public static class Ollama
         "Gliedere die Antwort in: 1. Kurzfazit (1–2 Sätze), 2. Wahrscheinliche Ursachen (wahrscheinlichste zuerst, mit Bezug auf die Messwerte), 3. Konkrete nächste Schritte (nummeriert, einfachste zuerst), 4. Was zusätzlich zu messen oder zu beobachten wäre. " +
         "Gib keine Schritte an, die Daten löschen oder Sicherheitseinstellungen abschwächen.";
 
-    public static async Task<List<string>> ModelsAsync()
+    public record OModel(string Name, long Size);
+
+    public static async Task<List<OModel>> ModelsAsync()
     {
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(4));
         var json = await Http.GetStringAsync(BaseUrl + "/api/tags", cts.Token);
         using var d = JsonDocument.Parse(json);
-        return d.RootElement.GetProperty("models").EnumerateArray().Select(m => m.GetProperty("name").GetString() ?? "").Where(n => n.Length > 0).ToList();
+        return d.RootElement.GetProperty("models").EnumerateArray().Select(m => new OModel(m.GetProperty("name").GetString() ?? "", m.TryGetProperty("size", out var sz) ? sz.GetInt64() : 0)).Where(n => n.Name.Length > 0).ToList();
     }
 
-    public static async Task ChatAsync(string model, string facts, string question, Action<string> onText, CancellationToken ct)
+    public static async Task ChatAsync(string model, string facts, string question, Action<string> onText, CancellationToken ct, bool brief = false)
     {
         var user = "Messdaten meines Netzwerks:\n" + facts + "\n" + (question.Trim().Length > 0 ? "Mein Problem / meine Frage: " + question.Trim() : "Bitte werte die Daten aus und nenne die wichtigsten Auffälligkeiten.");
         var body = JsonSerializer.Serialize(new
         {
             model, stream = true,
-            options = new { temperature = 0.2, num_ctx = 8192 },
-            messages = new[] { new { role = "system", content = System_ }, new { role = "user", content = user } }
+            options = new { temperature = 0.2, num_ctx = brief ? 4096 : 8192 },
+            messages = new[] { new { role = "system", content = System_ + (brief ? " Der PC ist leistungsschwach: Antworte besonders kurz (höchstens 150 Wörter) und nenne maximal 4 Schritte." : "") }, new { role = "user", content = user } }
         });
         using var req = new HttpRequestMessage(HttpMethod.Post, BaseUrl + "/api/chat") { Content = new StringContent(body, Encoding.UTF8, "application/json") };
         using var resp = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
