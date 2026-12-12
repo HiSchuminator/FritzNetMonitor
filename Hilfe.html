@@ -290,6 +290,16 @@ li{margin:3px 0}
 <li><b>Nicht verfügbar:</b> Autostart mit Windows und das automatische Installieren von Updates (neue EXE einfach austauschen).</li>
 </ul>
 
+<h2 class="sec" id="providerbericht">Provider-Bericht</h2>
+<p>Der Bericht fasst einen Monat der Internetverbindung zusammen – als Beleg für Rückfragen oder Reklamationen beim Anbieter: <b>Ausfälle</b> (Beginn, Ende, Dauer, Verfügbarkeit), <b>Geschwindigkeitstests</b> im Vergleich zur gebuchten Bandbreite und das <b>Kabelsignal</b> (Pegel, Signalqualität, nicht korrigierbare Fehler).</p>
+<ul>
+<li><b>Einstellungen → Internet-Anschluss:</b> Provider und gebuchte Geschwindigkeit (Download/Upload in Mbit/s) eintragen, damit der Bericht vergleichen kann.</li>
+<li><b>Provider-Bericht erstellen …</b> (ebenfalls unter Einstellungen): Vormonat oder laufender Monat; der Bericht öffnet sich im Browser und liegt im Berichtsordner (Standard: Dokumente\FritzNetMonitor-Berichte).</li>
+<li>Zum <b>Monatswechsel</b> wird der Bericht des Vormonats automatisch gespeichert (abschaltbar).</li>
+<li>Für aussagekräftige Werte regelmäßig auf der Seite „Internet &amp; Kabel“ einen Geschwindigkeitstest ausführen. Der Kabelsignal-Verlauf reicht 30 Tage zurück, Ausfälle 90 Tage.</li>
+</ul>
+<p class="note">Die Tests laufen gegen einen öffentlichen Testserver und sind keine amtliche Messung; verbindlich ist die Breitbandmessung der Bundesnetzagentur (breitbandmessung.de).</p>
+
 <h2 class="sec" id="einrichtung">Installation &amp; Einrichtungsassistent</h2>
 <p>Das Setup (<code>FritzNetMonitor-Setup.exe</code>) ist ein Assistent: Sie wählen <b>Installieren</b> (Startmenü, Deinstallation über Windows-Einstellungen) oder <b>Portabel</b> (nur ein Ordner, z. B. auf einem USB-Stick), den Zielordner sowie Desktop-Verknüpfung und Autostart. Ist FritzNetMonitor schon installiert, aktualisiert der Assistent es und behält alle Daten.</p>
 <p>Beim <b>ersten Start</b> führt der <b>Einrichtungsassistent</b> durch: Verbindung zur FRITZ!Box (mit Suche und Verbindungstest), Kennwort speichern bzw. Master-Kennwort, Design, Startseite, Box-Name, Strompreis, Meldungen und Autostart, optionale KI-Auswertung (mit Modell-Empfehlung) sowie Updates. Mit <b>Später einrichten</b> kommen Sie zur normalen Anmeldung. Erneut aufrufen: <b>Einstellungen → Einrichtungsassistent …</b></p>
@@ -307,6 +317,7 @@ li{margin:3px 0}
 
 <h2 class="sec" id="meldungen">Meldungen &amp; Infobereich</h2>
 <p>Die App läuft nach dem Schließen des Fensters im <b>Infobereich</b> der Taskleiste weiter (Symbol unten rechts, ggf. unter „^“). Doppelklick öffnet das Fenster.</p>
+<p><b>Hinweis bei erkannten Problemen:</b> Findet die Problemanalyse etwas Neues (Warnung oder Problem, z. B. viele nicht korrigierbare Kabelfehler), meldet die App das einmalig als Windows-Hinweis; dieselbe Meldung kommt frühestens nach 3 Tagen wieder. Abschaltbar unter Einstellungen → Benachrichtigungen („Erkannte Probleme“).</p>
 <h3>Rechtsklick auf das Symbol</h3>
 <ul>
 <li><b>Öffnen</b>, <b>Jetzt aktualisieren</b></li>
@@ -403,6 +414,8 @@ li{margin:3px 0}
 <tr><td><code>--demo</code></td><td>Beispieldaten, ohne Verbindung zur FRITZ!Box (nichts wird gespeichert). Zum Ausprobieren.</td></tr>
 <tr><td><code>--portable</code></td><td>Portabler Modus (wie eine Datei <code>portable.txt</code> neben der EXE): Daten liegen im Ordner <code>Daten</code> daneben.</td></tr>
 <tr><td><code>--tab NAME</code></td><td>Öffnet eine bestimmte Seite, z. B. <code>MapTab</code>, <code>NetTab</code>, <code>AnalysisTab</code> (überstimmt die Startseite).</td></tr>
+<tr><td><code>--selftest</code></td><td>Fragt alle Datenquellen der verbundenen FRITZ!Box ab (inkl. Geschwindigkeitstest und KI) und schreibt <code>selftest.txt</code> in den Datenordner; danach beendet sich die App. Ohne Kennwörter, MAC-Adressen und öffentliche IP.</td></tr>
+<tr><td><code>--wizard</code></td><td>Startet den Einrichtungsassistenten.</td></tr>
 <tr><td><code>--dark</code></td><td>Erzwingt das dunkle Design für diesen Start.</td></tr>
 <tr><td><code>--dump-mesh</code></td><td>Schreibt zur Fehlersuche <code>mesh-debug.json</code> und <code>devices-debug.json</code> in den Datenordner (enthalten Gerätenamen und MAC-Adressen; danach löschen).</td></tr>
 <tr><td><code>--demo --png Datei.png</code></td><td>Rendert die Demo-Karte in ein Bild und beendet die App.</td></tr>

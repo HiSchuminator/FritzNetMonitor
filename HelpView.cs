@@ -25,7 +25,7 @@ public class HelpView : Grid
     {
         ("Erste Schritte", new[] { "start", "fritz", "login", "ueberblick" }),
         ("Anzeigen", new[] { "karte", "raumplan", "geraete", "detail", "meta", "neu", "ident", "smart", "steuern", "internet", "verlauf", "analyse", "laufwerke", "ereignisse", "tempo", "strom" }),
-        ("Komfort", new[] { "suche", "meldungen", "widget", "export", "boxen", "design", "einstellungen", "einrichtung", "startseite", "updates", "portabel" }),
+        ("Komfort", new[] { "suche", "meldungen", "widget", "export", "boxen", "design", "einstellungen", "providerbericht", "einrichtung", "startseite", "updates", "portabel" }),
         ("Hilfe & Technik", new[] { "sicherheit", "problem", "kommando", "dateien" }),
     };
 

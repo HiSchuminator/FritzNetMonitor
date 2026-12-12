@@ -278,6 +278,7 @@ public partial class MainWindow : Window
             SecurityButton.Content = SecretStore.MasterEnabled ? "🔒  Master aktiv" : "🔓  Sicherheit";
             _tick.Start();
             await RefreshAsync();
+            if (Environment.GetCommandLineArgs().Contains("--selftest")) await SelfTestAsync();
         }
         catch (Exception ex)
         {
@@ -366,7 +367,7 @@ public partial class MainWindow : Window
             FinishRefresh();
             RenderMap();
             RefreshDetail();
-            AutoReportIfDue();
+            AutoReportIfDue(); AutoProviderReportIfDue();
             UpdateWidget(); UpdatePlan();
             LastUpdate.Text = "Letzte Aktualisierung: " + DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss");
         }

@@ -1,0 +1,115 @@
+﻿using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace FritzNetMonitor;
+
+/// <summary>Selbsttest mit echten Daten (--selftest): fragt alle Datenquellen der verbundenen FRITZ!Box ab und schreibt selftest.txt
+/// in den Datenordner. Es werden keine Kennwörter, MAC-Adressen oder öffentliche IP-Adressen ausgegeben.</summary>
+public partial class MainWindow
+{
+    async Task SelfTestAsync()
+    {
+        var sb = new StringBuilder();
+        void L(string s = "") => sb.AppendLine(s);
+        async Task Step(string name, Func<Task> f)
+        {
+            var t0 = DateTime.Now;
+            try { L($"== {name}"); await f(); L($"   ({(DateTime.Now - t0).TotalSeconds:0.0} s)"); }
+            catch (Exception ex) { L("   FEHLER: " + ex.GetType().Name + ": " + ex.Message); }
+            L();
+        }
+        L($"FritzNetMonitor {Updater.Current.ToString(3)} – Selbsttest {DateTime.Now:dd.MM.yyyy HH:mm}");
+        L();
+
+        await Step("Netzwerkgeräte", () =>
+        {
+            L($"Geräte gesamt {_netAll.Count}, online {_netAll.Count(d => d.IsOnline)}, offline {_netAll.Count(d => !d.IsOnline)}");
+            L($"mit IP {_netAll.Count(d => d.Ip.Length > 0)}, mit Namen {_netAll.Count(d => d.Name.Length > 0)}, mit Hersteller/Modell {_netAll.Count(d => d.Model.Length > 0)}");
+            L($"WLAN-Signal vorhanden bei {_netAll.Count(d => d.Signal != null)} Geräten; Zuordnung 'Angeschlossen an': {_netAll.Count(d => d.Uplink.Length > 0)}");
+            L("Verbindungsarten: " + string.Join(", ", _netAll.GroupBy(d => d.Connection).Select(g => $"{(g.Key.Length > 0 ? g.Key : "(leer)")} {g.Count()}")));
+            return Task.CompletedTask;
+        });
+
+        await Step("Mesh / Powerline", () =>
+        {
+            L(_meshJson == null ? "Keine Mesh-Daten erhalten." : $"Mesh-JSON erhalten ({_meshJson.Length} Zeichen).");
+            var root = MeshBuilder.Build(_meshJson, _netAll, _zigAll, true).root;
+            int adapters = 0, kids = 0;
+            void Walk(MapNode n) { foreach (var c in n.Children) { if (c.Kind is NodeKind.Powerline or NodeKind.Repeater) { adapters++; kids += c.Children.Count; L($"   {c.Kind}: {c.Name} → {c.Children.Count} Gerät(e)"); } Walk(c); } }
+            Walk(root);
+            L($"Adapter/Repeater {adapters}, daran Geräte {kids}");
+            return Task.CompletedTask;
+        });
+
+        await Step("Smart Home", () =>
+        {
+            L($"Geräte {_zigAll.Count} (DECT {_zigAll.Count(d => d.Radio == "DECT")}, Zigbee/Funk {_zigAll.Count(d => d.Radio != "DECT")})");
+            var pw = _zigAll.Where(d => d.PowerW != null).ToList();
+            L($"Steckdosen mit Leistungswert: {pw.Count}" + (pw.Count > 0 ? " – " + string.Join(", ", pw.Select(d => $"{d.DisplayName} {d.PowerW:0.0} W" + (d.EnergyWh != null ? $" / {d.EnergyWh / 1000.0:0.00} kWh" : ""))) : ""));
+            L($"Heizkörperregler: {_zigAll.Count(d => d.HasThermostat)}, Batterie schwach: {_zigAll.Count(d => d.BatteryLow)}, nicht erreichbar: {_zigAll.Count(d => !d.IsPresent)}");
+            return Task.CompletedTask;
+        });
+
+        await Step("Internet / Kabel", () =>
+        {
+            if (_wan == null) { L("Keine WAN-Daten."); return Task.CompletedTask; }
+            L($"Status {(_wan.Connected ? "verbunden" : "getrennt")}, Zugang '{_wan.AccessType}', Link '{_wan.LinkStatus}'");
+            L($"Sync-Rate {_wan.MaxDown / 1e6:0.0} / {_wan.MaxUp / 1e6:0.0} Mbit/s, aktuell {_wan.RateDown * 8 / 1e6:0.0} / {_wan.RateUp * 8 / 1e6:0.0} Mbit/s, Online seit {(_wan.UptimeSec ?? 0) / 3600.0:0.0} h");
+            var dx = _wan.Docsis;
+            L(dx == null ? "DOCSIS: nicht abgefragt" : dx.Available ? $"DOCSIS: {dx.Ds.Count} Downstream-, {dx.Us.Count} Upstream-Kanäle; Pegel/Qualität vorhanden: {dx.Ds.Count(c => c.Power != null)}/{dx.Ds.Count(c => c.Quality != null)}"
+                                                                    : "DOCSIS: nicht verfügbar (" + dx.Error + ")");
+            return Task.CompletedTask;
+        });
+
+        var rules = new List<Finding>();
+        await Step("Problemanalyse (Regeln)", () =>
+        {
+            rules = Diagnose.Rules(_wan, _netAll, _zigAll);
+            foreach (var f in rules) L($"   [{f.Sev}] {f.Area}: {f.Text}");
+            return Task.CompletedTask;
+        });
+
+        await Step("Verlauf / Ereignisse", () =>
+        {
+            L($"Verlauf: {History.All.Count} Messpunkte, Ereignisse: {EventLog.All.Count}, Speedtests: {SpeedTest.All.Count}");
+            return Task.CompletedTask;
+        });
+
+        await Step("Geschwindigkeitstest (Cloudflare)", async () =>
+        {
+            var r = await SpeedTest.RunAsync(_ => { });
+            L($"Download {r.Down:0.0} Mbit/s, Upload {r.Up:0.0} Mbit/s, Ping {r.PingMs:0} ms" + (_wan?.MaxDown > 0 ? $"  (Sync-Rate {_wan.MaxDown / 1e6:0.0} Mbit/s)" : ""));
+        });
+
+        await Step("Provider-Bericht (laufender Monat)", () =>
+        {
+            var html = ProviderReport.Build(DateTime.Now.Year, DateTime.Now.Month, _host);
+            File.WriteAllText(Path.Combine(AppEnv.Dir, "selftest-provider.html"), html, new UTF8Encoding(true));
+            L($"Bericht erzeugt ({html.Length} Zeichen) → selftest-provider.html");
+            return Task.CompletedTask;
+        });
+
+        await Step("KI-Auswertung (Ollama, lokal)", async () =>
+        {
+            var models = await Ollama.ModelsAsync();
+            if (models.Count == 0) { L("Kein Modell installiert."); return; }
+            var s = AppSettingsStore.Current;
+            var m = models.FirstOrDefault(x => x.Name == s.OllamaModel) ?? models.OrderBy(x => x.Size).First();
+            var facts = Diagnose.Facts(_wan, _netAll, _zigAll, rules);
+            int macs = Regex.Matches(facts, @"\b([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}\b").Count;
+            int pubIp = Regex.Matches(facts, @"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b").Cast<Match>().Count(x => !Regex.IsMatch(x.Value, @"^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)"));
+            L($"Fakten für die KI: {facts.Length} Zeichen; MAC-Adressen enthalten: {macs}; öffentliche IPs enthalten: {pubIp} (beides muss 0 sein)");
+            var sbAi = new StringBuilder();
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(4));
+            await Ollama.ChatAsync(m.Name, facts, "Fasse den Zustand meines Netzwerks kurz zusammen.", t => sbAi.Append(t), cts.Token, true);
+            L($"Modell {m.Name}: Antwort {sbAi.Length} Zeichen");
+            L("   " + sbAi.ToString().Replace("\n", " ").Trim());
+        });
+
+        await Step("Hardware-Erkennung", () => { Hardware.Refresh(); L(Hardware.Current.Text); return Task.CompletedTask; });
+
+        File.WriteAllText(Path.Combine(AppEnv.Dir, "selftest.txt"), sb.ToString(), new UTF8Encoding(true));
+        Tray.Exiting = true; System.Windows.Application.Current.Shutdown();
+    }
+}

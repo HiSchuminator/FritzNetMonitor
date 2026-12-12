@@ -131,6 +131,25 @@ public class ChangeWatcher
             if (s.NotifyInternet && wan != null && _inet != null && _inet != wan.Connected)
                 lines.Add((wan.Connected ? "Internet wieder verbunden" : "Internetverbindung getrennt", wan.Connected ? "Die FRITZ!Box ist wieder online." : (wan.LastError is { Length: > 0 } e && e != "ERROR_NONE" ? e : "Die FRITZ!Box hat keine Verbindung zum Internet."), !wan.Connected));
         }
+        // Probleme aus der Analyse (nur neue; dieselbe Meldung höchstens alle 3 Tage)
+        var problems = new List<(string t, string x, bool warn)>();
+        if (_net != null && s.NotifyProblems)
+        {
+            try
+            {
+                var now = DateTime.Now;
+                foreach (var k in s.ProblemSeen.Where(kv => now - kv.Value > TimeSpan.FromDays(10)).Select(kv => kv.Key).ToList()) s.ProblemSeen.Remove(k);
+                foreach (var f in Diagnose.Rules(wan, net, smart).Where(f => f.Sev >= 2))
+                {
+                    var key = f.Area + "|" + System.Text.RegularExpressions.Regex.Replace(f.Text, @"[\d.,]+", "#");
+                    if (s.ProblemSeen.TryGetValue(key, out var seen) && now - seen < TimeSpan.FromDays(3)) continue;
+                    s.ProblemSeen[key] = now;
+                    problems.Add(("Problem erkannt: " + f.Area, f.Text, true));
+                }
+                if (problems.Count > 0) AppSettingsStore.Save();
+            }
+            catch (Exception ex) { AppEnv.Log("Problemhinweis: " + ex.Message); }
+        }
         // Störungsprotokoll: unabhängig von Benachrichtigungen und Stillen Zeiten
         if (_net != null)
         {
@@ -142,7 +161,7 @@ public class ChangeWatcher
             int need2 = s.OfflineConfirm ? 2 : 1;
             foreach (var d in net) if (!d.IsOnline && _missing.GetValueOrDefault(d.Key) >= need2) _wasOfflineLogged.Add(d.Key);
         }
-        if (!Quiet(s)) foreach (var (t, x, w) in lines) Tray.Notify(t, x, w);
+        if (!Quiet(s)) foreach (var (t, x, w) in lines.Concat(problems.Take(3))) Tray.Notify(t, x, w);
         _net = nowNet; _smart = nowSmart; if (wan != null) _inet = wan.Connected;
     }
 

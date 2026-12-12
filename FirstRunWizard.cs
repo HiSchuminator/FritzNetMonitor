@@ -119,6 +119,7 @@ public static class FirstRunWizard
         var nNew = Wiz.Check("Neues, unbekanntes Gerät im Netz", s.NotifyNew);
         var nBat = Wiz.Check("Batterie schwach / Smart-Home-Gerät nicht erreichbar", s.NotifyBattery);
         var nNet = Wiz.Check("Internetverbindung getrennt / wieder da", s.NotifyInternet);
+        var nProb = Wiz.Check("Erkannte Probleme (Kabelsignal, Ausfälle, schwaches WLAN …)", s.NotifyProblems);
         var cQuiet = Wiz.Check("Stille Zeiten (keine Hinweise):", s.QuietEnabled);
         var qFrom = new TextBox { Text = s.QuietFrom, Width = 56, Padding = new Thickness(4, 3, 4, 3) };
         var qTo = new TextBox { Text = s.QuietTo, Width = 56, Padding = new Thickness(4, 3, 4, 3) };
@@ -130,7 +131,7 @@ public static class FirstRunWizard
         var p4 = Wiz.Page();
         p4.Children.Add(cTray); p4.Children.Add(cAuto);
         p4.Children.Add(Wiz.Text("Windows-Hinweise melden, wenn …", muted: true, size: 12, margin: new Thickness(0, 12, 0, 2)));
-        p4.Children.Add(nOff); p4.Children.Add(nNew); p4.Children.Add(nBat); p4.Children.Add(nNet);
+        p4.Children.Add(nOff); p4.Children.Add(nNew); p4.Children.Add(nBat); p4.Children.Add(nNet); p4.Children.Add(nProb);
         p4.Children.Add(cQuiet); p4.Children.Add(qRow); p4.Children.Add(cRep);
 
         // ============ 5. KI-Auswertung (optional) ============
@@ -258,7 +259,7 @@ public static class FirstRunWizard
             double.TryParse(price.Text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var pv); if (pv > 0) s.PricePerKwh = pv;
             s.CloseToTray = cTray.IsChecked == true;
             s.Autostart = cAuto.IsChecked == true && !portable;
-            s.NotifyOffline = nOff.IsChecked == true; s.NotifyNew = nNew.IsChecked == true; s.NotifyBattery = nBat.IsChecked == true; s.NotifyInternet = nNet.IsChecked == true;
+            s.NotifyOffline = nOff.IsChecked == true; s.NotifyNew = nNew.IsChecked == true; s.NotifyBattery = nBat.IsChecked == true; s.NotifyInternet = nNet.IsChecked == true; s.NotifyProblems = nProb.IsChecked == true;
             s.QuietEnabled = cQuiet.IsChecked == true; s.QuietFrom = qFrom.Text.Trim(); s.QuietTo = qTo.Text.Trim();
             s.AutoReport = cRep.IsChecked == true;
             s.OllamaUrl = aiUrl.Text.Trim();

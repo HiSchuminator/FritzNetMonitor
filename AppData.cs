@@ -119,6 +119,13 @@ public class AppSettings
     public string OllamaModel { get; set; } = "";
     public string StartPage { get; set; } = "MapTab";     // Seite nach dem Start: Tab-Name oder "last" (zuletzt geöffnete Seite)
     public string LastPage { get; set; } = "MapTab";
+    public bool NotifyProblems { get; set; } = true;       // Hinweis, wenn die Problemanalyse etwas Neues findet (Kabelsignal, Ausfälle …)
+    public Dictionary<string, DateTime> ProblemSeen { get; set; } = new();
+    public string Provider { get; set; } = "";
+    public double BookedDown { get; set; }                 // gebuchte Geschwindigkeit in Mbit/s (für den Provider-Bericht)
+    public double BookedUp { get; set; }
+    public bool AutoProviderReport { get; set; } = true;   // Monatsbericht zum Monatswechsel automatisch speichern
+    public string LastProviderReport { get; set; } = "";   // "yyyy-MM" des zuletzt erstellten Berichts
     public bool SetupDone { get; set; }                    // Einrichtungsassistent abgeschlossen (oder nicht nötig)
     public string BoxName { get; set; } = "";
     public List<string> MapCollapsed { get; set; } = new();   // Knoten (Powerline/Repeater), deren Geräte auf der Karte eingeklappt sind

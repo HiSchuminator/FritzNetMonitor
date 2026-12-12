@@ -602,6 +602,38 @@ public partial class MainWindow
         m.IsOpen = true;
     }
 
+    // ================= Provider-Bericht =================
+    void ProviderReport_Click()
+    {
+        var prev = DateTime.Now.AddMonths(-1);
+        var a = MessageBox.Show(this, $"Provider-Bericht für {prev:MMMM yyyy} (Vormonat) erstellen?\n\nJa = Vormonat, Nein = laufender Monat ({DateTime.Now:MMMM yyyy}).", "Provider-Bericht", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        if (a == MessageBoxResult.Cancel) return;
+        var d = a == MessageBoxResult.Yes ? prev : DateTime.Now;
+        try
+        {
+            var file = ProviderReport.Save(d.Year, d.Month, _host);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true });
+        }
+        catch (Exception ex) { MessageBox.Show(this, "Der Bericht konnte nicht erstellt werden: " + ex.Message); }
+    }
+
+    /// <summary>Zum Monatswechsel den Bericht des Vormonats automatisch speichern.</summary>
+    void AutoProviderReportIfDue()
+    {
+        var s = AppSettingsStore.Current;
+        if (_demo || !s.AutoProviderReport) return;
+        var prev = DateTime.Now.AddMonths(-1); var key = prev.ToString("yyyy-MM");
+        if (s.LastProviderReport.Length == 0) { s.LastProviderReport = key; AppSettingsStore.Save(); return; }   // erster Start: ab dem nächsten Monatswechsel
+        if (string.CompareOrdinal(s.LastProviderReport, key) >= 0) return;
+        try
+        {
+            var file = ProviderReport.Save(prev.Year, prev.Month, _host);
+            s.LastProviderReport = key; AppSettingsStore.Save();
+            Tray.Notify("Provider-Bericht gespeichert", $"{prev:MMMM yyyy}: {file}");
+        }
+        catch (Exception ex) { AppEnv.Log("Provider-Bericht: " + ex.Message); }
+    }
+
     // ================= Wochenbericht =================
     void AutoReportIfDue()
     {
@@ -623,7 +655,7 @@ public partial class MainWindow
 
     // ================= Einstellungen =================
     void Settings_Click(object sender, RoutedEventArgs e) =>
-        SettingsDialog.Show(this, () => { }, () => { MetaStore.MarkAllKnown(); ReapplyMeta(); }, () => { History.Clear(); RenderHistory(); }, () => Dispatcher.BeginInvoke(new Action(CheckUpdateNow)), () => Dispatcher.BeginInvoke(new Action(async () => { var r = FirstRunWizard.Run(this); if (r != null) { HostBox.Text = r.Host; UserBox.Text = r.User; PwBox.Password = r.Password; RememberBox.IsChecked = r.Remember; await ConnectAsync(false); } })));
+        SettingsDialog.Show(this, () => { }, () => { MetaStore.MarkAllKnown(); ReapplyMeta(); }, () => { History.Clear(); RenderHistory(); }, () => Dispatcher.BeginInvoke(new Action(CheckUpdateNow)), () => Dispatcher.BeginInvoke(new Action(async () => { var r = FirstRunWizard.Run(this); if (r != null) { HostBox.Text = r.Host; UserBox.Text = r.User; PwBox.Password = r.Password; RememberBox.IsChecked = r.Remember; await ConnectAsync(false); } })), ProviderReport_Click);
 
     // ================= Export =================
     void Export_Click(object sender, RoutedEventArgs e)
