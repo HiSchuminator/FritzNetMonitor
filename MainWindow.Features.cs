@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net;
 using System.Text;
 using System.Windows;
@@ -142,6 +142,7 @@ public partial class MainWindow
             ("Maximale Rate Empfang / Senden", w.MaxDown != null ? Bits(w.MaxDown) + "  /  " + Bits(w.MaxUp) : ""),
             ("Datenmenge seit Verbindung", w.TotalDown != null ? Vol(w.TotalDown) + " empfangen · " + Vol(w.TotalUp) + " gesendet" : "")));
 
+        AddSpeedCard();
         var dx = w.Docsis;
         if (dx == null || !dx.Available)
         {
@@ -391,7 +392,7 @@ public partial class MainWindow
     {
         if (e.OriginalSource != Tabs) return;                    // nur das TabControl selbst, nicht Combos/Listen darin
         var name = (Tabs.SelectedItem as TabItem)?.Name;
-        foreach (var rb in new[] { NavMap, NavPlan, NavNet, NavZig, NavInet, NavHist, NavAna, NavDrive })
+        foreach (var rb in new[] { NavMap, NavPlan, NavNet, NavZig, NavPower, NavInet, NavHist, NavAna, NavLog, NavDrive })
         {
             bool on = (string?)rb.Tag == name;
             if (rb.IsChecked != on) rb.IsChecked = on;
@@ -399,10 +400,19 @@ public partial class MainWindow
         // Kennzahlen nur dort, wo sie nützen; mehr Platz für Plan, Diagramme und Analyse
         StatRow.Visibility = name is "MapTab" or "NetTab" or "ZigTab" ? Visibility.Visible : Visibility.Collapsed;
         if (name == "PlanTab") _plan?.Redraw();
-        if (name == "HelpTab" && _help == null) { _help = new HelpView { OpenInBrowser = () => ShowHelpInBrowser() }; HelpHost.Content = _help; }
+        if (name == "HelpTab") EnsureHelp();
+        SetPageTitle(name);
     }
 
-    void UpdatePlan() => _plan?.Update(_netAll, _zigAll, _mapRoot);
+    LogView? _log; PowerView? _power;
+
+    void InitViews()
+    {
+        _log = new LogView { OwnerWindow = this }; LogHost.Content = _log;
+        _power = new PowerView(); PowerHost.Content = _power;
+    }
+
+    void UpdatePlan() { _plan?.Update(_netAll, _zigAll, _mapRoot); _power?.Update(_zigAll); _log?.Refresh(); }
 
     /// <summary>Demo: einfachen Grundriss zeichnen und mit Beispielpositionen laden.</summary>
     void LoadDemoPlan()
@@ -467,7 +477,7 @@ public partial class MainWindow
     void ShowHelp(string anchor = "")
     {
         if (MainView.Visibility != Visibility.Visible) { ShowHelpInBrowser(anchor); return; }
-        if (_help == null) { _help = new HelpView { OpenInBrowser = () => ShowHelpInBrowser() }; HelpHost.Content = _help; }
+        EnsureHelp();
         var cur = (Tabs.SelectedItem as TabItem)?.Name ?? "";
         if (anchor.Length == 0)
             anchor = cur switch
@@ -551,7 +561,7 @@ public partial class MainWindow
 
     // ================= Einstellungen =================
     void Settings_Click(object sender, RoutedEventArgs e) =>
-        SettingsDialog.Show(this, () => { }, () => { MetaStore.MarkAllKnown(); ReapplyMeta(); }, () => { History.Clear(); RenderHistory(); });
+        SettingsDialog.Show(this, () => { }, () => { MetaStore.MarkAllKnown(); ReapplyMeta(); }, () => { History.Clear(); RenderHistory(); }, () => Dispatcher.BeginInvoke(new Action(CheckUpdateNow)));
 
     // ================= Export =================
     void Export_Click(object sender, RoutedEventArgs e)

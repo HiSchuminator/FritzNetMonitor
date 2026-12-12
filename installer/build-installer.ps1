@@ -16,6 +16,10 @@ Copy-Item (Join-Path $PSScriptRoot 'Install.ps1') $stage
 Copy-Item (Join-Path $PSScriptRoot 'Uninstall.ps1') $stage
 Copy-Item (Join-Path $root 'app.ico') $stage
 
+# version.json für die Update-Prüfung der App (Setup.exe + version.json zusammen in einen Ordner/auf eine Freigabe legen)
+$ver = (Get-Item (Join-Path $out 'publish\FritzNetMonitor.exe')).VersionInfo.ProductVersion -replace '\+.*$', ''
+(@{ version = $ver; setup = 'FritzNetMonitor-Setup.exe'; notes = '' } | ConvertTo-Json) | Set-Content -Path (Join-Path $out 'version.json') -Encoding UTF8
+
 # ZIP (Rückfallebene)
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath (Join-Path $out 'FritzNetMonitor-Setup.zip') -Force
 

@@ -102,6 +102,13 @@ public class AppSettings
     public bool WidgetOpen { get; set; }
     public double WidgetX { get; set; } = -1;
     public double WidgetY { get; set; } = -1;
+    public bool GroupByRoom { get; set; }
+    public List<string> HiddenCols { get; set; } = new();
+    public string Theme { get; set; } = "auto";           // auto | light | dark
+    public double PricePerKwh { get; set; } = 0.35;
+    public bool UpdateCheck { get; set; } = true;
+    public string UpdateSource { get; set; } = "";        // Ordner/Freigabe mit version.json + FritzNetMonitor-Setup.exe, oder https-Adresse einer version.json
+    public DateTime LastUpdateCheck { get; set; }
 }
 
 public static class AppSettingsStore

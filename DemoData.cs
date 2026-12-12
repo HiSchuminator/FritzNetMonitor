@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 
 namespace FritzNetMonitor;
 
@@ -63,7 +63,8 @@ public static class DemoData
             new() { Name = "Fenster Küche", Radio = "Zigbee / HAN-FUN", Type = "Alarm-/Kontaktsensor", IsPresent = true, Battery = "95 %" },
             new() { Name = "Lampe Flur", Radio = "Zigbee / HAN-FUN", Type = "Lampe", IsPresent = true, Values = "An" },
             new() { Name = "Bewegungsmelder Keller", Radio = "Zigbee / HAN-FUN", Type = "Alarm-/Kontaktsensor", IsPresent = false, Battery = "—" },
-            new() { Name = "Steckdose Büro", Radio = "DECT", Type = "Steckdose", IsPresent = true, Values = "An · 42,0 W" },
+            new() { Name = "Steckdose Büro", Radio = "DECT", Type = "Steckdose", IsPresent = true, Values = "An · 42,0 W", PowerW = 42, EnergyWh = 83200 },
+            new() { Name = "Steckdose Wohnzimmer", Radio = "DECT", Type = "Steckdose", IsPresent = true, Values = "An · 118,0 W", PowerW = 118, EnergyWh = 212500 },
         };
         int a = 1;
         foreach (var s in smart)
@@ -119,7 +120,7 @@ public static class DemoData
                 if (up) on.Add(d.Key);
             }
             on.AddRange(smart.Where(s => s.IsPresent).Select(s => s.Key));
-            History.All.Add(new Snap { T = t, On = on, Total = net.Count + smart.Count, Inet = !(i >= 60 && i < 63) });
+            History.All.Add(new Snap { T = t, On = on, Total = net.Count + smart.Count, Inet = !(i >= 60 && i < 63), Pw = smart.Where(s => s.PowerW != null).ToDictionary(s => s.Key, s => Math.Round(s.PowerW!.Value * (0.55 + 0.9 * Math.Abs(Math.Sin(i / 9.0 + s.PowerW.Value))), 1)) });
         }
     }
 }

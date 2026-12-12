@@ -41,7 +41,7 @@ li{margin:3px 0}
   <a href="#neu">Neue Geräte</a><a href="#ident">Gerät identifizieren</a><a href="#smart">Smart Home / Zigbee</a><a href="#steuern">Schalten &amp; Steuern</a>
   <a href="#internet">Internet &amp; Kabel</a><a href="#verlauf">Verlauf</a><a href="#analyse">Analyse (WLAN, Sicherheit)</a><a href="#laufwerke">Laufwerke &amp; Freigaben</a>
   <h2>Komfort</h2>
-  <a href="#meldungen">Meldungen &amp; Infobereich</a><a href="#widget">Widget</a><a href="#export">Export &amp; Bericht</a><a href="#boxen">Mehrere Boxen</a><a href="#einstellungen">Einstellungen</a>
+  <a href="#ereignisse">Ereignisse</a><a href="#tempo">Geschwindigkeitstest</a><a href="#strom">Stromverbrauch</a><a href="#suche">Suche</a><a href="#design">Design</a><a href="#updates">Updates</a><a href="#meldungen">Meldungen &amp; Infobereich</a><a href="#widget">Widget</a><a href="#export">Export &amp; Bericht</a><a href="#boxen">Mehrere Boxen</a><a href="#einstellungen">Einstellungen</a>
   <h2>Hilfe</h2>
   <a href="#sicherheit">Sicherheit &amp; Datenschutz</a><a href="#problem">Fehlerbehebung</a><a href="#kommando">Kommandozeile</a><a href="#dateien">Dateien &amp; Ordner</a>
 </nav>
@@ -127,6 +127,13 @@ li{margin:3px 0}
 <li>Weitere Stellen wiederholen (je Raum 1–2 Punkte genügen). Mit <kbd>Esc</kbd> beenden.</li>
 </ol>
 <p>Aus den Messpunkten wird eine Heatmap berechnet: <b>grün</b> = gutes, <b>rot</b> = schwaches Signal. Bereiche weit entfernt von Messpunkten bleiben unkoloriert. So finden Sie Funklöcher und den besten Standort für einen Repeater. „Messpunkte löschen“ setzt zurück. Hinweis: Die Messung gilt für das WLAN-Netz, mit dem der PC gerade verbunden ist; Wände, Möbel und Tageszeit beeinflussen sie.</p>
+<h3>Zoom und Messpunkte bearbeiten</h3>
+<ul>
+<li><b>Zoom:</b> Mausrad über dem Plan vergrößert/verkleinert bis 8-fach, mit gedrückter Maustaste lässt sich der Plan verschieben. <b>⤢ Einpassen</b> setzt zurück.</li>
+<li><b>Messpunkte einzeln ändern:</b> Punkt mit der Maus verschieben; Rechtsklick → „Notiz bearbeiten …“ oder „Messpunkt löschen“. Der Mauszeiger über einem Punkt zeigt Signalstärke, Netz, Uhrzeit und Notiz.</li>
+</ul>
+<h3>Repeater-Tipp</h3>
+<p><b>🔧 Repeater-Tipp</b> wertet die Messpunkte aus (mindestens 3). Gibt es Bereiche mit weniger als 40 % Signal, schlägt die App einen Standort 📍 vor, der selbst noch mindestens 50 % Empfang hat und möglichst viele schwache Bereiche in der Umgebung abdeckt. Nach dem Aufstellen neu messen. Gibt es keinen Standort mit ausreichendem Empfang, weist die App darauf hin.</p>
 <p><b>⭳ Bild</b> speichert den Plan samt Geräten, Linien, Kreisen und Heatmap als PNG.</p>
 <div class="tip">Pläne und Positionen liegen lokal in <code>%AppData%\FritzNetMonitor\plan.json</code> und <code>plans\</code>.</div>
 
@@ -136,7 +143,7 @@ li{margin:3px 0}
 <li><b>Filter:</b> Suche nach Name, eigenem Namen, Raum, IP oder MAC. <b>Nur online</b> blendet Offline-Geräte aus.</li>
 <li><b>Klick auf eine Zeile</b> öffnet das Detailfenster. <b>Doppelklick</b> öffnet die Zugangsdaten für Dateifreigaben des Geräts.</li>
 <li><b>Rechtsklick:</b> „Name / Raum / Notiz bearbeiten …“ und „Zugangsdaten für Freigaben …“.</li>
-<li>Spaltenköpfe anklicken sortiert.</li>
+<li>Spaltenköpfe anklicken sortiert. <b>Spalten ▾</b> blendet Spalten ein/aus, <b>Nach Raum gruppieren</b> sortiert die Liste nach den vergebenen Räumen. Beides wird gemerkt.</li>
 </ul>
 
 <h2 class="sec" id="detail">Detailfenster</h2>
@@ -237,6 +244,34 @@ li{margin:3px 0}
 <li><b>Freigaben anderer Computer:</b> Die App fragt die SMB-Freigaben der Online-Geräte ab. Standardmäßig mit Ihrem Windows-Konto.</li>
 <li><b>Zugangsdaten je Gerät:</b> Doppelklick auf ein Gerät (Reiter Netzwerkgeräte) → Benutzer/Kennwort für dessen Freigaben (z. B. NAS). Das Kennwort wird verschlüsselt im Windows-Tresor gespeichert.</li>
 <li>Meldungen wie „Freigaben nicht lesbar (Zugriff verweigert)“ bedeuten: Anmeldung fehlt oder falsch. „Nicht erreichbar“: Gerät/Dienst antwortet nicht.</li>
+</ul>
+
+<h2 class="sec" id="suche">Suche (Strg+K)</h2>
+<p>Die Schaltfläche <b>Suchen</b> in der Kopfzeile oder <kbd>Strg</kbd>+<kbd>K</kbd> öffnet die Schnellsuche. Sie findet Seiten der App, Geräte (nach Name, Raum, IP oder MAC), Smart-Home-Geräte und Hilfekapitel. Mit <kbd>↑</kbd>/<kbd>↓</kbd> wählen, <kbd>Enter</kbd> springt direkt hin (bei Geräten öffnet sich das Detailfenster). In der Hilfe selbst gibt es zusätzlich ein Suchfeld über dem Inhaltsverzeichnis, das auch den Text der Kapitel durchsucht.</p>
+
+<h2 class="sec" id="ereignisse">Ereignisse (Störungsprotokoll)</h2>
+<p>Alles Auffällige wird mit Uhrzeit protokolliert, auch wenn Windows-Hinweise ausgeschaltet sind oder Stille Zeiten gelten: Gerät offline/wieder online, Internet getrennt/wieder da (mit Fehlercode), Batterie schwach, Smart-Home-Gerät nicht erreichbar, neues Gerät. Die Zusammenfassung oben nennt Anzahl und Dauer der Internet-Ausfälle – ein guter Beleg gegenüber dem Anbieter.</p>
+<ul>
+<li>Filter nach Art und Zeitraum (24 Stunden bis 90 Tage), Fehler stehen rot.</li>
+<li><b>⭳ CSV</b> exportiert die angezeigte Liste für Excel. Das Protokoll liegt in <code>events.jsonl</code> und wird 90 Tage gehalten.</li>
+<li>Es werden nur Zeiten erfasst, in denen die App läuft.</li>
+</ul>
+
+<h2 class="sec" id="tempo">Geschwindigkeitstest</h2>
+<p>Im Bereich <b>Internet &amp; Kabel</b> unter „Geschwindigkeitstest“: <b>▶ Test starten</b> misst Latenz, Download und Upload dieses PCs (ca. 15 Sekunden). Die Messung nutzt den Dienst <code>speed.cloudflare.com</code>; übertragen werden nur Testdaten, keine persönlichen Angaben, und nur auf Knopfdruck. Ergebnisse werden gespeichert (letzte 8 mit Balken) und mit der Sync-Rate der Box verglichen. Per WLAN ist das Ergebnis meist niedriger als per LAN – für den Vergleich mit den Kabelwerten am besten per Netzwerkkabel messen.</p>
+
+<h2 class="sec" id="strom">Stromverbrauch</h2>
+<p>Für DECT-Steckdosen mit Messfunktion (z. B. FRITZ!DECT 200/210) zeigt die Seite <b>Stromverbrauch</b> die aktuelle Leistung, den Verbrauch heute / 7 / 30 Tage in kWh und die Kosten. Das Feld „Strompreis“ oben rechts (€/kWh) lässt sich anpassen. Darunter steht der Verbrauch je Tag der letzten 14 Tage. Der Verbrauch wird aus den Leistungswerten jeder Aktualisierung berechnet (Schätzung, kein geeichter Zähler); Zeiten, in denen die App nicht lief, fehlen.</p>
+
+<h2 class="sec" id="design">Design: hell oder dunkel</h2>
+<p><b>Einstellungen → Design</b>: „Wie Windows“ (Standard), „Hell“ oder „Dunkel“. Die Auswahl wirkt nach einem Neustart der App. Die Netzwerk-Karte und der Raumplan behalten ihre hellen Karten, damit Farben und Linien gut lesbar bleiben.</p>
+
+<h2 class="sec" id="updates">Updates</h2>
+<p>Die App kann auf neue Versionen prüfen. Unter <b>Einstellungen → Updates</b> tragen Sie eine <b>Quelle</b> ein: einen Ordner oder eine Netzfreigabe (z. B. auf dem NAS) oder eine https-Adresse, in der die Dateien <code>version.json</code> und <code>FritzNetMonitor-Setup.exe</code> liegen. Beide Dateien erzeugt <code>installer\build-installer.ps1</code> im Ordner <code>installer\Output</code>.</p>
+<ul>
+<li>Beim Start wird höchstens alle 12 Stunden geprüft; <b>Jetzt prüfen</b> startet die Prüfung sofort.</li>
+<li>Ist eine neuere Version vorhanden, fragt die App nach. Erst nach „Ja“ wird das Setup geholt und gestartet; die App beendet sich dafür.</li>
+<li>Ohne eingetragene Quelle passiert nichts, es wird nichts ins Internet gesendet.</li>
 </ul>
 
 <h2 class="sec" id="meldungen">Meldungen &amp; Infobereich</h2>
@@ -341,6 +376,7 @@ li{margin:3px 0}
 <tr><td><code>%AppData%\FritzNetMonitor\settings.json</code></td><td>Adresse, Benutzer, Master-Kennwort-Prüfwerte, Benutzernamen für Freigaben (keine Kennwörter)</td></tr>
 <tr><td><code>meta.json</code></td><td>Eigene Namen, Räume, Notizen, „bekannt“, „wichtig“</td></tr>
 <tr><td><code>plan.json</code>, <code>plans\</code></td><td>Raumpläne: Bilder, Geräte-Positionen, Maßstab, Messpunkte</td></tr>
+<tr><td><code>events.jsonl</code>, <code>speed.jsonl</code></td><td>Störungsprotokoll (90 Tage), Ergebnisse der Geschwindigkeitstests</td></tr>
 <tr><td><code>history.jsonl</code></td><td>Verlauf (30 Tage)</td></tr>
 <tr><td><code>appsettings.json</code></td><td>Einstellungen der App (Meldungen, Autostart, Widget-Position)</td></tr>
 <tr><td><code>vendors.json</code></td><td>Zwischenspeicher der Hersteller-Suche</td></tr>

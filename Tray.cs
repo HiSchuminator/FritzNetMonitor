@@ -81,6 +81,7 @@ public class ChangeWatcher
     bool? _inet;
     readonly HashSet<string> _batteryNotified = new();
     readonly Dictionary<string, int> _missing = new();
+    readonly HashSet<string> _wasOfflineLogged = new();
 
     /// <summary>Stille Zeiten (z. B. 22:00–07:00, auch über Mitternacht).</summary>
     public static bool Quiet(AppSettings s)
@@ -128,6 +129,17 @@ public class ChangeWatcher
             }
             if (s.NotifyInternet && wan != null && _inet != null && _inet != wan.Connected)
                 lines.Add((wan.Connected ? "Internet wieder verbunden" : "Internetverbindung getrennt", wan.Connected ? "Die FRITZ!Box ist wieder online." : (wan.LastError is { Length: > 0 } e && e != "ERROR_NONE" ? e : "Die FRITZ!Box hat keine Verbindung zum Internet."), !wan.Connected));
+        }
+        // Störungsprotokoll: unabhängig von Benachrichtigungen und Stillen Zeiten
+        if (_net != null)
+        {
+            foreach (var (t, x, w) in lines)
+                EventLog.Add(t.StartsWith("Internet") ? "Internet" : t.StartsWith("Gerät") ? "Gerät" : t.StartsWith("Neues") ? "Neu" : "Smart Home", t.StartsWith("Gerät") || t.StartsWith("Neues") || t.StartsWith("Batterie") ? $"{t}: {x}" : t.StartsWith("Smart") ? $"{x}: nicht erreichbar" : (t.Contains("getrennt") ? $"{t} ({x})" : t), w);
+            foreach (var d in net)
+                if (d.IsOnline && !d.IsGuest && d.Key.Length > 0 && _net.TryGetValue(d.Key, out var was0) && !was0 && (_wasOfflineLogged.Remove(d.Key)))
+                    EventLog.Add("Gerät", $"{d.DisplayName} ist wieder online", false);
+            int need2 = s.OfflineConfirm ? 2 : 1;
+            foreach (var d in net) if (!d.IsOnline && _missing.GetValueOrDefault(d.Key) >= need2) _wasOfflineLogged.Add(d.Key);
         }
         if (!Quiet(s)) foreach (var (t, x, w) in lines) Tray.Notify(t, x, w);
         _net = nowNet; _smart = nowSmart; if (wan != null) _inet = wan.Connected;

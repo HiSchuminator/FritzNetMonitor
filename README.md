@@ -14,7 +14,10 @@ Windows-App (WPF, .NET 8) zur Überwachung des Heimnetzes einer FRITZ!Box (getes
 - Analyse: WLAN-Auswertung, Sicherheitsüberblick
 - Windows-Benachrichtigungen (ruhiger, Stille Zeiten), Infobereich mit Schnellzugriff und Gastzugang
 - Schwebendes Mini-Widget, wöchentlicher HTML-Bericht, mehrere FRITZ!Boxen (Profile)
-- Integrierte HTML-Hilfe (F1)
+- Integrierte Hilfe mit Suche (F1), globale Schnellsuche (Strg+K)
+- Ereignisprotokoll (Störungen, 90 Tage, CSV), Geschwindigkeitstest, Stromverbrauch der DECT-Steckdosen mit Kosten
+- Raumplan: Zoom, Messpunkte bearbeiten, Repeater-Tipp; Geräteliste mit Spaltenauswahl und Raum-Gruppierung
+- Helles/dunkles Design (Einstellungen), Update-Prüfung über Ordner/Freigabe/https (`version.json` neben dem Setup)
 - Netzlaufwerke und SMB-Freigaben mit Zugangsdaten je Gerät
 - Export: PNG, CSV, HTML-Bericht
 - Kennwörter im Windows-Tresor, optional mit Master-Kennwort (AES-GCM)

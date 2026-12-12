@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 
 namespace FritzNetMonitor;
@@ -70,7 +70,7 @@ public static class Prompt
 
 public static class SettingsDialog
 {
-    public static void Show(Window owner, Action onChanged, Action markAllKnown, Action clearHistory)
+    public static void Show(Window owner, Action onChanged, Action markAllKnown, Action clearHistory, Action? checkUpdate = null)
     {
         var s = AppSettingsStore.Current;
         var w = Dlg.Base(owner, "Einstellungen", 440);
@@ -91,14 +91,25 @@ public static class SettingsDialog
         quietRow.Children.Add(new TextBlock { Text = "  Uhr (hh:mm)", VerticalAlignment = VerticalAlignment.Center, Foreground = System.Windows.Media.Brushes.Gray });
         var rep = C("Wöchentlichen HTML-Bericht automatisch speichern", s.AutoReport);
         var repDir = new TextBox { Text = s.ReportDir, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(22, 0, 0, 4), ToolTip = "Zielordner (leer = Dokumente\\FritzNetMonitor-Berichte)" };
+        var theme = new ComboBox { Width = 170, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 4) };
+        foreach (var t in new[] { "Wie Windows (automatisch)", "Hell", "Dunkel" }) theme.Items.Add(t);
+        theme.SelectedIndex = s.Theme == "light" ? 1 : s.Theme == "dark" ? 2 : 0;
+        var updOn = C("Beim Start nach Updates suchen", s.UpdateCheck);
+        var updSrc = new TextBox { Text = s.UpdateSource, Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(22, 0, 0, 4), ToolTip = "Ordner/Netzfreigabe oder https-Adresse, in der version.json und FritzNetMonitor-Setup.exe liegen" };
+        var updBtn = Dlg.Btn("Jetzt prüfen"); updBtn.Margin = new Thickness(22, 0, 0, 0); updBtn.HorizontalAlignment = HorizontalAlignment.Left;
+        updBtn.Click += (_, _) => { s.UpdateSource = updSrc.Text.Trim(); AppSettingsStore.Save(); w.DialogResult = false; checkUpdate?.Invoke(); };
         var p = new StackPanel { Margin = new Thickness(18) };
         p.Children.Add(new TextBlock { Text = "Einstellungen", FontWeight = FontWeights.SemiBold, FontSize = 16, Margin = new Thickness(0, 0, 0, 8) });
         p.Children.Add(auto); p.Children.Add(tray);
+        p.Children.Add(new TextBlock { Text = "Design (wirkt nach Neustart der App)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        p.Children.Add(theme);
         p.Children.Add(new TextBlock { Text = "Benachrichtigungen (Windows-Hinweis)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
         p.Children.Add(nOff); p.Children.Add(nNew); p.Children.Add(nBat); p.Children.Add(nNet);
         p.Children.Add(confirm); p.Children.Add(quiet); p.Children.Add(quietRow);
         p.Children.Add(new TextBlock { Text = "Bericht", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
         p.Children.Add(rep); p.Children.Add(repDir);
+        p.Children.Add(new TextBlock { Text = "Updates", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        p.Children.Add(updOn); p.Children.Add(updSrc); p.Children.Add(updBtn);
         p.Children.Add(new TextBlock { Text = "Daten", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6) });
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         var known = Dlg.Btn("Alle als bekannt markieren"); known.Margin = new Thickness(0); known.Click += (_, _) => { markAllKnown(); MessageBox.Show(w, "Alle Geräte sind jetzt als bekannt markiert."); };
@@ -108,8 +119,11 @@ public static class SettingsDialog
         var b = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
         var ok = Dlg.Btn("Speichern", def: true); ok.Click += (_, _) => w.DialogResult = true;
         b.Children.Add(Dlg.Btn("Abbrechen", cancel: true)); b.Children.Add(ok); p.Children.Add(b);
-        w.Content = p;
+        w.Content = new ScrollViewer { Content = p, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        w.SizeToContent = SizeToContent.Height; w.MaxHeight = Math.Max(400, SystemParameters.WorkArea.Height * 0.92);
         if (w.ShowDialog() != true) return;
+        s.Theme = theme.SelectedIndex == 1 ? "light" : theme.SelectedIndex == 2 ? "dark" : "auto";
+        s.UpdateCheck = updOn.IsChecked == true; s.UpdateSource = updSrc.Text.Trim();
         s.Autostart = auto.IsChecked == true; s.CloseToTray = tray.IsChecked == true;
         s.NotifyOffline = nOff.IsChecked == true; s.NotifyNew = nNew.IsChecked == true;
         s.NotifyBattery = nBat.IsChecked == true; s.NotifyInternet = nNet.IsChecked == true;

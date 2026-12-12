@@ -13,7 +13,11 @@ namespace FritzNetMonitor;
 
 // ---------- Daten ----------
 public class PlanPos { public double X { get; set; } public double Y { get; set; } }
-public class PlanPt { public double X { get; set; } public double Y { get; set; } public int Sig { get; set; } public string Info { get; set; } = ""; }
+public class PlanPt
+{
+    public double X { get; set; } public double Y { get; set; } public int Sig { get; set; } public string Info { get; set; } = "";
+    public DateTime T { get; set; } public string Note { get; set; } = "";
+}
 
 public class PlanFloor
 {
@@ -128,7 +132,9 @@ public class PlanView : Grid
         foreach (var c in new[] { _cLines, _cCircles, _cNames, _cHeat }) { c.Checked += (_, _) => Redraw(); c.Unchecked += (_, _) => Redraw(); bar.Children.Add(c); }
         bar.Children.Add(Btn("📏 Maßstab", () => StartMode(Mode.Scale, "Maßstab: zwei Punkte auf dem Plan anklicken, deren Abstand Sie kennen (z. B. eine Wandlänge)."), "Maßstab setzen"));
         bar.Children.Add(Btn("📶 Messen", () => StartMode(Mode.Measure, "Messen: Stellen Sie sich mit dem Laptop an eine Stelle und klicken Sie dort auf den Plan. Die WLAN-Stärke dieses PCs wird gemessen. Mit Esc beenden."), "Messpunkt für die Heatmap setzen"));
+        bar.Children.Add(Btn("🔧 Repeater-Tipp", RepeaterTip, "Aus den Messpunkten einen Standort für einen Repeater vorschlagen"));
         bar.Children.Add(Btn("Messpunkte löschen", ClearPts));
+        bar.Children.Add(Btn("⤢ Einpassen", () => { _zoom = 1; _tx = _ty = 0; ApplyView(); }, "Zoom zurücksetzen (Mausrad = Zoom, Ziehen = Verschieben)"));
         bar.Children.Add(Btn("⭳ Bild", SavePng, "Plan mit Geräten als PNG speichern"));
         Children.Add(bar);
 
@@ -165,10 +171,91 @@ public class PlanView : Grid
         };
         KeyDown += (_, e) => { if (e.Key == Key.Escape) StartMode(Mode.Move, ""); };
         Focusable = true;
+        InitView();
         LoadFloors();
     }
 
     readonly Grid _area;
+
+    // ---------- Zoom / Verschieben ----------
+    double _zoom = 1, _tx, _ty;
+    Point? _tip;
+    readonly ScaleTransform _scaleT = new(1, 1);
+    readonly TranslateTransform _moveT = new();
+    bool _panning; Point _panStart; double _panTx, _panTy;
+
+    void InitView()
+    {
+        _area.ClipToBounds = true;
+        _stage.RenderTransformOrigin = new Point(0.5, 0.5);
+        _stage.RenderTransform = new TransformGroup { Children = { _scaleT, _moveT } };
+        _area.MouseWheel += (_, e) =>
+        {
+            if (_w < 20) return;
+            double old = _zoom, nz = Math.Clamp(old * (e.Delta > 0 ? 1.18 : 1 / 1.18), 1, 8);
+            if (Math.Abs(nz - old) < 1e-6) return;
+            var p = e.GetPosition(_stage); double cx = _w / 2, cy = _h / 2;
+            _zoom = nz; _tx += (old - nz) * (p.X - cx); _ty += (old - nz) * (p.Y - cy);
+            if (_zoom <= 1.001) { _zoom = 1; _tx = _ty = 0; }
+            ApplyView(); e.Handled = true;
+        };
+        _area.MouseMove += (_, e) =>
+        {
+            if (!_panning) return;
+            var p = e.GetPosition(_area); _tx = _panTx + (p.X - _panStart.X); _ty = _panTy + (p.Y - _panStart.Y); ApplyView();
+        };
+        _area.MouseLeftButtonUp += (_, _) => { if (_panning) { _panning = false; _area.ReleaseMouseCapture(); } };
+    }
+
+    void ApplyView()
+    {
+        _scaleT.ScaleX = _scaleT.ScaleY = _zoom;
+        // Plan nie ganz aus dem Bild schieben
+        double mx = (_zoom - 1) * _w / 2 + 40, my = (_zoom - 1) * _h / 2 + 40;
+        _tx = Math.Clamp(_tx, -mx, mx); _ty = Math.Clamp(_ty, -my, my);
+        _moveT.X = _tx; _moveT.Y = _ty;
+    }
+
+    /// <summary>Schwache Bereiche (&lt; 40 %) aus den Messpunkten ermitteln und einen Standort vorschlagen, der selbst noch guten Empfang (&gt;= 50 %) hat.</summary>
+    void RepeaterTip()
+    {
+        var f = Floor;
+        if (f == null || f.Pts.Count < 3) { MessageBox.Show(OwnerWindow, "Für einen Tipp werden mindestens 3 Messpunkte benötigt (📶 Messen).", "Repeater-Tipp", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        double aspect = _h / _w; int cols = 40, rows = Math.Max(8, (int)Math.Round(cols * aspect));
+        double[,] est = new double[cols, rows]; bool[,] known = new bool[cols, rows];
+        for (int y = 0; y < rows; y++)
+            for (int x = 0; x < cols; x++)
+            {
+                double px = (x + 0.5) / cols, py = (y + 0.5) / rows, num = 0, den = 0, near = 9;
+                foreach (var p in f.Pts)
+                {
+                    double dx = px - p.X, dy = (py - p.Y) * aspect, d2 = dx * dx + dy * dy + 1e-5;
+                    double w = 1 / (d2 * d2); num += w * p.Sig; den += w; near = Math.Min(near, Math.Sqrt(d2));
+                }
+                est[x, y] = num / den; known[x, y] = near < 0.22;
+            }
+        int weak = 0; foreach (var k in Enumerable.Range(0, cols * rows)) { int x = k % cols, y = k / cols; if (known[x, y] && est[x, y] < 40) weak++; }
+        if (weak == 0) { _tip = null; Redraw(); _hint.Text = "Keine Funklöcher gefunden – alle Messpunkte haben ≥ 40 % Signal. Weitere Messpunkte in den Randbereichen könnten das Bild verbessern."; return; }
+        double best = -1; Point bp = default; const double R = 0.2;
+        for (int y = 0; y < rows; y++)
+            for (int x = 0; x < cols; x++)
+            {
+                if (!known[x, y] || est[x, y] < 50) continue;
+                double cx = (x + 0.5) / cols, cy = (y + 0.5) / rows, score = 0;
+                for (int y2 = 0; y2 < rows; y2++)
+                    for (int x2 = 0; x2 < cols; x2++)
+                    {
+                        if (!known[x2, y2] || est[x2, y2] >= 40) continue;
+                        double dx = cx - (x2 + 0.5) / cols, dy = (cy - (y2 + 0.5) / rows) * aspect;
+                        double d = Math.Sqrt(dx * dx + dy * dy); if (d < R) score += (1 - d / R) * (50 - Math.Min(40, est[x2, y2]) + 10);
+                    }
+                score += est[x, y] * 0.05;
+                if (score > best) { best = score; bp = new Point(cx, cy); }
+            }
+        if (best <= 0) { _tip = null; Redraw(); _hint.Text = "Es gibt Funklöcher, aber keinen Standort mit ausreichendem Empfang (≥ 50 %) in der Nähe. Ein Repeater wäre dort zu weit von der Box; besser eine Zwischenstation oder Powerline-Repeater."; return; }
+        _tip = bp; Redraw();
+        _hint.Text = $"📍 Vorschlag: Repeater an der markierten Stelle (dort ≈ {est[(int)Math.Min(cols - 1, bp.X * cols), (int)Math.Min(rows - 1, bp.Y * rows)]:0} % Empfang). Er verbessert die {weak} schwachen Bereiche in der Umgebung. Nach dem Aufstellen neu messen.";
+    }
 
     // ---------- Daten übernehmen ----------
     public void Update(List<NetDevice> net, List<SmartDevice> smart, MapNode? root)
@@ -201,7 +288,7 @@ public class PlanView : Grid
 
     void LoadFloor()
     {
-        _bmp = null; _img.Source = null;
+        _bmp = null; _img.Source = null; _tip = null; _zoom = 1; _tx = _ty = 0; ApplyView();
         var f = Floor;
         if (f != null)
         {
@@ -314,8 +401,32 @@ public class PlanView : Grid
         // Messpunkte und Maßstabspunkte
         foreach (var p in f.Pts)
         {
-            var dot = new Ellipse { Width = 9, Height = 9, Fill = Brushes.White, Stroke = B("#111827"), StrokeThickness = 1.2, ToolTip = $"{p.Sig} % {p.Info}" };
-            Canvas.SetLeft(dot, p.X * _w - 4.5); Canvas.SetTop(dot, p.Y * _h - 4.5); _top.Children.Add(dot);
+            var pt = p;
+            var dot = new Ellipse { Width = 11, Height = 11, Fill = Brushes.White, Stroke = B("#111827"), StrokeThickness = 1.4, Cursor = Cursors.Hand };
+            dot.ToolTip = $"{p.Sig} % {p.Info}" + (p.T > DateTime.MinValue ? $"\n{p.T:dd.MM.yyyy HH:mm}" : "") + (p.Note.Length > 0 ? "\n" + p.Note : "") + "\n(ziehen = verschieben, Rechtsklick = Optionen)";
+            Canvas.SetLeft(dot, p.X * _w - 5.5); Canvas.SetTop(dot, p.Y * _h - 5.5); _top.Children.Add(dot);
+            bool down = false, moved = false;
+            dot.MouseLeftButtonDown += (_, e) => { if (_mode != Mode.Move) return; down = true; moved = false; dot.CaptureMouse(); e.Handled = true; };
+            dot.MouseMove += (_, e) =>
+            {
+                if (!down) return; moved = true; var q = e.GetPosition(_stage);
+                pt.X = Math.Clamp(q.X / _w, 0, 1); pt.Y = Math.Clamp(q.Y / _h, 0, 1);
+                Canvas.SetLeft(dot, pt.X * _w - 5.5); Canvas.SetTop(dot, pt.Y * _h - 5.5);
+            };
+            dot.MouseLeftButtonUp += (_, e) => { if (!down) return; down = false; dot.ReleaseMouseCapture(); e.Handled = true; if (moved) { PlanStore.Save(); Redraw(); } };
+            var cm = new ContextMenu();
+            var note = new MenuItem { Header = "Notiz bearbeiten …" };
+            note.Click += (_, _) => { var n = Prompt.Ask(OwnerWindow!, "Messpunkt", "Notiz (z. B. „Sofa, 5 GHz“):", pt.Note); if (n != null) { pt.Note = n; PlanStore.Save(); Redraw(); } };
+            var del = new MenuItem { Header = "Messpunkt löschen" };
+            del.Click += (_, _) => { f.Pts.Remove(pt); PlanStore.Save(); Redraw(); };
+            cm.Items.Add(note); cm.Items.Add(del); dot.ContextMenu = cm;
+        }
+        if (_tip is Point tp)
+        {
+            var star = new TextBlock { Text = "📍", FontSize = 26, ToolTip = "Vorschlag für den Standort eines Repeaters", IsHitTestVisible = false };
+            Canvas.SetLeft(star, tp.X * _w - 14); Canvas.SetTop(star, tp.Y * _h - 28); _top.Children.Add(star);
+            var lbl = new TextBlock { Text = "Repeater-Tipp", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = B("#7C3AED"), Background = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)), IsHitTestVisible = false };
+            Canvas.SetLeft(lbl, tp.X * _w - 28); Canvas.SetTop(lbl, tp.Y * _h + 2); _top.Children.Add(lbl);
         }
         foreach (var sp in _scalePts)
         {
@@ -453,6 +564,9 @@ public class PlanView : Grid
         var p = e.GetPosition(_stage); double fx = Math.Clamp(p.X / _w, 0, 1), fy = Math.Clamp(p.Y / _h, 0, 1);
         switch (_mode)
         {
+            case Mode.Move:
+                if (_zoom > 1.001) { _panning = true; _panStart = e.GetPosition(_area); _panTx = _tx; _panTy = _ty; _area.CaptureMouse(); }
+                break;
             case Mode.Place when _placeKey != null:
                 f.Pos[_placeKey] = new PlanPos { X = fx, Y = fy }; PlanStore.Save();
                 StartMode(Mode.Move, ""); RebuildList(); break;
@@ -470,7 +584,7 @@ public class PlanView : Grid
             case Mode.Measure:
                 var r = WifiProbe.Read();
                 if (r == null) { MessageBox.Show(OwnerWindow, "Dieser PC ist nicht per WLAN verbunden – die Signalstärke kann nicht gemessen werden.", "Messen", MessageBoxButton.OK, MessageBoxImage.Information); break; }
-                f.Pts.Add(new PlanPt { X = fx, Y = fy, Sig = r.Value.sig, Info = r.Value.info }); PlanStore.Save(); Redraw();
+                f.Pts.Add(new PlanPt { X = fx, Y = fy, Sig = r.Value.sig, Info = r.Value.info, T = DateTime.Now }); _tip = null; PlanStore.Save(); Redraw();
                 _hint.Text = $"Gemessen: {r.Value.sig} % ({r.Value.info}). Weitere Stelle anklicken oder Esc zum Beenden.";
                 break;
         }

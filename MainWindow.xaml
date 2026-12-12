@@ -3,13 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="FRITZ!Box Netzwerkübersicht" Height="740" Width="1180" MinWidth="860" MinHeight="520"
         Icon="app.ico" WindowState="Maximized" KeyDown="Window_KeyDown"
-        Background="{StaticResource Bg}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
-        Foreground="{StaticResource Text}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+        Background="{DynamicResource Bg}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
+        Foreground="{DynamicResource Text}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
 
     <Window.Resources>
         <!-- Kennzahl-Karte -->
         <Style x:Key="StatLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="FontSize" Value="12"/>
         </Style>
         <Style x:Key="StatValue" TargetType="TextBlock">
@@ -20,7 +20,7 @@
         <Style x:Key="NavBtn" TargetType="RadioButton">
             <Setter Property="GroupName" Value="nav"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Text}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
@@ -28,9 +28,9 @@
                             <ContentPresenter x:Name="Cp" TextElement.FontWeight="SemiBold"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#F1F5F9"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#EAF1FF"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Sel}"/>
                                 <Setter TargetName="Cp" Property="TextElement.Foreground" Value="{StaticResource Accent}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -39,14 +39,14 @@
             </Setter>
         </Style>
         <Style x:Key="NavHead" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="12,16,0,4"/>
         </Style>
         <Style x:Key="SideBtn" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -54,7 +54,7 @@
                             <ContentPresenter HorizontalAlignment="Left" TextElement.FontWeight="SemiBold"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#F1F5F9"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
@@ -71,7 +71,7 @@
         </Grid.ColumnDefinitions>
 
         <!-- Seitenleiste -->
-        <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+        <Border Grid.Column="0" Background="{DynamicResource SideBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
             <DockPanel Margin="12,18,12,14">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,6">
                     <Border Width="34" Height="34" CornerRadius="10" Background="{StaticResource Accent}" Margin="0,0,10,0">
@@ -80,7 +80,7 @@
                     <TextBlock Text="FritzNetMonitor" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom">
-                    <Border Height="1" Background="{StaticResource Line}" Margin="0,8,0,6"/>
+                    <Border Height="1" Background="{DynamicResource Line}" Margin="0,8,0,6"/>
                     <Button x:Name="BoxButton" Content="📡  Box ▾" Style="{StaticResource SideBtn}" Click="Box_Click" ToolTip="Zwischen mehreren FRITZ!Boxen wechseln"/>
                     <Button Content="🖼  Widget" Style="{StaticResource SideBtn}" Click="Widget_Click" ToolTip="Kleines schwebendes Fenster mit dem Wichtigsten"/>
                     <Button x:Name="SecurityButton" Content="🔓  Sicherheit" Style="{StaticResource SideBtn}" Click="Security_Click"/>
@@ -95,10 +95,12 @@
                         <RadioButton x:Name="NavNet" Tag="NetTab" Style="{StaticResource NavBtn}" Content="💻  Geräte" Checked="Nav_Checked"/>
                         <TextBlock Text="SMART HOME" Style="{StaticResource NavHead}"/>
                         <RadioButton x:Name="NavZig" Tag="ZigTab" Style="{StaticResource NavBtn}" Content="💡  Zigbee / Smart Home" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavPower" Tag="PowerTab" Style="{StaticResource NavBtn}" Content="⚡  Stromverbrauch" Checked="Nav_Checked"/>
                         <TextBlock Text="INTERNET" Style="{StaticResource NavHead}"/>
                         <RadioButton x:Name="NavInet" Tag="InetTab" Style="{StaticResource NavBtn}" Content="🌐  Internet &amp; Kabel" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavHist" Tag="HistTab" Style="{StaticResource NavBtn}" Content="📈  Verlauf" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavAna" Tag="AnalysisTab" Style="{StaticResource NavBtn}" Content="🔎  Analyse" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavLog" Tag="LogTab" Style="{StaticResource NavBtn}" Content="📋  Ereignisse" Checked="Nav_Checked"/>
                         <TextBlock Text="WEITERES" Style="{StaticResource NavHead}"/>
                         <RadioButton x:Name="NavDrive" Tag="DriveTab" Style="{StaticResource NavBtn}" Content="🗄  Laufwerke" Checked="Nav_Checked"/>
                     </StackPanel>
@@ -117,6 +119,7 @@
             <!-- Kopfzeile -->
             <DockPanel Grid.Row="0" Margin="0,0,0,18">
                 <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="⟳   Jetzt aktualisieren" Click="Refresh_Click"/>
+                <Button DockPanel.Dock="Right" Content="🔍  Suchen" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Search_Click" ToolTip="Geräte, Seiten und Hilfe durchsuchen (Strg+K)"/>
                 <Button DockPanel.Dock="Right" Content="⚙  Einstellungen" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Settings_Click"/>
                 <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="⭳  Export" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Export_Click">
                     <Button.ContextMenu>
@@ -130,7 +133,7 @@
                 <StackPanel Orientation="Horizontal">
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="TitleText" Text="Netzwerkübersicht" FontSize="22" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="SubText" Foreground="{StaticResource Muted}"/>
+                        <TextBlock x:Name="SubText" Foreground="{DynamicResource Muted}"/>
                     </StackPanel>
                 </StackPanel>
             </DockPanel>
@@ -161,6 +164,14 @@
                 <TabControl.Resources>
                     <Style TargetType="TabItem"><Setter Property="Visibility" Value="Collapsed"/></Style>
                 </TabControl.Resources>
+                <!-- Ereignisse -->
+                <TabItem x:Name="LogTab" Header="Ereignisse">
+                    <Border Style="{StaticResource CardBorder}" Margin="0,4,0,0" Padding="14,4,14,12"><ContentControl x:Name="LogHost"/></Border>
+                </TabItem>
+                <!-- Stromverbrauch -->
+                <TabItem x:Name="PowerTab" Header="Stromverbrauch">
+                    <ContentControl x:Name="PowerHost" Margin="0,4,0,0"/>
+                </TabItem>
                 <!-- Hilfe -->
                 <TabItem x:Name="HelpTab" Header="Hilfe">
                     <Border Style="{StaticResource CardBorder}" Margin="0,4,0,0" Padding="12,8,0,8">
@@ -187,11 +198,11 @@
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <StackPanel x:Name="MapLegend" Orientation="Horizontal"/>
-                                                                                                                                                                                    <TextBlock x:Name="MapNote" Foreground="{StaticResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                                                                                                                                                                                    <TextBlock x:Name="MapNote" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </DockPanel>
                             <ScrollViewer x:Name="MapScroll" SizeChanged="MapScroll_SizeChanged" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                                          PreviewMouseWheel="MapScroll_MouseWheel" Background="#FAFBFD">
+                                          PreviewMouseWheel="MapScroll_MouseWheel" Background="{DynamicResource Paper}">
                                 <Grid x:Name="MapHost" HorizontalAlignment="Left" VerticalAlignment="Top">
                                     <Grid.LayoutTransform><ScaleTransform x:Name="MapScale" ScaleX="1" ScaleY="1"/></Grid.LayoutTransform>
                                     <Canvas x:Name="MapCanvas"/>
@@ -206,13 +217,27 @@
                     <Border Style="{StaticResource CardBorder}" Margin="0,8,0,0" Padding="14">
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                <Button DockPanel.Dock="Right" Content="Spalten ▾" Style="{StaticResource Ghost}" Padding="12,6" Margin="14,0,0,0" Click="Columns_Click"/>
+                                <CheckBox x:Name="GroupRoom" DockPanel.Dock="Right" Content="Nach Raum gruppieren" VerticalAlignment="Center" Margin="14,0,0,0"
+                                          Checked="Filter_Changed" Unchecked="Filter_Changed"/>
                                 <CheckBox x:Name="OnlyOnline" DockPanel.Dock="Right" Content="Nur online" VerticalAlignment="Center" Margin="14,0,0,0"
                                           Checked="Filter_Changed" Unchecked="Filter_Changed"/>
                                 <TextBox x:Name="NetFilter" Height="34" VerticalContentAlignment="Center" TextChanged="Filter_Changed" ToolTip="Filter: Name, Raum, IP oder MAC"/>
                             </DockPanel>
-                            <TextBlock DockPanel.Dock="Bottom" Margin="2,8,0,0" Foreground="{StaticResource Muted}" FontSize="12"
+                            <TextBlock DockPanel.Dock="Bottom" Margin="2,8,0,0" Foreground="{DynamicResource Muted}" FontSize="12"
                                        Text="Tipp: Doppelklick auf ein Gerät hinterlegt Zugangsdaten für dessen Dateifreigaben (z. B. NAS)."/>
-                            <DataGrid x:Name="NetGrid" MouseDoubleClick="NetGrid_DoubleClick" SelectionChanged="NetGrid_SelectionChanged">
+                            <DataGrid x:Name="NetGrid" HorizontalScrollBarVisibility="Auto" MouseDoubleClick="NetGrid_DoubleClick" SelectionChanged="NetGrid_SelectionChanged">
+                                <DataGrid.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.HeaderTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Margin="8,10,0,4" FontWeight="SemiBold" Foreground="{StaticResource Accent}">
+                                                    <Run Text="{Binding Name, Mode=OneWay}"/><Run Text="  ·  "/><Run Text="{Binding ItemCount, Mode=OneWay}"/>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </GroupStyle.HeaderTemplate>
+                                    </GroupStyle>
+                                </DataGrid.GroupStyle>
                                 <DataGrid.ContextMenu>
                                     <ContextMenu>
                                         <MenuItem Header="Name / Raum / Notiz bearbeiten…" Click="DeviceEdit_Click"/>
@@ -221,14 +246,14 @@
                                 </DataGrid.ContextMenu>
                                 <DataGrid.Columns>
                                     <DataGridTemplateColumn Header="Status" Width="100" CellTemplate="{StaticResource PillCell}"/>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="*"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="240"/>
                                     <DataGridTextColumn Header="Raum" Binding="{Binding Room}" Width="110"/>
                                     <DataGridTextColumn Header="IP-Adresse" Binding="{Binding Ip}" Width="120"/>
                                     <DataGridTextColumn Header="MAC" Binding="{Binding Mac}" Width="140"/>
                                     <DataGridTextColumn Header="Verbindung" Binding="{Binding Detail}" Width="170"/>
                                     <DataGridTextColumn Header="WLAN-Signal" Binding="{Binding SignalText}" Width="110"/>
                                     <DataGridTextColumn Header="Band" Binding="{Binding Band}" Width="85"/>
-                                    <DataGridTextColumn Header="Dateifreigabe (SMB)" Binding="{Binding SmbText}" Width="150"/>
+                                    <DataGridTextColumn Header="Dateifreigabe (SMB)" Binding="{Binding SmbText}" Width="175"/>
                                     <DataGridTextColumn Header="Freigaben-Login" Binding="{Binding LoginText}" Width="120"/>
                                     <DataGridTextColumn Header="Hinweis" Binding="{Binding Info}" Width="80"/>
                                 </DataGrid.Columns>
@@ -245,7 +270,7 @@
                             <DataGrid x:Name="ZigGrid" SelectionChanged="ZigGrid_SelectionChanged">
                                 <DataGrid.Columns>
                                     <DataGridTemplateColumn Header="Status" Width="150" CellTemplate="{StaticResource PillCell}"/>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="*"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding DisplayName}" Width="240"/>
                                     <DataGridTextColumn Header="Raum" Binding="{Binding Room}" Width="110"/>
                                     <DataGridTextColumn Header="Funk" Binding="{Binding Radio}" Width="130"/>
                                     <DataGridTextColumn Header="Typ" Binding="{Binding Type}" Width="160"/>
@@ -277,7 +302,7 @@
                                 </ComboBox>
                                 <TextBlock Text="Geräte online im Zeitverlauf" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
                             </DockPanel>
-                            <TextBlock x:Name="HistNote" DockPanel.Dock="Bottom" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="HistNote" DockPanel.Dock="Bottom" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="220"/><RowDefinition Height="*"/></Grid.RowDefinitions>
                                 <Canvas x:Name="HistChart" Grid.Row="0" SizeChanged="HistChart_SizeChanged" Background="White"/>
@@ -314,7 +339,7 @@
                                 </DataGrid>
                             </Border>
                             <TextBlock Text="Freigaben anderer Computer" FontWeight="SemiBold" FontSize="15" Margin="2,0,0,2"/>
-                            <TextBlock Text="Abfrage mit Ihrem Windows-Konto, bei Geräten mit hinterlegtem Login mit dessen Zugangsdaten." Foreground="{StaticResource Muted}" FontSize="12" Margin="2,0,0,8"/>
+                            <TextBlock Text="Abfrage mit Ihrem Windows-Konto, bei Geräten mit hinterlegtem Login mit dessen Zugangsdaten." Foreground="{DynamicResource Muted}" FontSize="12" Margin="2,0,0,8"/>
                             <Border Style="{StaticResource CardBorder}" Padding="14">
                                 <DataGrid x:Name="ShareGrid" MinHeight="140">
                                     <DataGrid.Columns>
@@ -342,7 +367,7 @@
                         <ContentControl x:Name="DetailIcon" Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Top"/>
                         <StackPanel Grid.Column="1">
                             <TextBlock x:Name="DetailTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="DetailSub" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,8"/>
+                            <TextBlock x:Name="DetailSub" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,2,0,8"/>
                             <Border x:Name="DetailPill" Style="{StaticResource Pill}"><TextBlock x:Name="DetailStatus"/></Border>
                         </StackPanel>
                         <Button Grid.Column="2" Content="✕" Style="{StaticResource Ghost}" Padding="9,3" VerticalAlignment="Top" Click="DetailClose_Click" ToolTip="Schließen"/>
@@ -358,15 +383,15 @@
             <DockPanel Grid.Row="3" Margin="2,10,2,12">
                 <TextBlock x:Name="ErrorText" DockPanel.Dock="Right" Foreground="#B91C1C"/>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock x:Name="LastUpdate" Text="Noch nicht aktualisiert" Foreground="{StaticResource Muted}"/>
-                    <TextBlock x:Name="NextUpdate" Foreground="{StaticResource Muted}" Margin="8,0,0,0"/>
+                    <TextBlock x:Name="LastUpdate" Text="Noch nicht aktualisiert" Foreground="{DynamicResource Muted}"/>
+                    <TextBlock x:Name="NextUpdate" Foreground="{DynamicResource Muted}" Margin="8,0,0,0"/>
                 </StackPanel>
             </DockPanel>
         </Grid>
         </Grid>
 
         <!-- ================= Anmeldung ================= -->
-        <Border x:Name="LoginView" Background="{StaticResource Bg}">
+        <Border x:Name="LoginView" Background="{DynamicResource Bg}">
             <Border Style="{StaticResource CardBorder}" Padding="32" Width="420" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <Border.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="4" Opacity="0.08"/></Border.Effect>
                 <StackPanel>
@@ -374,12 +399,12 @@
                         <TextBlock Text="◉" Foreground="White" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="Mit FRITZ!Box verbinden" FontSize="22" FontWeight="SemiBold"/>
-                    <TextBlock Text="Netzwerk, Zigbee und Laufwerke auf einen Blick." Foreground="{StaticResource Muted}" Margin="0,2,0,20"/>
-                    <TextBlock Text="Adresse" Foreground="{StaticResource Muted}" FontSize="12"/>
+                    <TextBlock Text="Netzwerk, Zigbee und Laufwerke auf einen Blick." Foreground="{DynamicResource Muted}" Margin="0,2,0,20"/>
+                    <TextBlock Text="Adresse" Foreground="{DynamicResource Muted}" FontSize="12"/>
                     <TextBox x:Name="HostBox" Text="fritz.box" Margin="0,4,0,12"/>
-                    <TextBlock Text="Benutzer" Foreground="{StaticResource Muted}" FontSize="12"/>
+                    <TextBlock Text="Benutzer" Foreground="{DynamicResource Muted}" FontSize="12"/>
                     <TextBox x:Name="UserBox" Margin="0,4,0,12"/>
-                    <TextBlock Text="Kennwort" Foreground="{StaticResource Muted}" FontSize="12"/>
+                    <TextBlock Text="Kennwort" Foreground="{DynamicResource Muted}" FontSize="12"/>
                     <PasswordBox x:Name="PwBox" Margin="0,4,0,14" KeyDown="PwBox_KeyDown"/>
                     <CheckBox x:Name="RememberBox" Content="Anmeldedaten merken (Windows-verschlüsselt)" IsChecked="True" Margin="0,0,0,12"/>
                     <TextBlock x:Name="LoginError" Foreground="#B91C1C" TextWrapping="Wrap" Margin="0,0,0,10"/>

@@ -1,3 +1,33 @@
-using System.Windows;
+﻿using System.Windows;
+using System.Windows.Media;
 namespace FritzNetMonitor;
-public partial class App : Application { }
+
+public partial class App : Application
+{
+    public static bool Dark { get; private set; }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        int ut = Array.IndexOf(e.Args, "--update-test");
+        if (ut >= 0 && ut + 1 < e.Args.Length)
+        {
+            var (info, src, err) = Task.Run(() => Updater.CheckAsync(e.Args[ut + 1])).GetAwaiter().GetResult();
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "update-test.txt"), $"installed={Updater.Current}; new={(info?.Version ?? "none")}; source={src}; error={err}");
+            Shutdown(); return;
+        }
+        var t = AppSettingsStore.Current.Theme;
+        Dark = t == "dark" || e.Args.Contains("--dark") || (t == "auto" && SystemUsesDark());
+        if (!Dark) return;
+        void S(string key, string hex) => Resources[key] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        S("Bg", "#0F1623"); S("Card", "#182131"); S("Line", "#2A3446"); S("Text", "#E5E7EB"); S("Muted", "#9CA3AF");
+        S("GhostBg", "#263247"); S("Hover", "#222E42"); S("Sel", "#1E3A6B"); S("RowHover", "#1F2A3D"); S("RowSel", "#1E3A6B"); S("RowLine", "#243044");
+        S("Paper", "#121B2A"); S("InputBg", "#0F1623"); S("SideBg", "#141C2B"); S("Err", "#F87171");
+    }
+
+    static bool SystemUsesDark()
+    {
+        try { return Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is int v && v == 0; }
+        catch { return false; }
+    }
+}

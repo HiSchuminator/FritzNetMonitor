@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -25,7 +25,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _tick.Tick += Tick;
-        InitPlan();
+        InitPlan(); InitViews();
+        GroupRoom.IsChecked = AppSettingsStore.Current.GroupByRoom; ApplyColumnVisibility();
         MapRenderer.NodeClicked += n => ShowDetail(DetailBuilder.FromMap(n, _shareAll));
         _demo = Environment.GetCommandLineArgs().Contains("--demo");
         AppEnv.Demo = _demo;
@@ -68,8 +69,9 @@ public partial class MainWindow : Window
         StatZigOk.Text = z.Count(s => s.IsPresent && !s.BatteryLow).ToString();
         StatZigBad.Text = z.Count(s => !s.IsPresent || s.BatteryLow).ToString();
         RenderMap(true);
-        UpdatePlan(); LoadDemoPlan();
-        { var a = Environment.GetCommandLineArgs(); int ti = Array.IndexOf(a, "--tab"); if (ti >= 0 && ti + 1 < a.Length) SelectTab(a[ti + 1]); }
+        EventLog.Demo(); SpeedTest.Demo(); UpdatePlan(); LoadDemoPlan(); RenderInet();
+        { var a = Environment.GetCommandLineArgs(); int ti = Array.IndexOf(a, "--tab"); if (ti >= 0 && ti + 1 < a.Length) SelectTab(a[ti + 1]);
+          int hi = Array.IndexOf(a, "--helpat"); if (hi >= 0 && hi + 1 < a.Length) { var id = a[hi + 1]; Dispatcher.BeginInvoke(() => ShowHelp(id), DispatcherPriority.ApplicationIdle); } }
 
         // Testhilfe: --png <datei> rendert die Karte in eine Bilddatei und beendet die App
         var args = Environment.GetCommandLineArgs();
@@ -151,6 +153,7 @@ public partial class MainWindow : Window
     void Window_KeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.F1) { ShowHelp(); e.Handled = true; return; }
+        if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) { OpenSearch(); e.Handled = true; return; }
         if (e.Key == Key.F11 || (e.Key == Key.Escape && _fullscreen))
         {
             _fullscreen = e.Key == Key.F11 && !_fullscreen;
@@ -242,6 +245,7 @@ public partial class MainWindow : Window
             SubText.Text = $"Verbunden mit {_host}";
             if (AppEnv.Profile.Length > 0) { TitleText.Text = "Netzwerkübersicht · " + AppEnv.Profile; Title = "FRITZ!Box Netzwerkübersicht – " + AppEnv.Profile; }
             if (AppSettingsStore.Current.WidgetOpen && _widget == null) OpenWidget();
+            AutoUpdateCheck();
             SecurityButton.Content = SecretStore.MasterEnabled ? "🔒  Master aktiv" : "🔓  Sicherheit";
             _tick.Start();
             await RefreshAsync();
@@ -353,7 +357,7 @@ public partial class MainWindow : Window
         NextUpdate.Text = $"· nächste automatische Aktualisierung in {(int)rest.TotalMinutes}:{rest.Seconds:00}";
     }
 
-    void Filter_Changed(object sender, RoutedEventArgs e) { if (IsLoaded) ApplyNetFilter(); }
+    void Filter_Changed(object sender, RoutedEventArgs e) { if (IsLoaded) { SaveGroupFlag(); ApplyNetFilter(); } }
 
     void ApplyNetFilter()
     {
@@ -364,7 +368,16 @@ public partial class MainWindow : Window
             q = q.Where(d => d.Name.Contains(f, StringComparison.OrdinalIgnoreCase) || d.Alias.Contains(f, StringComparison.OrdinalIgnoreCase)
                           || d.Room.Contains(f, StringComparison.OrdinalIgnoreCase)
                           || d.Ip.Contains(f) || d.Mac.Contains(f, StringComparison.OrdinalIgnoreCase));
-        NetGrid.ItemsSource = q.ToList();
+        var list = q.ToList();
+        if (GroupRoom.IsChecked == true)
+        {
+            var v = new System.Windows.Data.ListCollectionView(list);
+            v.GroupDescriptions.Add(new System.Windows.Data.PropertyGroupDescription("RoomGroup"));
+            v.SortDescriptions.Add(new System.ComponentModel.SortDescription("RoomGroup", System.ComponentModel.ListSortDirection.Ascending));
+            v.SortDescriptions.Add(new System.ComponentModel.SortDescription("DisplayName", System.ComponentModel.ListSortDirection.Ascending));
+            NetGrid.ItemsSource = v;
+        }
+        else NetGrid.ItemsSource = list;
         StatOnline.Text = _netAll.Count(d => d.IsOnline).ToString();
         StatOffline.Text = _netAll.Count(d => !d.IsOnline).ToString();
     }

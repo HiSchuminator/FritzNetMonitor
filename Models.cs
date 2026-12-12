@@ -26,6 +26,7 @@ public class NetDevice
     // Eigene Angaben
     public string Alias { get; set; } = "";
     public string Room { get; set; } = "";
+    public string RoomGroup => Room.Length > 0 ? Room : "Ohne Raum";
     public string Note { get; set; } = "";
     public bool IsNew { get; set; }
     public bool IsImportant { get; set; }
@@ -66,11 +67,14 @@ public class SmartDevice
     public bool HasSimpleOnOff { get; set; }
     public bool? SwitchOn { get; set; }
     public double? TSoll { get; set; }      // Soll-Temperatur in °C (Heizkörperregler)
+    public double? PowerW { get; set; }     // aktuelle Leistung (Steckdosen mit Messfunktion)
+    public double? EnergyWh { get; set; }   // Zählerstand in Wh
     public bool HasThermostat { get; set; }
 
     // Eigene Angaben
     public string Alias { get; set; } = "";
     public string Room { get; set; } = "";
+    public string RoomGroup => Room.Length > 0 ? Room : "Ohne Raum";
     public string Note { get; set; } = "";
     public bool IsNew { get; set; }
     public bool IsImportant { get; set; }

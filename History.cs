@@ -24,6 +24,8 @@ public class Snap
     public long? Corr { get; set; }
     // WLAN-Signal je Gerät (nur Geräte direkt an der FRITZ!Box)
     public Dictionary<string, int>? Sig { get; set; }
+    // Leistung (Watt) je Smart-Home-Steckdose mit Messfunktion
+    public Dictionary<string, double>? Pw { get; set; }
 }
 
 /// <summary>Verlauf: pro Aktualisierung eine Zeile in history.jsonl (30 Tage).</summary>
@@ -63,6 +65,8 @@ public static class History
         };
         var sig = net.Where(d => d.Signal != null && d.Key.Length > 0).GroupBy(d => d.Key).ToDictionary(g => g.Key, g => g.First().Signal!.Value);
         if (sig.Count > 0) s.Sig = sig;
+        var pw = smart.Where(d => d.PowerW != null).ToDictionary(d => d.Key, d => d.PowerW!.Value);
+        if (pw.Count > 0) s.Pw = pw;
         if (wan?.Docsis is { Available: true } dx)
         {
             var dp = dx.Ds.Where(c => c.Power != null).Select(c => c.Power!.Value).ToList();
