@@ -24,14 +24,15 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Bd" CornerRadius="8" Padding="12,9" Margin="0,1" Background="Transparent">
-                            <ContentPresenter x:Name="Cp" TextElement.FontWeight="SemiBold"/>
+                        <Border x:Name="Bd" CornerRadius="10" Padding="12,9" Margin="0,1" Background="Transparent">
+                            <ContentPresenter x:Name="Cp" TextElement.FontWeight="Medium" TextElement.Foreground="{DynamicResource Muted}"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource Hover}"/><Setter TargetName="Cp" Property="TextElement.Foreground" Value="{DynamicResource Text}"/></Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Sel}"/>
                                 <Setter TargetName="Cp" Property="TextElement.Foreground" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Cp" Property="TextElement.FontWeight" Value="SemiBold"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -42,7 +43,7 @@
             <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Margin" Value="12,16,0,4"/>
+            <Setter Property="Margin" Value="12,18,0,4"/>
         </Style>
         <Style x:Key="SideBtn" TargetType="Button">
             <Setter Property="Cursor" Value="Hand"/>
@@ -90,21 +91,22 @@
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <TextBlock Text="ÜBERSICHT" Style="{StaticResource NavHead}"/>
-                        <RadioButton x:Name="NavMap" Tag="MapTab" Style="{StaticResource NavBtn}" Content="🗺  Netzwerk-Karte" IsChecked="True" Checked="Nav_Checked"/>
-                        <RadioButton x:Name="NavPlan" Tag="PlanTab" Style="{StaticResource NavBtn}" Content="🏠  Raumplan" Checked="Nav_Checked"/>
-                        <RadioButton x:Name="NavNet" Tag="NetTab" Style="{StaticResource NavBtn}" Content="💻  Geräte" Checked="Nav_Checked"/>
-                        <RadioButton x:Name="NavDrive" Tag="DriveTab" Style="{StaticResource NavBtn}" Content="🗄  Laufwerke" Checked="Nav_Checked"/>
+                        <TextBlock Text="ÜBERSICHT" Style="{StaticResource NavHead}" Margin="12,4,0,4"/>
+                        <RadioButton x:Name="NavHome" Tag="HomeTab" Style="{StaticResource NavBtn}" IsChecked="True" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE80F;"/><TextBlock Text="Zuhause"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavMap" Tag="MapTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE707;"/><TextBlock Text="Netzwerk-Karte"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavPlan" Tag="PlanTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE8A1;"/><TextBlock Text="Raumplan"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavNet" Tag="NetTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE772;"/><TextBlock Text="Geräte"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavDrive" Tag="DriveTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xEDA2;"/><TextBlock Text="Laufwerke"/></StackPanel></RadioButton>
                         <TextBlock Text="SMART HOME" Style="{StaticResource NavHead}"/>
-                        <RadioButton x:Name="NavZig" Tag="ZigTab" Style="{StaticResource NavBtn}" Content="💡  Zigbee / Smart Home" Checked="Nav_Checked"/>
-                        <RadioButton x:Name="NavHeat" Tag="HeatTab" Style="{StaticResource NavBtn}" Content="🔥  Heizung" Checked="Nav_Checked"/>
-                        <RadioButton x:Name="NavCam" Tag="CamTab" Style="{StaticResource NavBtn}" Content="📷  Kameras" Checked="Nav_Checked"/>
-                        <RadioButton x:Name="NavPower" Tag="PowerTab" Style="{StaticResource NavBtn}" Content="⚡  Stromverbrauch" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavZig" Tag="ZigTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xEA80;"/><TextBlock Text="Zigbee / Smart Home"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavHeat" Tag="HeatTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9CA;"/><TextBlock Text="Heizung"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavCam" Tag="CamTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE722;"/><TextBlock Text="Kameras"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavPower" Tag="PowerTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE945;"/><TextBlock Text="Stromverbrauch"/></StackPanel></RadioButton>
                         <TextBlock Text="INTERNET" Style="{StaticResource NavHead}"/>
-                        <RadioButton x:Name="NavInet" Tag="InetTab" Style="{StaticResource NavBtn}" Content="🌐  Internet &amp; Kabel" Checked="Nav_Checked"/>
-                        <RadioButton x:Name="NavHist" Tag="HistTab" Style="{StaticResource NavBtn}" Content="📈  Verlauf" Checked="Nav_Checked"/>
-                        <RadioButton x:Name="NavAna" Tag="AnalysisTab" Style="{StaticResource NavBtn}" Content="🔎  Analyse" Checked="Nav_Checked"/>
-                        <RadioButton x:Name="NavLog" Tag="LogTab" Style="{StaticResource NavBtn}" Content="📋  Ereignisse" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavInet" Tag="InetTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE774;"/><TextBlock Text="Internet &amp; Kabel"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavHist" Tag="HistTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D2;"/><TextBlock Text="Verlauf"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavAna" Tag="AnalysisTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE721;"/><TextBlock Text="Analyse"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavLog" Tag="LogTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE81C;"/><TextBlock Text="Ereignisse"/></StackPanel></RadioButton>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
@@ -166,6 +168,9 @@
                     <Style TargetType="TabItem"><Setter Property="Visibility" Value="Collapsed"/></Style>
                 </TabControl.Resources>
                 <!-- Ereignisse -->
+                <TabItem x:Name="HomeTab" Header="Zuhause">
+                    <ContentControl x:Name="HomeHost" Margin="0,4,0,0"/>
+                </TabItem>
                 <TabItem x:Name="LogTab" Header="Ereignisse">
                     <Border Style="{StaticResource CardBorder}" Margin="0,4,0,0" Padding="14,4,14,12"><ContentControl x:Name="LogHost"/></Border>
                 </TabItem>

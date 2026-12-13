@@ -327,6 +327,12 @@ public static class RuleTests
         T("ONVIF: Suchnachricht ist gültiges XML mit Probe", System.Xml.Linq.XDocument.Parse(Onvif.ProbeMessage("abc")).Descendants().Any(x => x.Name.LocalName == "Probe"));
         T("ONVIF: Zugangsdaten werden aus Stream-Adresse entfernt", Onvif.StripCreds("rtsp://user:geheim@192.168.178.50:554/stream1") == "rtsp://192.168.178.50:554/stream1");
         T("ONVIF: Sicherheitskopf maskiert Sonderzeichen im Benutzer", Onvif.SecurityHeader("a<b", "x", DateTime.UtcNow, new byte[16]).Contains("a&lt;b"));
+        var pa1 = Onvif.ParseAddress("http://192.168.178.121:2020/onvif/device_service"); var pa2 = Onvif.ParseAddress(" 192.168.178.121 "); var pa3 = Onvif.ParseAddress("192.168.178.121:8899"); var pa4 = Onvif.ParseAddress("192.168.178.121:2020/onvif/device_service");
+        T("Kamera-Adresse: volle ONVIF-Adresse wird übernommen", pa1 != null && pa1.Value.Ip == "192.168.178.121" && pa1.Value.Service == "http://192.168.178.121:2020/onvif/device_service");
+        T("Kamera-Adresse: nur IP → Port 2020 und Standardpfad", pa2 != null && pa2.Value.Ip == "192.168.178.121" && pa2.Value.Service == "http://192.168.178.121:2020/onvif/device_service");
+        T("Kamera-Adresse: IP mit Port", pa3 != null && pa3.Value.Service == "http://192.168.178.121:8899/onvif/device_service");
+        T("Kamera-Adresse: IP:Port mit Pfad ohne http://", pa4 != null && pa4.Value.Service == "http://192.168.178.121:2020/onvif/device_service");
+        T("Kamera-Adresse: Unsinn und Hostnamen werden abgelehnt", Onvif.ParseAddress("") == null && Onvif.ParseAddress("kamera.local") == null && Onvif.ParseAddress("ftp://192.168.178.1") == null && Onvif.ParseAddress("999.1.1.1") == null);
         T("Kamera-Erkennung nach Namen", Onvif.LooksLikeCamera(new NetDevice { Name = "Tapo_C200_1A2B" }) && Onvif.LooksLikeCamera(new NetDevice { Alias = "Kamera Garten" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Wohnzimmer-TV" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Camping-Laptop" }));
 
         // ---------- WLAN-Optimierung

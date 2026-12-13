@@ -117,9 +117,9 @@ public partial class App : Application
         Dark = t == "dark" || e.Args.Contains("--dark") || (t == "auto" && SystemUsesDark());
         if (!Dark) return;
         void S(string key, string hex) => Resources[key] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
-        S("Bg", "#0F1623"); S("Card", "#182131"); S("Line", "#2A3446"); S("Text", "#E5E7EB"); S("Muted", "#9CA3AF");
+        S("Bg", "#0F1419"); S("Card", "#1A212B"); S("Line", "#262F3B"); S("Text", "#E5E7EB"); S("Muted", "#9CA3AF");
         S("GhostBg", "#263247"); S("Hover", "#222E42"); S("Sel", "#1E3A6B"); S("RowHover", "#1F2A3D"); S("RowSel", "#1E3A6B"); S("RowLine", "#243044");
-        S("Paper", "#121B2A"); S("InputBg", "#0F1623"); S("SideBg", "#141C2B"); S("Err", "#F87171");
+        S("Paper", "#121B2A"); S("InputBg", "#0F1623"); S("SideBg", "#141A22"); S("Err", "#F87171");
     }
 
     static bool SystemUsesDark()

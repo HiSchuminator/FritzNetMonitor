@@ -3,18 +3,18 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <SolidColorBrush x:Key="Bg" Color="#F4F6FA"/>
+        <SolidColorBrush x:Key="Bg" Color="#F4F6F9"/>
         <SolidColorBrush x:Key="Card" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="Line" Color="#E4E8F0"/>
-        <SolidColorBrush x:Key="Text" Color="#1F2937"/>
-        <SolidColorBrush x:Key="Muted" Color="#6B7280"/>
-        <SolidColorBrush x:Key="Accent" Color="#2563EB"/>
-        <SolidColorBrush x:Key="AccentDark" Color="#1D4ED8"/>
-        <SolidColorBrush x:Key="GhostBg" Color="#E8ECF4"/>
-        <SolidColorBrush x:Key="Hover" Color="#F1F5F9"/>
-        <SolidColorBrush x:Key="Sel" Color="#EAF1FF"/>
-        <SolidColorBrush x:Key="RowHover" Color="#F5F8FF"/>
-        <SolidColorBrush x:Key="RowSel" Color="#E6EEFF"/>
+        <SolidColorBrush x:Key="Line" Color="#E4E9F0"/>
+        <SolidColorBrush x:Key="Text" Color="#1B2430"/>
+        <SolidColorBrush x:Key="Muted" Color="#6B7788"/>
+        <SolidColorBrush x:Key="Accent" Color="#0A84FF"/>
+        <SolidColorBrush x:Key="AccentDark" Color="#0670DB"/>
+        <SolidColorBrush x:Key="GhostBg" Color="#EBEFF5"/>
+        <SolidColorBrush x:Key="Hover" Color="#F0F3F8"/>
+        <SolidColorBrush x:Key="Sel" Color="#E3F1FF"/>
+        <SolidColorBrush x:Key="RowHover" Color="#F5F9FF"/>
+        <SolidColorBrush x:Key="RowSel" Color="#E3F1FF"/>
         <SolidColorBrush x:Key="RowLine" Color="#EEF1F6"/>
         <SolidColorBrush x:Key="Paper" Color="#FAFBFD"/>
         <SolidColorBrush x:Key="InputBg" Color="#FFFFFF"/>
@@ -35,7 +35,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="10" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -58,7 +58,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8">
+                        <Border Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
                         </Border>
                     </ControlTemplate>
@@ -70,7 +70,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="PasswordBox">
-                        <Border Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8">
+                        <Border Background="{DynamicResource InputBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
                             <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
                         </Border>
                     </ControlTemplate>
@@ -174,7 +174,14 @@
             <Setter Property="Background" Value="{DynamicResource Card}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Effect"><Setter.Value><DropShadowEffect BlurRadius="8" ShadowDepth="1" Direction="270" Opacity="0.06" Color="#142032"/></Setter.Value></Setter>
+        </Style>
+        <Style x:Key="NavIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
     </Application.Resources>
 </Application>

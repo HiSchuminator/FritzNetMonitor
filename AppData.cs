@@ -117,7 +117,7 @@ public class AppSettings
     public DateTime LastUpdateCheck { get; set; }
     public string OllamaUrl { get; set; } = "http://localhost:11434";   // KI-Auswertung der Analyse (lokal)
     public string OllamaModel { get; set; } = "";
-    public string StartPage { get; set; } = "MapTab";     // Seite nach dem Start: Tab-Name oder "last" (zuletzt geöffnete Seite)
+    public string StartPage { get; set; } = "HomeTab";     // Seite nach dem Start: Tab-Name oder "last" (zuletzt geöffnete Seite)
     public string LastPage { get; set; } = "MapTab";
     public int SpeedSchedule { get; set; }                 // 0 aus, 1 täglich, 2 wöchentlich
     public string SpeedTime { get; set; } = "03:30";

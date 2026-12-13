@@ -200,6 +200,20 @@ public static class Onvif
         finally { try { File.Delete(tmp); } catch { } }
     }
 
+    /// <summary>Versteht die Eingabe einer Kamera: "192.168.178.50", "192.168.178.50:2020" oder die volle ONVIF-Adresse "http://192.168.178.50:2020/onvif/device_service".
+    /// Liefert IP und ONVIF-Dienstadresse oder null, wenn die Eingabe keine gültige IPv4-Adresse enthält.</summary>
+    public static (string Ip, string Service)? ParseAddress(string input)
+    {
+        var s = (input ?? "").Trim(); if (s.Length == 0) return null;
+        if (!s.Contains("://")) s = "http://" + s;
+        if (!Uri.TryCreate(s, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https")) return null;
+        if (!IPAddress.TryParse(u.Host, out var ip) || ip.AddressFamily != AddressFamily.InterNetwork) return null;
+        bool hasPort = !u.IsDefaultPort || Regex.IsMatch(input, @":\d+");
+        bool hasPath = u.AbsolutePath.Length > 1;
+        var service = hasPath ? u.GetLeftPart(UriPartial.Path) : $"{u.Scheme}://{u.Host}:{(hasPort ? u.Port : 2020)}/onvif/device_service";
+        return (u.Host, service);
+    }
+
     /// <summary>Entfernt Benutzer und Kennwort aus einer Stream-Adresse (zum Anzeigen/Kopieren).</summary>
     public static string StripCreds(string url) { try { var b = new UriBuilder(url) { UserName = "", Password = "" }; return b.Uri.AbsoluteUri; } catch { return url; } }
 

@@ -42,7 +42,7 @@ public partial class MainWindow
         if (e.OriginalSource != Tabs) return;                    // nur das TabControl selbst, nicht Combos/Listen darin
         var name = (Tabs.SelectedItem as TabItem)?.Name;
         if (name != null && name != "HelpTab" && name != "SettingsTab" && PageTitles.ContainsKey(name) && AppSettingsStore.Current.LastPage != name) { AppSettingsStore.Current.LastPage = name; AppSettingsStore.Save(); }
-        foreach (var rb in new[] { NavMap, NavPlan, NavNet, NavZig, NavHeat, NavCam, NavPower, NavInet, NavHist, NavAna, NavLog, NavDrive })
+        foreach (var rb in new[] { NavHome, NavMap, NavPlan, NavNet, NavZig, NavHeat, NavCam, NavPower, NavInet, NavHist, NavAna, NavLog, NavDrive })
         {
             bool on = (string?)rb.Tag == name;
             if (rb.IsChecked != on) rb.IsChecked = on;
@@ -55,7 +55,7 @@ public partial class MainWindow
         SetPageTitle(name);
     }
 
-    LogView? _log; PowerView? _power;
+    LogView? _log; PowerView? _power; HomeView? _home;
 
     void InitViews()
     {
@@ -63,9 +63,12 @@ public partial class MainWindow
         _power = new PowerView(); PowerHost.Content = _power;
         InitHeat();
         InitCameras();
+        _home = new HomeView { Go = SelectTab, Greeting = () => AppEnv.Profile.Length > 0 ? AppEnv.Profile : "FRITZ!Box" }; HomeHost.Content = _home;
     }
 
-    void UpdatePlan() { _plan?.Update(_netAll, _zigAll, _mapRoot); _power?.Update(_zigAll); UpdateHeat(); UpdateCameras(); _log?.Refresh(); }
+    void UpdatePlan() { _plan?.Update(_netAll, _zigAll, _mapRoot); _power?.Update(_zigAll); UpdateHeat(); UpdateCameras(); UpdateHome(); _log?.Refresh(); }
+
+    void UpdateHome() => _home?.Update(_wan, _netAll, _zigAll, AppSettingsStore.Current.Cameras, _cam?.Images ?? new(), c => _netAll.FirstOrDefault(d => d.Ip == c.Ip) is { } d ? d.IsOnline : (bool?)null);
 
     /// <summary>Demo: einfachen Grundriss zeichnen und mit Beispielpositionen laden.</summary>
     void LoadDemoPlan()

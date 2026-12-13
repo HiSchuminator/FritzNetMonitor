@@ -58,7 +58,7 @@ public class CamView : ScrollViewer
             if (Status.TryGetValue(c.Id, out var st) && st.Length > 0) sp.Children.Add(new TextBlock { Text = st, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
             var r = new StackPanel { Orientation = Orientation.Horizontal };
             r.Children.Add(Btn("Standbild laden", () => SnapshotRequested?.Invoke(c)));
-            r.Children.Add(Btn("Zugangsdaten …", () => CredsRequested?.Invoke(c)));
+            r.Children.Add(Btn("Bearbeiten …", () => CredsRequested?.Invoke(c)));
             r.Children.Add(Btn("Stream-Adresse kopieren", () => CopyRequested?.Invoke(c)));
             r.Children.Add(Btn("Entfernen …", () => RemoveRequested?.Invoke(c)));
             sp.Children.Add(r); _p.Children.Add(Card(sp));

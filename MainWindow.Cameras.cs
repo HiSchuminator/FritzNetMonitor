@@ -72,23 +72,26 @@ public partial class MainWindow
     {
         var w = Dlg.Base(this, "Kamera per IP-Adresse hinzufügen", 440);
         var p = new StackPanel { Margin = new Thickness(18) };
-        p.Children.Add(new TextBlock { Text = "IP-Adresse der Kamera (in der Tapo-App unter Geräteinfo, oder in der Geräteliste dieser App):", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        p.Children.Add(new TextBlock { Text = "Adresse der Kamera", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 2) });
+        p.Children.Add(new TextBlock { Text = "Erlaubt sind drei Schreibweisen:\n• nur die IP-Adresse, z. B. 192.168.178.121 (dann wird Port 2020 verwendet, wie bei Tapo)\n• IP-Adresse mit Port, z. B. 192.168.178.121:2020\n• die komplette ONVIF-Adresse, z. B. http://192.168.178.121:2020/onvif/device_service\n\nDie IP-Adresse steht in der Tapo-App unter Kamera → Einstellungen → Geräteinfo.", TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted"), FontSize = 12, Margin = new Thickness(0, 0, 0, 6) });
         var ip = new TextBox { Margin = new Thickness(0, 0, 0, 8) }; p.Children.Add(ip);
-        p.Children.Add(Dlg.Label("Name (optional)")); var name = new TextBox { Margin = new Thickness(0, 0, 0, 12) }; p.Children.Add(name);
+        p.Children.Add(Dlg.Label("Name (optional, z. B. Eingang)")); var name = new TextBox { Margin = new Thickness(0, 0, 0, 12) }; p.Children.Add(name);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var ok = Dlg.Btn("Hinzufügen", true); var no = Dlg.Btn("Abbrechen", false, true); ok.Click += (_, _) => w.DialogResult = true;
         row.Children.Add(ok); row.Children.Add(no); p.Children.Add(row); w.Content = p;
         if (w.ShowDialog() != true) return;
-        var a = ip.Text.Trim();
-        if (!System.Net.IPAddress.TryParse(a, out var addr) || addr.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) { MessageBox.Show(this, "Bitte eine gültige IPv4-Adresse eingeben, z. B. 192.168.178.50."); return; }
-        AddCamera(new CamEntry { Id = a, Ip = a, Name = name.Text.Trim(), Service = $"http://{a}:2020/onvif/device_service" }, true);
+        var parsed = Onvif.ParseAddress(ip.Text);
+        if (parsed == null) { MessageBox.Show(this, "Die Adresse konnte nicht gelesen werden. Bitte eine IPv4-Adresse eingeben, z. B. 192.168.178.121, mit Port (192.168.178.121:2020) oder die komplette ONVIF-Adresse (http://192.168.178.121:2020/onvif/device_service)."); return; }
+        AddCamera(new CamEntry { Id = parsed.Value.Ip, Ip = parsed.Value.Ip, Name = name.Text.Trim(), Service = parsed.Value.Service }, true);
     }
 
     void EditCamCreds(CamEntry c, bool thenSnapshot)
     {
-        var w = Dlg.Base(this, "Zugangsdaten · " + c.DisplayName, 460);
+        var w = Dlg.Base(this, "Kamera bearbeiten · " + c.DisplayName, 500);
         var p = new StackPanel { Margin = new Thickness(18) };
         p.Children.Add(new TextBlock { Text = "Benutzer und Kennwort des Kamerakontos (Tapo-App: Kamera → Einstellungen → Erweitert → Kamerakonto). Das ist nicht Ihr TP-Link-Konto. Das Kennwort wird verschlüsselt in der Windows-Anmeldeinformationsverwaltung gespeichert und nur an die Kamera im Heimnetz gesendet.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        p.Children.Add(Dlg.Label("Adresse der Kamera")); var addr = new TextBox { Text = c.Service.Length > 0 ? c.Service : c.Ip, Margin = new Thickness(0, 0, 0, 2) }; p.Children.Add(addr);
+        p.Children.Add(new TextBlock { Text = "IP-Adresse (z. B. 192.168.178.121), mit Port (192.168.178.121:2020) oder die komplette ONVIF-Adresse (http://192.168.178.121:2020/onvif/device_service).", TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted"), FontSize = 12, Margin = new Thickness(0, 0, 0, 6) });
         p.Children.Add(Dlg.Label("Benutzer")); var user = new TextBox { Text = c.User, Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(user);
         p.Children.Add(Dlg.Label("Kennwort")); var pw = new PasswordBox { Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(pw);
         p.Children.Add(Dlg.Label("Name")); var name = new TextBox { Text = c.Name, Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(name);
@@ -97,6 +100,10 @@ public partial class MainWindow
         var ok = Dlg.Btn("Speichern", true); var no = Dlg.Btn("Abbrechen", false, true); ok.Click += (_, _) => w.DialogResult = true;
         row.Children.Add(ok); row.Children.Add(no); p.Children.Add(row); w.Content = p;
         if (w.ShowDialog() != true) return;
+        var parsed = Onvif.ParseAddress(addr.Text);
+        if (parsed == null) { MessageBox.Show(this, "Die Adresse konnte nicht gelesen werden – sie wurde nicht geändert. Bitte eine IPv4-Adresse eingeben, z. B. 192.168.178.121."); }
+        else if (AppSettingsStore.Current.Cameras.Any(x => x != c && x.Ip == parsed.Value.Ip)) { MessageBox.Show(this, "Unter dieser Adresse ist schon eine andere Kamera eingerichtet – die Adresse wurde nicht geändert."); }
+        else { c.Ip = parsed.Value.Ip; c.Service = parsed.Value.Service; _cam!.Images.Remove(c.Id); _cam.Status.Remove(c.Id); }
         c.User = user.Text.Trim(); c.Name = name.Text.Trim(); c.Room = room.Text.Trim();
         if (pw.Password.Length > 0 && !AppEnv.Demo) SecretStore.Write(c.PwTarget, pw.Password);
         _camInfo.Remove(c.Id); AppSettingsStore.Save(); UpdateCameras();
@@ -136,7 +143,7 @@ public partial class MainWindow
         try
         {
             var pw = SecretStore.Read(c.PwTarget) ?? "";
-            if (c.User.Length == 0 || pw.Length == 0) { _cam.Status[c.Id] = "Zugangsdaten fehlen – „Zugangsdaten …“ wählen."; UpdateCameras(); return; }
+            if (c.User.Length == 0 || pw.Length == 0) { _cam.Status[c.Id] = "Zugangsdaten fehlen – „Bearbeiten …“ wählen."; UpdateCameras(); return; }
             if (manual) { _cam.Status[c.Id] = "Lade Standbild …"; UpdateCameras(); }
             byte[]? jpg = null; string how = "";
             var info = await GetCamInfo(c, pw);

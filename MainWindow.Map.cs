@@ -79,7 +79,7 @@ public partial class MainWindow
     {
         if (Environment.GetCommandLineArgs().Contains("--tab")) return;
         var sp = AppSettingsStore.Current.StartPage; if (sp == "last") sp = AppSettingsStore.Current.LastPage;
-        SelectTab(PageTitles.ContainsKey(sp) ? sp : "MapTab");
+        SelectTab(PageTitles.ContainsKey(sp) ? sp : "HomeTab");
     }
 
     void PwBox_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) Login_Click(sender, e); }
