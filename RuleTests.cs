@@ -335,6 +335,13 @@ public static class RuleTests
         T("Kamera-Adresse: Unsinn und Hostnamen werden abgelehnt", Onvif.ParseAddress("") == null && Onvif.ParseAddress("kamera.local") == null && Onvif.ParseAddress("ftp://192.168.178.1") == null && Onvif.ParseAddress("999.1.1.1") == null);
         var ptzMsg = Onvif.PtzMoveBody("profile_1", 0.5, -2);
         T("PTZ-Nachricht: Geschwindigkeit je Achse, Wertebereich begrenzt", ptzMsg.Contains("x=\"0.5\"") && ptzMsg.Contains("y=\"-1\"") && ptzMsg.Contains("<ProfileToken>profile_1</ProfileToken>") && ptzMsg.Contains("ContinuousMove"));
+        var pack = Transfer.Encrypt(System.Text.Encoding.UTF8.GetBytes("geheim-123"), "Kennwort-A1", "{\"Machine\":\"TEST-PC\",\"User\":\"u\",\"Created\":\"2026-12-13T10:00:00\",\"Version\":\"1.0.0\",\"Profile\":\"\",\"History\":false,\"Secrets\":2}");
+        bool wrongRejected = false; try { Transfer.Decrypt(pack, "falsch"); } catch (System.Security.Cryptography.CryptographicException) { wrongRejected = true; }
+        var tampered = (byte[])pack.Clone(); tampered[^1] ^= 1; bool tamperRejected = false; try { Transfer.Decrypt(tampered, "Kennwort-A1"); } catch (System.Security.Cryptography.CryptographicException) { tamperRejected = true; }
+        T("Umzugspaket: richtiges Kennwort entschlüsselt, Inhalt nicht im Klartext", System.Text.Encoding.UTF8.GetString(Transfer.Decrypt(pack, "Kennwort-A1")) == "geheim-123" && !System.Text.Encoding.UTF8.GetString(pack).Contains("geheim-123"));
+        T("Umzugspaket: falsches Kennwort und veränderte Datei werden abgelehnt", wrongRejected && tamperRejected);
+        T("Umzugspaket: Rechnername ist vor dem Entschlüsseln lesbar", Transfer.ReadMeta(pack)?.Machine == "TEST-PC" && Transfer.ReadMeta(new byte[] { 1, 2, 3 }) == null);
+        T("Umzugspaket: Dateiname enthält den Rechnernamen", Transfer.FileName().Contains(Environment.MachineName.Replace(" ", "")) && Transfer.FileName().EndsWith(".fnmx"));
         T("Kamera-Erkennung nach Namen", Onvif.LooksLikeCamera(new NetDevice { Name = "Tapo_C200_1A2B" }) && Onvif.LooksLikeCamera(new NetDevice { Alias = "Kamera Garten" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Wohnzimmer-TV" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Camping-Laptop" }));
 
         // ---------- WLAN-Optimierung

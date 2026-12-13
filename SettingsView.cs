@@ -9,7 +9,7 @@ namespace FritzNetMonitor;
 /// <summary>Aktionen, die die Einstellungsseite vom Hauptfenster braucht.</summary>
 public class SettingsActions
 {
-    public Action? MarkAllKnown, ClearHistory, CheckUpdate, RunWizard, ProviderReport, Backup, Restore, Boxes;
+    public Action? MarkAllKnown, ClearHistory, CheckUpdate, RunWizard, ProviderReport, Backup, Restore, Boxes, ExportPack, ImportPack;
 }
 
 /// <summary>Seite „Einstellungen“: Änderungen werden sofort gespeichert. Jedes Feld erklärt, was erwartet wird, mit Beispiel.</summary>
@@ -184,9 +184,11 @@ public class SettingsView : ScrollViewer
         up.Children.Add(Btn("Jetzt nach Updates suchen", () => { AppSettingsStore.Save(); _act.CheckUpdate?.Invoke(); }));
 
         // --- Datensicherung
-        var bk = Section("Datensicherung", "Sichert Einstellungen, Gerätenamen, Räume und Raumpläne (optional auch den Verlauf) als ZIP – z. B. für einen PC-Wechsel. Kennwörter sind nicht enthalten.");
+        var bk = Section("Datensicherung", "Sichert Einstellungen, Gerätenamen, Räume und Raumpläne (optional auch den Verlauf) als ZIP. Kennwörter sind in dieser Sicherung nicht enthalten. Für einen PC-Wechsel mit allen Zugängen gibt es das verschlüsselte Umzugspaket.");
         var br = new StackPanel { Orientation = Orientation.Horizontal };
         br.Children.Add(Btn("Sicherung erstellen …", () => _act.Backup?.Invoke())); br.Children.Add(Btn("Sicherung einspielen …", () => _act.Restore?.Invoke())); bk.Children.Add(br);
+        bk.Children.Add(Help("Umzugspaket (verschlüsselt): enthält zusätzlich alle gespeicherten Kennwörter (FRITZ!Box, Geräte, Kameras). Es wird mit einem Kennwort geschützt, das Sie beim Erstellen wählen und auf dem neuen PC eingeben. Der Dateiname enthält den Namen dieses Rechners.", 0, 6));
+        var brp = new StackPanel { Orientation = Orientation.Horizontal }; brp.Children.Add(Btn("Umzugspaket erstellen …", () => _act.ExportPack?.Invoke())); brp.Children.Add(Btn("Umzugspaket einlesen …", () => _act.ImportPack?.Invoke())); bk.Children.Add(brp);
         Check(bk, "Automatisch täglich sichern (mit Verlauf)", "Legt einmal am Tag eine Sicherung im unten gewählten Ordner ab.", s.AutoBackup, v => s.AutoBackup = v);
         var abBox = new TextBox[1];
         abBox[0] = Field(bk, "Ordner für die automatischen Sicherungen", "Am besten auf einer anderen Platte oder dem NAS, damit die Sicherung einen Plattenausfall überlebt. Leer lassen = Dokumente\\FritzNetMonitor-Sicherung. Beispiel: \\\\Fischu-NAS\\Backup\\FritzNetMonitor", AutoBackup.Dir(s),

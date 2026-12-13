@@ -235,6 +235,8 @@ public partial class MainWindow
                 RunWizard = () => Dispatcher.BeginInvoke(new Action(async () => { var r = FirstRunWizard.Run(this); if (r != null) { HostBox.Text = r.Host; UserBox.Text = r.User; PwBox.Password = r.Password; RememberBox.IsChecked = r.Remember; await ConnectAsync(false); } })),
                 ProviderReport = ProviderReport_Click,
                 Backup = () => Backup.ExportInteractive(this),
+                ExportPack = () => Dispatcher.BeginInvoke(new Action(() => Transfer.ExportInteractive(this))),
+                ImportPack = () => Dispatcher.BeginInvoke(new Action(() => Transfer.ImportInteractive(this))),
                 Restore = () => Dispatcher.BeginInvoke(new Action(() => Backup.RestoreInteractive(this))),
                 Boxes = () => Dispatcher.BeginInvoke(new Action(() => BoxOverview.Show(this)))
             });

@@ -19,7 +19,7 @@ public partial class App : Application
             Shutdown(); return;
         }
         // Nur eine Instanz je Profil: eine zweite Instanz holt das vorhandene Fenster nach vorn und beendet sich
-        bool testRun = e.Args.Any(x => x is "--demo" or "--selftest" or "--heat-write-test" or "--camera-test" or "--wizard-test" or "--backup-test" or "--wol-test" or "--rule-test" or "--update-test" or "--wizard");
+        bool testRun = e.Args.Any(x => x is "--demo" or "--transfer-test" or "--selftest" or "--heat-write-test" or "--camera-test" or "--wizard-test" or "--backup-test" or "--wol-test" or "--rule-test" or "--update-test" or "--wizard");
         if (!testRun)
         {
             int pi = Array.IndexOf(e.Args, "--profile");
@@ -70,6 +70,30 @@ public partial class App : Application
         if (e.Args.Contains("--backup-test") && AppEnv.Profile == "bktest")
         {
             System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "backup-test.txt"), BackupSelfTest());
+            Shutdown(); return;
+        }
+        if (e.Args.Contains("--transfer-test") && AppEnv.Profile == "bktest")
+        {
+            var sb = new System.Text.StringBuilder();
+            try
+            {
+                var d = AppEnv.Dir; System.IO.Directory.CreateDirectory(d);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(d, "meta.json"), "ORIGINAL-META");
+                SecretStore.Write(SecretStore.FritzTarget, "TESTKENNWORT-42");
+                var f = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "transfer-test.fnmx");
+                int n = Transfer.Export(f, "Paket-Kennwort-1", false);
+                var raw = System.IO.File.ReadAllText(f, System.Text.Encoding.Latin1);
+                sb.AppendLine($"Export: {n} Kennwort(er); Datei {new System.IO.FileInfo(f).Length} Bytes; Klartext-Kennwort in Datei: {raw.Contains("TESTKENNWORT-42")}; Name: {Transfer.FileName()}");
+                System.IO.File.WriteAllText(System.IO.Path.Combine(d, "meta.json"), "GEAENDERT");
+                SecretStore.Delete(SecretStore.FritzTarget);
+                sb.AppendLine("Kennwort nach Löschen: " + (SecretStore.Read(SecretStore.FritzTarget) ?? "(leer)"));
+                try { Transfer.Import(f, "falsch"); sb.AppendLine("Falsches Kennwort: KEIN Fehler (schlecht)"); } catch (System.Security.Cryptography.CryptographicException) { sb.AppendLine("Falsches Kennwort abgelehnt: ja"); }
+                var r = Transfer.Import(f, "Paket-Kennwort-1");
+                sb.AppendLine($"Import: {r.Files} Dateien, {r.Secrets} Kennwörter; meta={System.IO.File.ReadAllText(System.IO.Path.Combine(d, "meta.json"))}; Kennwort={SecretStore.Read(SecretStore.FritzTarget)}");
+                SecretStore.Delete(SecretStore.FritzTarget); System.IO.File.Delete(f);
+            }
+            catch (Exception ex) { sb.AppendLine("FEHLER " + ex); }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "transfer-test.txt"), sb.ToString());
             Shutdown(); return;
         }
         ApplyTheme(e.Args);
