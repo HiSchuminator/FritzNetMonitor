@@ -17,6 +17,7 @@ public class CamView : ScrollViewer
     public Dictionary<string, BitmapSource> Images = new();
     public Dictionary<string, string> Status = new();
     public Action? DiscoverRequested, AddManualRequested;
+    public Action<CamEntry, double, double>? PtzRequested; public Action<CamEntry>? PtzHomeRequested;
     public Action<CamEntry>? SnapshotRequested, CredsRequested, RemoveRequested, CopyRequested;
     public Action<NetDevice>? AddSuspect;
     public Action<bool>? AutoChanged; public bool Auto;
@@ -56,6 +57,7 @@ public class CamView : ScrollViewer
             if (Images.TryGetValue(c.Id, out var img))
                 sp.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), Child = new Image { Source = img, MaxWidth = 640, MaxHeight = 380, Stretch = Stretch.Uniform } });
             if (Status.TryGetValue(c.Id, out var st) && st.Length > 0) sp.Children.Add(new TextBlock { Text = st, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+            sp.Children.Add(PtzPad(c));
             var r = new StackPanel { Orientation = Orientation.Horizontal };
             r.Children.Add(Btn("Standbild laden", () => SnapshotRequested?.Invoke(c)));
             r.Children.Add(Btn("Bearbeiten …", () => CredsRequested?.Invoke(c)));
@@ -79,6 +81,26 @@ public class CamView : ScrollViewer
             }
             _p.Children.Add(Card(sp));
         }
+    }
+
+    /// <summary>Steuerkreuz zum Schwenken und Neigen; jeder Klick bewegt die Kamera kurz in die Richtung (nur Kameras mit ONVIF-PTZ, z. B. Tapo C200/C210).</summary>
+    UIElement PtzPad(CamEntry c)
+    {
+        var g = new Grid { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 10) };
+        for (int i = 0; i < 3; i++) { g.RowDefinitions.Add(new RowDefinition { Height = new GridLength(34) }); g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) }); }
+        void B(string glyph, int row, int col, double pan, double tilt, string tip)
+        {
+            var b = new Button { Style = (Style)Application.Current.FindResource("Ghost"), Margin = new Thickness(2), Padding = new Thickness(0), ToolTip = tip,
+                Content = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14 } };
+            b.Click += (_, _) => { if (pan == 0 && tilt == 0) PtzHomeRequested?.Invoke(c); else PtzRequested?.Invoke(c, pan, tilt); };
+            Grid.SetRow(b, row); Grid.SetColumn(b, col); g.Children.Add(b);
+        }
+        B("\uE70E", 0, 1, 0, 0.5, "Nach oben neigen"); B("\uE76B", 1, 0, -0.5, 0, "Nach links schwenken"); B("\uE80F", 1, 1, 0, 0, "Grundstellung (Home)");
+        B("\uE76C", 1, 2, 0.5, 0, "Nach rechts schwenken"); B("\uE70D", 2, 1, 0, -0.5, "Nach unten neigen");
+        var wrap = new StackPanel { Orientation = Orientation.Horizontal };
+        wrap.Children.Add(g);
+        wrap.Children.Add(new TextBlock { Text = "Schwenken und Neigen\nJeder Klick bewegt die Kamera ein kleines Stück; danach wird das Standbild neu geladen. Die Mitte fährt die Grundstellung an (nicht jede Kamera hat eine).", Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 380, Margin = new Thickness(12, 4, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        return wrap;
     }
 
     /// <summary>Gezeichnetes Beispielbild für den Demo-Modus.</summary>

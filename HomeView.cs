@@ -43,7 +43,7 @@ public class HomeView : ScrollViewer
         };
     }
 
-    Border Tile(string glyph, Brush color, string label, string value, string unit, string sub, string go)
+    Border Tile(string glyph, Brush color, string label, string value, string unit, string sub, string go, List<double>? spark = null)
     {
         var s = new StackPanel();
         var head = new StackPanel { Orientation = Orientation.Horizontal };
@@ -55,7 +55,32 @@ public class HomeView : ScrollViewer
         if (unit.Length > 0) v.Inlines.Add(new System.Windows.Documents.Run("  " + unit) { FontSize = 13, Foreground = R("Muted") });
         v.Foreground = R("Text"); s.Children.Add(v);
         var sb = Txt(sub, 12, false, "Muted"); sb.Margin = new Thickness(0, 2, 0, 0); s.Children.Add(sb);
+        if (spark != null && spark.Count >= 2) s.Children.Add(Spark(spark, color));
         return Card(s, go, Go);
+    }
+
+    /// <summary>Kleine Verlaufskurve (letzte 24 Stunden) mit leicht getönter Fläche darunter.</summary>
+    static FrameworkElement Spark(List<double> v, Brush color)
+    {
+        double min = v.Min(), max = v.Max(); if (max - min < 1e-9) { min -= 1; max += 1; }
+        const double W = 100, H = 30;
+        var pts = v.Select((y, i) => new Point(W * i / (v.Count - 1), H - 3 - (H - 6) * (y - min) / (max - min))).ToList();
+        var line = new PathFigure { StartPoint = pts[0], IsClosed = false };
+        line.Segments.Add(new PolyLineSegment(pts.Skip(1), true));
+        var area = new PathFigure { StartPoint = new Point(0, H), IsClosed = true };
+        area.Segments.Add(new LineSegment(pts[0], false)); area.Segments.Add(new PolyLineSegment(pts.Skip(1), false)); area.Segments.Add(new LineSegment(new Point(W, H), false));
+        var g = new Grid { Height = 34, Margin = new Thickness(0, 10, 0, 0) };
+        g.Children.Add(new Path { Data = new PathGeometry(new[] { area }), Fill = Tint(color, 0.12), Stretch = Stretch.Fill });
+        g.Children.Add(new Path { Data = new PathGeometry(new[] { line }), Stroke = color, StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, Stretch = Stretch.Fill });
+        return g;
+    }
+
+    static List<double> Series(Func<Snap, double?> f)
+    {
+        var from = DateTime.Now.AddHours(-24);
+        var all = History.All.Where(s => s.T >= from).Select(s => f(s)).Where(x => x.HasValue).Select(x => x!.Value).ToList();
+        if (all.Count > 60) { int step = (int)Math.Ceiling(all.Count / 60.0); all = all.Where((_, i) => i % step == 0).ToList(); }
+        return all;
     }
 
     static string FmtMbit(long? bps) => bps is long v && v > 0 ? (v / 1_000_000.0).ToString(v >= 100_000_000 ? "0" : "0.#") : "–";
@@ -92,10 +117,10 @@ public class HomeView : ScrollViewer
 
         // Kennzahl-Kacheln
         var tiles = new UniformGrid { Columns = 4, Margin = new Thickness(0) };
-        tiles.Children.Add(Tile("", inetOk ? Green : Red, "Internet", inetOk ? "Online" : "Offline", "", wan == null ? "Keine Daten" : (inetOk ? Uptime(wan.UptimeSec) : wan.LastError.Length > 0 ? wan.LastError : wan.Status), "InetTab"));
-        tiles.Children.Add(Tile("", Blue, "Anschluss", FmtMbit(wan?.MaxDown), "Mbit/s", wan?.MaxUp is long u && u > 0 ? "Upload " + FmtMbit(u) + " Mbit/s" : "Download-Rate der Leitung", "HistTab"));
-        tiles.Children.Add(Tile("", online > 0 ? Blue : Amber, "Geräte online", online.ToString(), "von " + net.Count, wlan + " per WLAN", "NetTab"));
-        tiles.Children.Add(Tile("", zigBad == 0 ? Green : Amber, "Smart Home", zigOk.ToString(), "verbunden", zigBad == 0 ? "Keine Probleme" : zigBad + (zigBad == 1 ? " Gerät mit Problem" : " Geräte mit Problem"), "ZigTab"));
+        tiles.Children.Add(Tile("", inetOk ? Green : Red, "Internet", inetOk ? "Online" : "Offline", "", wan == null ? "Keine Daten" : (inetOk ? Uptime(wan.UptimeSec) : wan.LastError.Length > 0 ? wan.LastError : wan.Status), "InetTab", Series(s => s.Inet == null ? null : s.Inet == true ? 1 : 0)));
+        tiles.Children.Add(Tile("", Blue, "Anschluss", FmtMbit(wan?.MaxDown), "Mbit/s", wan?.MaxUp is long u && u > 0 ? "Upload " + FmtMbit(u) + " Mbit/s" : "Download-Rate der Leitung", "HistTab", Series(s => s.Down is long d ? d * 8 / 1e6 : null)));
+        tiles.Children.Add(Tile("", online > 0 ? Blue : Amber, "Geräte online", online.ToString(), "von " + net.Count, wlan + " per WLAN", "NetTab", Series(s => s.On.Count)));
+        tiles.Children.Add(Tile("", zigBad == 0 ? Green : Amber, "Smart Home", zigOk.ToString(), "verbunden", zigBad == 0 ? "Keine Probleme" : zigBad + (zigBad == 1 ? " Gerät mit Problem" : " Geräte mit Problem"), "ZigTab", Series(s => s.Th is { Count: > 0 } t ? t.Values.Where(a => a.Length > 0).Select(a => a[0]).Average() : null)));
         _p.Children.Add(tiles);
 
         // Zweite Reihe: Heizung, Kameras, Geräte

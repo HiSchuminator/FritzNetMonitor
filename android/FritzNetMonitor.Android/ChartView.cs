@@ -48,3 +48,51 @@ public class ChartView : View
         foreach (var s in lg) { var dot = new Paint { Color = s.Color }; cv.DrawCircle(lx + 4 * d, t + 4 * d, 3 * d, dot); cv.DrawText(s.Label + (_unit.Length > 0 ? "" : ""), lx + 10 * d, t + 8 * d, txt); lx += txt.MeasureText(s.Label) + 24 * d; }
     }
 }
+
+/// <summary>Kleine Verlaufskurve ohne Achsen (für Kacheln) mit getönter Fläche.</summary>
+public class SparkView : View
+{
+    List<double> _v = new(); Color _c;
+    public SparkView(Context c) : base(c) { }
+    public void Set(List<double> v, Color c) { _v = v; _c = c; Invalidate(); }
+    protected override void OnDraw(Canvas? cv)
+    {
+        base.OnDraw(cv); if (cv == null || _v.Count < 2) return;
+        float d = Resources!.DisplayMetrics!.Density; double min = _v.Min(), max = _v.Max(); if (max - min < 1e-9) { min -= 1; max += 1; }
+        float W = Width, H = Height, pad = 3 * d;
+        float X(int i) => W * i / (_v.Count - 1); float Y(double y) => H - pad - (H - 2 * pad) * (float)((y - min) / (max - min));
+        var line = new Android.Graphics.Path(); var area = new Android.Graphics.Path();
+        line.MoveTo(X(0), Y(_v[0])); area.MoveTo(0, H); area.LineTo(X(0), Y(_v[0]));
+        for (int i = 1; i < _v.Count; i++) { line.LineTo(X(i), Y(_v[i])); area.LineTo(X(i), Y(_v[i])); }
+        area.LineTo(W, H); area.Close();
+        var fill = new Paint(PaintFlags.AntiAlias) { Color = Color.Argb(32, _c.R, _c.G, _c.B) }; fill.SetStyle(Paint.Style.Fill); cv.DrawPath(area, fill);
+        var p = new Paint(PaintFlags.AntiAlias) { Color = _c, StrokeWidth = 2 * d, StrokeJoin = Paint.Join.Round, StrokeCap = Paint.Cap.Round }; p.SetStyle(Paint.Style.Stroke); cv.DrawPath(line, p);
+    }
+}
+
+/// <summary>Thermostat-Ring: Ist-Temperatur als Bogen und in der Mitte, Soll als Markierung.</summary>
+public class RingView : View
+{
+    double? _ist, _soll; Color _ink, _muted, _arc, _track;
+    public RingView(Context c) : base(c) { }
+    public void Set(double? ist, double? soll, Color ink, Color muted, Color arc, Color track) { _ist = ist; _soll = soll; _ink = ink; _muted = muted; _arc = arc; _track = track; Invalidate(); }
+    protected override void OnDraw(Canvas? cv)
+    {
+        base.OnDraw(cv); if (cv == null) return;
+        float d = Resources!.DisplayMetrics!.Density; float size = Math.Min(Width, Height) - 16 * d, cx = Width / 2f, cy = Height / 2f, r = size / 2f - 8 * d;
+        var rect = new RectF(cx - r, cy - r, cx + r, cy + r);
+        double Frac(double v) => Math.Max(0, Math.Min(1, (v - 8) / 20.0));
+        var tr = new Paint(PaintFlags.AntiAlias) { Color = _track, StrokeWidth = 12 * d, StrokeCap = Paint.Cap.Round }; tr.SetStyle(Paint.Style.Stroke); cv.DrawArc(rect, 135, 270, false, tr);
+        if (_ist is double i) { var a = new Paint(PaintFlags.AntiAlias) { Color = _arc, StrokeWidth = 12 * d, StrokeCap = Paint.Cap.Round }; a.SetStyle(Paint.Style.Stroke); cv.DrawArc(rect, 135, (float)(270 * Frac(i)), false, a); }
+        if (_soll is double s)
+        {
+            double ang = (135 + 270 * Frac(s)) * Math.PI / 180; float x = cx + r * (float)Math.Cos(ang), y = cy + r * (float)Math.Sin(ang);
+            var w = new Paint(PaintFlags.AntiAlias) { Color = Color.White }; cv.DrawCircle(x, y, 9 * d, w);
+            var o = new Paint(PaintFlags.AntiAlias) { Color = _ink, StrokeWidth = 2.5f * d }; o.SetStyle(Paint.Style.Stroke); cv.DrawCircle(x, y, 8 * d, o);
+        }
+        var big = new Paint(PaintFlags.AntiAlias) { Color = _ink, TextSize = 36 * d, TextAlign = Paint.Align.Center }; big.SetTypeface(Typeface.DefaultBold);
+        cv.DrawText(_ist is double v ? v.ToString("0.0") + "°" : "–", cx, cy + 8 * d, big);
+        var sm = new Paint(PaintFlags.AntiAlias) { Color = _muted, TextSize = 13 * d, TextAlign = Paint.Align.Center };
+        cv.DrawText(_soll is double so ? "Soll " + so.ToString("0.0") + "°" : "Soll aus", cx, cy + 30 * d, sm);
+    }
+}

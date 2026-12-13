@@ -20,7 +20,7 @@ public class MainActivity : Activity
     DateTime _loaded;
 
     int Dp(float v) => (int)(v * Resources!.DisplayMetrics!.Density + 0.5f);
-    static readonly Color Bg = Color.ParseColor("#F3F5F9"), Card = Color.White, Ink = Color.ParseColor("#111827"), Muted = Color.ParseColor("#6B7280"), Accent = Color.ParseColor("#2563EB"), Good = Color.ParseColor("#15803D"), Warn = Color.ParseColor("#B45309"), Bad = Color.ParseColor("#B91C1C");
+    static readonly Color Bg = Color.ParseColor("#F4F6F9"), Card = Color.White, Line = Color.ParseColor("#E4E9F0"), Ink = Color.ParseColor("#1B2430"), Muted = Color.ParseColor("#6B7788"), Accent = Color.ParseColor("#0A84FF"), AccentBg = Color.ParseColor("#E3F1FF"), Good = Color.ParseColor("#1F9D63"), Warn = Color.ParseColor("#C27C0E"), Bad = Color.ParseColor("#E5484D"), Hot = Color.ParseColor("#FF8A3D");
 
     protected override void OnCreate(Bundle? b)
     {
@@ -40,19 +40,19 @@ public class MainActivity : Activity
     {
         var root = new LinearLayout(this) { Orientation = Orientation.Vertical }; root.SetBackgroundColor(Bg);
         var head = new LinearLayout(this) { Orientation = Orientation.Horizontal }; head.SetPadding(Dp(16), Dp(36), Dp(16), Dp(8));
-        var title = Tv("FritzNetMonitor", 20, Ink, true); head.AddView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        var title = Tv("FritzNetMonitor", 22, Ink, true); head.AddView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         var refresh = Btn("⟳", () => _ = LoadAsync(), true); head.AddView(refresh);
         var gear = Btn("⚙", () => ShowLogin(), true); head.AddView(gear);
         root.AddView(head);
         _status = Tv("", 12, Muted); _status.SetPadding(Dp(16), 0, Dp(16), Dp(6)); root.AddView(_status);
         var sv = new ScrollView(this); _content = new LinearLayout(this) { Orientation = Orientation.Vertical }; _content.SetPadding(Dp(12), Dp(4), Dp(12), Dp(12));
         sv.AddView(_content); root.AddView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
-        _nav = new LinearLayout(this) { Orientation = Orientation.Horizontal }; _nav.SetBackgroundColor(Card); _nav.SetPadding(0, Dp(6), 0, Dp(10));
+        _nav = new LinearLayout(this) { Orientation = Orientation.Horizontal }; _nav.SetBackgroundColor(Card); _nav.SetPadding(Dp(6), Dp(6), Dp(6), Dp(12));
         foreach (var (id, label) in new[] { ("home", "Übersicht"), ("devices", "Geräte"), ("heat", "Heizung"), ("plugs", "Steckdosen"), ("history", "Verlauf") })
         {
             var t = Tv(label, 12, Muted, false); t.Gravity = GravityFlags.Center; t.Tag = id; t.SetPadding(0, Dp(10), 0, Dp(10));
             t.Click += (_, _) => { _page = id; Render(); };
-            _nav.AddView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+            var nlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1); nlp.SetMargins(Dp(2), 0, Dp(2), 0); _nav.AddView(t, nlp);
         }
         root.AddView(_nav);
         SetContentView(root);
@@ -67,17 +67,19 @@ public class MainActivity : Activity
     {
         var b = new Button(this) { Text = text, TextSize = flat ? 18 : 13 }; b.SetAllCaps(false);
         b.SetTextColor(flat ? Ink : Color.White);
-        var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(10)); bg.SetColor(flat ? Color.Transparent : Accent); b.Background = bg;
+        var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(22)); bg.SetColor(flat ? Color.Transparent : Accent); b.Background = bg; b.StateListAnimator = null;
         b.SetPadding(Dp(14), Dp(4), Dp(14), Dp(4)); b.SetMinHeight(0); b.SetMinimumHeight(Dp(40)); b.SetMinWidth(0); b.SetMinimumWidth(Dp(40));
         b.Click += (_, _) => a(); return b;
     }
 
     LinearLayout NewCard()
     {
-        var c = new LinearLayout(this) { Orientation = Orientation.Vertical }; var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(14)); bg.SetColor(Card); c.Background = bg;
-        c.SetPadding(Dp(14), Dp(12), Dp(14), Dp(12));
+        var c = new LinearLayout(this) { Orientation = Orientation.Vertical }; c.Background = CardBg();
+        c.SetPadding(Dp(16), Dp(14), Dp(16), Dp(14));
         var lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent); lp.SetMargins(0, Dp(6), 0, Dp(6)); _content.AddView(c, lp); return c;
     }
+
+    GradientDrawable CardBg() { var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(18)); bg.SetColor(Card); bg.SetStroke(Dp(1), Line); return bg; }
 
     void Toast(string s) => Android.Widget.Toast.MakeText(this, s, ToastLength.Long)!.Show();
 
@@ -141,7 +143,7 @@ public class MainActivity : Activity
     // ---------- Seiten ----------
     void Render()
     {
-        for (int i = 0; i < _nav.ChildCount; i++) { var t = (TextView)_nav.GetChildAt(i)!; bool on = (string?)t.Tag == _page; t.SetTextColor(on ? Accent : Muted); t.SetTypeface(on ? Typeface.DefaultBold : Typeface.Default, on ? TypefaceStyle.Bold : TypefaceStyle.Normal); }
+        for (int i = 0; i < _nav.ChildCount; i++) { var t = (TextView)_nav.GetChildAt(i)!; bool on = (string?)t.Tag == _page; t.SetTextColor(on ? Accent : Muted); t.SetTypeface(on ? Typeface.DefaultBold : Typeface.Default, on ? TypefaceStyle.Bold : TypefaceStyle.Normal); var pill = new GradientDrawable(); pill.SetCornerRadius(Dp(20)); pill.SetColor(on ? AccentBg : Color.Transparent); t.Background = pill; }
         _content.RemoveAllViews();
         if (_client == null) { var c = NewCard(); c.AddView(Tv("Noch nicht verbunden. Tippen Sie auf ⚙, um die FRITZ!Box einzutragen.", 14, Ink, false)); return; }
         switch (_page) { case "devices": Devices(); break; case "heat": Heat(); break; case "plugs": Plugs(); break; case "history": HistoryPage(); break; default: Home(); break; }
@@ -149,28 +151,57 @@ public class MainActivity : Activity
 
     static string Rate(long? bps) => bps == null ? "–" : bps >= 1_000_000 ? $"{bps / 1_000_000.0:0.#} Mbit/s" : $"{bps / 1000.0:0} kbit/s";
 
+    LinearLayout Tile(string label, string value, string sub, Color color, List<double>? spark)
+    {
+        var c = new LinearLayout(this) { Orientation = Orientation.Vertical }; c.Background = CardBg(); c.SetPadding(Dp(14), Dp(12), Dp(14), Dp(12));
+        var dot = new LinearLayout(this) { Orientation = Orientation.Horizontal }; dot.SetGravity(GravityFlags.CenterVertical);
+        var d = new View(this); var dg = new GradientDrawable(); dg.SetShape(ShapeType.Oval); dg.SetColor(color); dot.AddView(d, new LinearLayout.LayoutParams(Dp(8), Dp(8)) { RightMargin = Dp(6) });
+        dot.AddView(Tv(label, 12, Muted, false)); d.Background = dg; c.AddView(dot);
+        var v = Tv(value, 24, Ink, true); v.SetPadding(0, Dp(6), 0, 0); c.AddView(v);
+        c.AddView(Tv(sub, 12, Muted, false));
+        if (spark != null && spark.Count >= 2) { var sv = new SparkView(this); sv.Set(spark, color); c.AddView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(34)) { TopMargin = Dp(8) }); }
+        return c;
+    }
+
+    void TileRow(LinearLayout a, LinearLayout b)
+    {
+        var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        var la = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1); la.SetMargins(0, 0, Dp(5), 0);
+        var lb = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1); lb.SetMargins(Dp(5), 0, 0, 0);
+        row.AddView(a, la); row.AddView(b, lb);
+        var lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent); lp.SetMargins(0, Dp(5), 0, Dp(5)); _content.AddView(row, lp);
+    }
+
     void Home()
     {
-        var c = NewCard(); c.AddView(Tv("Internet", 13, Muted, false));
-        if (_wan == null) c.AddView(Tv("keine Angaben", 16, Muted, false));
-        else
-        {
-            c.AddView(Tv(_wan.Connected ? "Verbunden" : "Getrennt", 22, _wan.Connected ? Good : Bad, true));
-            var l = new List<string>(); if (_wan.ExternalIp.Length > 0) l.Add(_wan.ExternalIp);
-            if (_wan.RateDown != null) l.Add($"↓ {Rate(_wan.RateDown * 8)}  ↑ {Rate(_wan.RateUp * 8)}");
-            if (_wan.UptimeSec is long u) l.Add($"seit {TimeSpan.FromSeconds(u).TotalHours:0.#} h");
-            if (l.Count > 0) c.AddView(Tv(string.Join("\n", l), 13, Muted, false));
-            if (_wan.Docsis != null && _wan.Docsis.Ds.Count > 0) c.AddView(Tv($"Kabel: {_wan.Docsis.Ds.Count} Kanäle abwärts, {_wan.Docsis.Us.Count} aufwärts", 13, Muted, false));
-        }
-        var n = NewCard(); n.AddView(Tv("Heimnetz", 13, Muted, false));
-        int on = _net.Count(d => d.IsOnline); n.AddView(Tv($"{on} Geräte online", 22, Ink, true));
-        var off = _net.Where(d => !d.IsOnline).ToList(); n.AddView(Tv($"{off.Count} offline" + (off.Count > 0 ? ": " + string.Join(", ", off.Take(5).Select(d => d.DisplayName)) + (off.Count > 5 ? " …" : "") : ""), 13, Muted, false));
-        var th = _smart.Where(d => d.HasThermostat && d.IsPresent).ToList();
+        var pts = Hist.Load(this, TimeSpan.FromHours(24));
+        List<double>? Spark(Func<Pt, double?> f) { var l = pts.Select(f).Where(x => x.HasValue).Select(x => x!.Value).ToList(); if (l.Count > 60) { int st = (int)Math.Ceiling(l.Count / 60.0); l = l.Where((_, i) => i % st == 0).ToList(); } return l; }
+        bool inet = _wan?.Connected == true; var th = _smart.Where(d => d.HasThermostat && d.IsPresent).ToList();
+        int bad = _smart.Count(d => !d.IsPresent || d.BatteryLow), on = _net.Count(d => d.IsOnline);
+        bool ok = inet && bad == 0;
+        var hour = DateTime.Now.Hour; var hello = Tv(hour < 11 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend", 20, Ink, true); hello.SetPadding(Dp(4), 0, 0, Dp(6)); _content.AddView(hello);
+        var pill = Tv(ok ? "●  Alles in Ordnung" : !inet ? "●  Kein Internet" : $"●  {bad} Gerät(e) brauchen Aufmerksamkeit", 13, ok ? Good : inet ? Warn : Bad, true);
+        var pg = new GradientDrawable(); pg.SetCornerRadius(Dp(18)); pg.SetColor(Color.Argb(36, ok ? 0x2F : inet ? 0xF5 : 0xE5, ok ? 0xB1 : inet ? 0xA5 : 0x48, ok ? 0x71 : inet ? 0x24 : 0x4D)); pill.Background = pg; pill.SetPadding(Dp(14), Dp(6), Dp(14), Dp(6));
+        _content.AddView(pill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { BottomMargin = Dp(6) });
+
+        var l1 = new List<string>(); if (_wan?.UptimeSec is long u) l1.Add($"seit {TimeSpan.FromSeconds(u).TotalHours:0.#} h");
+        var t1 = Tile("Internet", _wan == null ? "–" : inet ? "Online" : "Getrennt", l1.Count > 0 ? string.Join(" · ", l1) : (_wan?.ExternalIp ?? ""), inet ? Good : Bad, Spark(p => p.Down == null ? null : p.Down * 8 / 1_000_000.0));
+        var t2 = Tile("Geräte online", on.ToString(), "von " + _net.Count, Accent, Spark(p => p.Online));
+        TileRow(t1, t2);
+        var t3 = Tile("Tempo", _wan?.RateDown != null ? Rate(_wan.RateDown * 8) : "–", _wan?.RateUp != null ? "↑ " + Rate(_wan.RateUp * 8) : "", Accent, null);
+        var t4 = Tile("Smart Home", _smart.Count(d => d.IsPresent).ToString(), bad == 0 ? "keine Probleme" : bad + " mit Problem", bad == 0 ? Good : Warn, null);
+        TileRow(t3, t4);
+
         if (th.Count > 0)
         {
-            var h = NewCard(); h.AddView(Tv("Heizung", 13, Muted, false));
-            h.AddView(Tv(string.Join("\n", th.Select(d => $"{d.DisplayName}: {(d.TIst is double i ? i.ToString("0.0") : "–")} °C (Soll {(d.TSoll is double s ? s.ToString("0.#") + " °C" : "aus")})")), 14, Ink, false));
+            var h = NewCard(); h.AddView(Tv("Heizung", 15, Ink, true));
+            var ist = th.Where(d => d.TIst.HasValue).Select(d => d.TIst!.Value).ToList(); var soll = th.Where(d => d.TSoll.HasValue && d.TSoll < 100).Select(d => d.TSoll!.Value).ToList();
+            var ring = new RingView(this); ring.Set(ist.Count > 0 ? ist.Average() : null, soll.Count > 0 ? soll.Average() : null, Ink, Muted, Hot, Line);
+            h.AddView(ring, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(190)));
+            h.AddView(Tv(th.Count == 1 ? th[0].DisplayName : th.Count + " Heizkörperregler (Durchschnitt)", 12, Muted, false));
         }
+        var off = _net.Where(d => !d.IsOnline).ToList();
+        if (off.Count > 0) { var n = NewCard(); n.AddView(Tv("Offline", 13, Muted, false)); n.AddView(Tv(string.Join(", ", off.Take(6).Select(d => d.DisplayName)) + (off.Count > 6 ? " …" : ""), 14, Ink, false)); }
     }
 
     void Devices()

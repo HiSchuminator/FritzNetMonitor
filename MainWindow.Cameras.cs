@@ -21,6 +21,7 @@ public partial class MainWindow
         _cam.Suspects = () => _netAll.Where(d => d.Ip.Length > 0 && Onvif.LooksLikeCamera(d)).ToList();
         _cam.DiscoverRequested = DiscoverCameras; _cam.AddManualRequested = AddCameraManual;
         _cam.SnapshotRequested = c => _ = SnapshotAsync(c, true); _cam.CredsRequested = c => EditCamCreds(c, true);
+        _cam.PtzRequested = (c, p, t) => _ = PtzAsync(c, p, t); _cam.PtzHomeRequested = c => _ = PtzAsync(c, 0, 0);
         _cam.RemoveRequested = RemoveCamera; _cam.CopyRequested = CopyStreamUrl;
         _cam.AddSuspect = d => AddCamera(new CamEntry { Id = d.Ip, Ip = d.Ip, Name = d.DisplayName, Service = $"http://{d.Ip}:2020/onvif/device_service", Room = d.Room }, true);
         _cam.AutoChanged = on => { if (on) _camTimer?.Start(); else _camTimer?.Stop(); };
@@ -134,6 +135,24 @@ public partial class MainWindow
         _camInfo[c.Id] = i;
         if (c.Hardware.Length == 0 && i.Model.Length > 0) { c.Hardware = i.Model; AppSettingsStore.Save(); }
         return i;
+    }
+
+    async Task PtzAsync(CamEntry c, double pan, double tilt)
+    {
+        if (_cam == null) return;
+        if (AppEnv.Demo) { _cam.Status[c.Id] = "Demo: Die Kamera würde jetzt " + (pan == 0 && tilt == 0 ? "die Grundstellung anfahren." : "schwenken."); UpdateCameras(); return; }
+        try
+        {
+            var pw = SecretStore.Read(c.PwTarget) ?? "";
+            if (c.User.Length == 0 || pw.Length == 0) { _cam.Status[c.Id] = "Zugangsdaten fehlen – „Bearbeiten …“ wählen."; UpdateCameras(); return; }
+            var info = await GetCamInfo(c, pw);
+            var svc = c.Service.Length > 0 ? c.Service : $"http://{c.Ip}:2020/onvif/device_service";
+            if (pan == 0 && tilt == 0) await Onvif.PtzHomeAsync(svc, c.User, pw, info.Profile);
+            else await Onvif.PtzMoveAsync(svc, c.User, pw, info.Profile, pan, tilt);
+            await Task.Delay(500);
+            await SnapshotAsync(c, false);
+        }
+        catch (Exception ex) { _cam.Status[c.Id] = "Schwenken nicht möglich: " + ex.Message; UpdateCameras(); }
     }
 
     /// <summary>Lädt ein Standbild: erst über die ONVIF-Adresse der Kamera, sonst (falls ffmpeg vorhanden) aus dem RTSP-Stream.</summary>

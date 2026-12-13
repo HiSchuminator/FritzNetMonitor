@@ -161,6 +161,43 @@ public static class Onvif
         return new CamInfo(man, mod, fw, snap, stream, profiles[0].Token);
     }
 
+    // ---------- Schwenken / Neigen (PTZ) ----------
+    const string NsPtz = "http://www.onvif.org/ver20/ptz/wsdl";
+    static readonly Dictionary<string, string> PtzUrls = new();
+
+    /// <summary>Nachricht „ContinuousMove“: Geschwindigkeit je Achse von -1 bis 1 (pan: + = rechts, tilt: + = oben).</summary>
+    public static string PtzMoveBody(string profile, double pan, double tilt) =>
+        string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "<ContinuousMove xmlns=\"{0}\"><ProfileToken>{1}</ProfileToken><Velocity><PanTilt xmlns=\"{2}\" x=\"{3:0.##}\" y=\"{4:0.##}\"/></Velocity></ContinuousMove>",
+            NsPtz, System.Security.SecurityElement.Escape(profile), NsSch, Math.Clamp(pan, -1, 1), Math.Clamp(tilt, -1, 1));
+
+    static async Task<string> PtzUrlAsync(string service, string user, string pw, TimeSpan skew)
+    {
+        if (PtzUrls.TryGetValue(service, out var u)) return u;
+        var cap = await Soap(service, $"<GetCapabilities xmlns=\"{NsDev}\"><Category>PTZ</Category></GetCapabilities>", user, pw, skew);
+        u = cap.Descendants().Where(e => e.Name.LocalName == "PTZ").Select(m => m.Elements().FirstOrDefault(x => x.Name.LocalName == "XAddr")?.Value).FirstOrDefault(x => !string.IsNullOrEmpty(x)) ?? "";
+        if (u.Length == 0) throw new Exception("Diese Kamera meldet keine Schwenk-/Neigefunktion (ONVIF-PTZ).");
+        return PtzUrls[service] = u;
+    }
+
+    /// <summary>Bewegt die Kamera für kurze Zeit in die angegebene Richtung und hält sie dann an.</summary>
+    public static async Task PtzMoveAsync(string service, string user, string pw, string profile, double pan, double tilt, int ms = 350)
+    {
+        var skew = await SkewAsync(service);
+        var ptz = await PtzUrlAsync(service, user, pw, skew);
+        await Soap(ptz, PtzMoveBody(profile, pan, tilt), user, pw, skew);
+        await Task.Delay(ms);
+        await Soap(ptz, $"<Stop xmlns=\"{NsPtz}\"><ProfileToken>{System.Security.SecurityElement.Escape(profile)}</ProfileToken><PanTilt>true</PanTilt><Zoom>true</Zoom></Stop>", user, pw, skew);
+    }
+
+    /// <summary>Fährt die Kamera in die Grundstellung (Home), falls sie eine hat.</summary>
+    public static async Task PtzHomeAsync(string service, string user, string pw, string profile)
+    {
+        var skew = await SkewAsync(service);
+        var ptz = await PtzUrlAsync(service, user, pw, skew);
+        await Soap(ptz, $"<GotoHomePosition xmlns=\"{NsPtz}\"><ProfileToken>{System.Security.SecurityElement.Escape(profile)}</ProfileToken></GotoHomePosition>", user, pw, skew);
+    }
+
     // ---------- Standbild ----------
     public static bool IsJpeg(byte[] b) => b.Length > 4 && b[0] == 0xFF && b[1] == 0xD8;
 

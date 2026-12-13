@@ -333,6 +333,8 @@ public static class RuleTests
         T("Kamera-Adresse: IP mit Port", pa3 != null && pa3.Value.Service == "http://192.168.178.121:8899/onvif/device_service");
         T("Kamera-Adresse: IP:Port mit Pfad ohne http://", pa4 != null && pa4.Value.Service == "http://192.168.178.121:2020/onvif/device_service");
         T("Kamera-Adresse: Unsinn und Hostnamen werden abgelehnt", Onvif.ParseAddress("") == null && Onvif.ParseAddress("kamera.local") == null && Onvif.ParseAddress("ftp://192.168.178.1") == null && Onvif.ParseAddress("999.1.1.1") == null);
+        var ptzMsg = Onvif.PtzMoveBody("profile_1", 0.5, -2);
+        T("PTZ-Nachricht: Geschwindigkeit je Achse, Wertebereich begrenzt", ptzMsg.Contains("x=\"0.5\"") && ptzMsg.Contains("y=\"-1\"") && ptzMsg.Contains("<ProfileToken>profile_1</ProfileToken>") && ptzMsg.Contains("ContinuousMove"));
         T("Kamera-Erkennung nach Namen", Onvif.LooksLikeCamera(new NetDevice { Name = "Tapo_C200_1A2B" }) && Onvif.LooksLikeCamera(new NetDevice { Alias = "Kamera Garten" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Wohnzimmer-TV" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Camping-Laptop" }));
 
         // ---------- WLAN-Optimierung
