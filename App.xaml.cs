@@ -19,7 +19,7 @@ public partial class App : Application
             Shutdown(); return;
         }
         // Nur eine Instanz je Profil: eine zweite Instanz holt das vorhandene Fenster nach vorn und beendet sich
-        bool testRun = e.Args.Any(x => x is "--demo" or "--selftest" or "--heat-write-test" or "--wizard-test" or "--backup-test" or "--wol-test" or "--rule-test" or "--update-test" or "--wizard");
+        bool testRun = e.Args.Any(x => x is "--demo" or "--selftest" or "--heat-write-test" or "--camera-test" or "--wizard-test" or "--backup-test" or "--wol-test" or "--rule-test" or "--update-test" or "--wizard");
         if (!testRun)
         {
             int pi = Array.IndexOf(e.Args, "--profile");

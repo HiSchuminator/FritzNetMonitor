@@ -84,6 +84,7 @@
                     <Button x:Name="BoxButton" Content="📡  Box ▾" Style="{StaticResource SideBtn}" Click="Box_Click" ToolTip="Zwischen mehreren FRITZ!Boxen wechseln"/>
                     <Button x:Name="WidgetButton" Content="🖼  Widget · aus" Style="{StaticResource SideBtn}" Click="Widget_Click" ToolTip="Kleines schwebendes Fenster mit dem Wichtigsten"/>
                     <Button x:Name="SecurityButton" Content="🔓  Sicherheit" Style="{StaticResource SideBtn}" Click="Security_Click"/>
+                    <Button x:Name="SettingsNavButton" Content="⚙  Einstellungen" Style="{StaticResource SideBtn}" Click="Settings_Click" ToolTip="Einstellungen"/>
                     <Button Content="?  Hilfe" Style="{StaticResource SideBtn}" Click="Help_Click" ToolTip="Hilfe (F1)"/>
                     <Button Content="⎋  Abmelden" Style="{StaticResource SideBtn}" Click="Logout_Click"/>
                 </StackPanel>
@@ -97,6 +98,7 @@
                         <TextBlock Text="SMART HOME" Style="{StaticResource NavHead}"/>
                         <RadioButton x:Name="NavZig" Tag="ZigTab" Style="{StaticResource NavBtn}" Content="💡  Zigbee / Smart Home" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavHeat" Tag="HeatTab" Style="{StaticResource NavBtn}" Content="🔥  Heizung" Checked="Nav_Checked"/>
+                        <RadioButton x:Name="NavCam" Tag="CamTab" Style="{StaticResource NavBtn}" Content="📷  Kameras" Checked="Nav_Checked"/>
                         <RadioButton x:Name="NavPower" Tag="PowerTab" Style="{StaticResource NavBtn}" Content="⚡  Stromverbrauch" Checked="Nav_Checked"/>
                         <TextBlock Text="INTERNET" Style="{StaticResource NavHead}"/>
                         <RadioButton x:Name="NavInet" Tag="InetTab" Style="{StaticResource NavBtn}" Content="🌐  Internet &amp; Kabel" Checked="Nav_Checked"/>
@@ -120,7 +122,6 @@
             <DockPanel Grid.Row="0" Margin="0,0,0,18">
                 <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="⟳   Jetzt aktualisieren" Click="Refresh_Click"/>
                 <Button DockPanel.Dock="Right" Content="🔍  Suchen" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Search_Click" ToolTip="Geräte, Seiten und Hilfe durchsuchen (Strg+K)"/>
-                <Button DockPanel.Dock="Right" Content="⚙  Einstellungen" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Settings_Click"/>
                 <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="⭳  Export" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Export_Click">
                     <Button.ContextMenu>
                         <ContextMenu x:Name="ExportMenu">
@@ -171,6 +172,14 @@
                 <!-- Heizung -->
                 <TabItem x:Name="HeatTab" Header="Heizung">
                     <ContentControl x:Name="HeatHost" Margin="0,4,0,0"/>
+                </TabItem>
+                <!-- Einstellungen -->
+                <TabItem x:Name="SettingsTab" Header="Einstellungen">
+                    <ContentControl x:Name="SettingsHost" Margin="0,4,0,0"/>
+                </TabItem>
+                <!-- Kameras -->
+                <TabItem x:Name="CamTab" Header="Kameras">
+                    <ContentControl x:Name="CamHost" Margin="0,4,0,0"/>
                 </TabItem>
                 <!-- Stromverbrauch -->
                 <TabItem x:Name="PowerTab" Header="Stromverbrauch">

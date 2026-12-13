@@ -19,6 +19,7 @@
 - **Ursachen statt Einzelmeldungen:** fallen mehrere Geräte hinter demselben Adapter aus, meldet die App die gemeinsame Ursache
 - **Analyse:** Problemübersicht nach festen Regeln, optionale KI-Auswertung mit lokalem Ollama, Firmware- und Sicherheitsprüfung, WLAN-Funkumgebung mit Kanalempfehlung, WLAN-Optimierung (schwache Geräte, Bandwahl, Bandsteuerung)
 - **Heizung:** Übersicht je Raum (Ist/Soll, Batterie, Fenster offen), Temperaturverlauf, Heizprofile mit „Zurück“, Boost und Lüften, Hinweise und Spartipps, Vorschlag nach Anwesenheit (nur mit Rückfrage)
+- **Kameras (ONVIF):** Suche im Heimnetz, Standbilder von Tapo, Reolink, Hikvision u. a. ohne Cloud, Zugangsdaten verschlüsselt (Livebild folgt)
 - **Smart Home mit Sicherheitsnetz:** jede Schaltaktion mit Rückfrage, geführter Smart-Home-Test und vollständiger Schreibtest mit Zurücksetzen, Treiber-Schicht für weitere FRITZ!-Produkte (experimentelle Geräte erst auf Wunsch)
 - **Benachrichtigungen** mit stillen Zeiten, Ausfall-Alarm für wichtige Geräte, Infobereich-Symbol, Mini-Widget
 

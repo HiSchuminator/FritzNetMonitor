@@ -77,7 +77,7 @@ li{margin:3px 0}
 <h2 class="sec" id="ueberblick">Fensteraufbau</h2>
 <ul>
 <li><b>Seitenleiste links:</b> die Bereiche <i>Netzwerk-Karte, Raumplan, Geräte, Zigbee / Smart Home, Internet &amp; Kabel, Verlauf, Analyse, Laufwerke</i>. Unten in der Seitenleiste: Box (Wechsel zwischen FRITZ!Boxen), Widget, Sicherheit, Hilfe, Abmelden.</li>
-<li><b>Kopfzeile:</b> Export, Einstellungen, Jetzt aktualisieren. Darunter steht der Verbindungsstatus.</li>
+<li><b>Kopfzeile:</b> Export, Suchen, Jetzt aktualisieren. Die <b>Einstellungen</b> haben eine eigene Seite links unten in der Navigation; Änderungen dort werden sofort gespeichert. Darunter steht der Verbindungsstatus.</li>
 <li><b>Kennzahlen:</b> Geräte online/offline, Zigbee verbunden/mit Problemen – sichtbar in Karte, Geräte und Smart Home; in den übrigen Bereichen ausgeblendet, damit mehr Platz bleibt.</li>
 <li><b>Detailfenster</b> rechts: öffnet sich, wenn Sie ein Gerät anklicken.</li>
 <li><b>Fußzeile:</b> Zeitpunkt der letzten Aktualisierung und Countdown bis zur nächsten.</li>
@@ -241,7 +241,7 @@ li{margin:3px 0}
 <h3 id="ki">KI-Auswertung mit Ollama</h3>
 <p>Darunter kann ein lokal laufendes <b>Ollama</b> (ollama.com) die Messwerte ausführlicher erklären: Kurzfazit, wahrscheinliche Ursachen, nächste Schritte. Optional beschreiben Sie das Problem in eigenen Worten (z. B. „Videocalls ruckeln abends“).</p>
 <ul>
-<li><b>Einrichtung:</b> Ollama installieren. Die App erkennt Arbeitsspeicher, Prozessor und Grafikkarte dieses PCs, schlägt das bestpassende Modell vor und lädt es auf Knopfdruck („⬇ … installieren“, nach Bestätigung, mit Fortschrittsanzeige und Stopp) – ein Befehl in der Eingabeaufforderung ist nicht nötig (manuell z. B. <code>ollama pull llama3.2</code>). Die App findet es unter <code>http://localhost:11434</code>; die Adresse steht unter <b>Einstellungen → KI-Auswertung</b>. Mit ↻ wird die Modellliste neu geladen.</li>
+<li><b>Einrichtung:</b> Ollama installieren. Die App erkennt Arbeitsspeicher, Prozessor und Grafikkarte dieses PCs, schlägt das bestpassende Modell vor und lädt es auf Knopfdruck („⬇ … installieren“, nach Bestätigung, mit Fortschrittsanzeige und Stopp) – ein Befehl in der Eingabeaufforderung ist nicht nötig (manuell z. B. <code>ollama pull llama3.2</code>). Die App findet es unter <code>http://localhost:11434</code>; die Adresse steht unter <b>Einstellungen → KI-Auswertung (Ollama)</b>. Mit ↻ wird die Modellliste neu geladen.</li>
 <li><b>Datenschutz:</b> Gesendet werden nur Messwerte und Gerätenamen/Räume, keine MAC-Adressen und keine öffentliche IP – und nur beim Klick auf <b>Mit KI auswerten</b>. Läuft Ollama auf einem anderen Rechner, weist die App darauf hin.</li>
 <li><b>Passendes Modell:</b> Die App erkennt Arbeitsspeicher, Prozessorkerne und Grafikkarte dieses PCs und bewertet jedes installierte Modell (✔ schnell / ✔ gut / ⚠ langsam / ✖ zu groß, mit geschätzten Wörtern pro Sekunde). Vorgewählt wird das größte Modell, das noch gut läuft; fehlt ein passendes, nennt sie den Befehl zum Nachladen. Auf schwächeren PCs fällt die Antwort automatisch kürzer aus. Die Werte sind Schätzungen, keine Messung.</li>
 <li><b>Qualität:</b> Größere Modelle antworten besser, brauchen aber mehr Zeit und Speicher. Die KI kann irren – Aussagen mit den Messwerten der Problemanalyse abgleichen.</li>
@@ -293,7 +293,7 @@ li{margin:3px 0}
 <h2 class="sec" id="providerbericht">Provider-Bericht</h2>
 <p>Der Bericht fasst einen Monat der Internetverbindung zusammen – als Beleg für Rückfragen oder Reklamationen beim Anbieter: <b>Ausfälle</b> (Beginn, Ende, Dauer, Verfügbarkeit), <b>Geschwindigkeitstests</b> im Vergleich zur gebuchten Bandbreite und das <b>Kabelsignal</b> (Pegel, Signalqualität, nicht korrigierbare Fehler).</p>
 <ul>
-<li><b>Einstellungen → Internet-Anschluss:</b> Provider und gebuchte Geschwindigkeit (Download/Upload in Mbit/s) eintragen, damit der Bericht vergleichen kann.</li>
+<li><b>Einstellungen → Berichte und Internetanbieter:</b> Provider und gebuchte Geschwindigkeit (Download/Upload in Mbit/s) eintragen, damit der Bericht vergleichen kann.</li>
 <li><b>Provider-Bericht erstellen …</b> (ebenfalls unter Einstellungen): Vormonat oder laufender Monat; der Bericht öffnet sich im Browser und liegt im Berichtsordner (Standard: Dokumente\FritzNetMonitor-Berichte).</li>
 <li>Zum <b>Monatswechsel</b> wird der Bericht des Vormonats automatisch gespeichert (abschaltbar).</li>
 <li>Für aussagekräftige Werte regelmäßig auf der Seite „Internet &amp; Kabel“ einen Geschwindigkeitstest ausführen. Der Kabelsignal-Verlauf reicht 30 Tage zurück, Ausfälle 90 Tage.</li>
@@ -317,6 +317,15 @@ li{margin:3px 0}
 <h2 class="sec" id="wol">Gerät aufwecken (Wake-on-LAN)</h2>
 <p>Rechtsklick auf ein ausgeschaltetes Gerät (z. B. das NAS) in der Netzwerk-Karte oder in der Geräteliste → <b>Aufwecken (Wake-on-LAN)</b>; ebenso im Detailbereich des Geräts. Das Signal wird über alle aktiven Netzwerkkarten des PCs gesendet. Nach Rückfrage sendet die App das Signal und meldet, sobald das Gerät online ist. Das Gerät muss Wake-on-LAN im BIOS/in der Netzwerkkarte aktiviert haben.</p>
 
+<h2 class="sec" id="kameras">Kameras</h2>
+<p>Die Seite <b>Kameras</b> bindet Überwachungskameras ein, die den offenen Standard <b>ONVIF</b> sprechen (z. B. TP-Link Tapo, Reolink, Hikvision, Dahua). Die App redet dabei nur im Heimnetz direkt mit der Kamera – ohne Cloud und ohne Konto beim Hersteller.</p>
+<ol>
+<li><b>Tapo:</b> In der Tapo-App unter <i>Kamera → Einstellungen → Erweitert → Kamerakonto</i> einen Benutzer mit Kennwort anlegen (nicht das TP-Link-Konto).</li>
+<li>In der App <b>Kameras im Netz suchen …</b> wählen oder die Kamera <b>per IP-Adresse hinzufügen …</b>. Geräte in der Geräteliste, die nach Kamera aussehen, werden separat angeboten.</li>
+<li>Benutzer und Kennwort des Kamerakontos eintragen. Das Kennwort liegt verschlüsselt in der Windows-Anmeldeinformationsverwaltung.</li>
+<li><b>Standbild laden</b> holt ein aktuelles Bild; optional alle 10 Sekunden automatisch, solange die Seite offen ist. Online/Offline folgt der Geräteliste.</li>
+</ol>
+<p>Liefert eine Kamera kein Standbild über ONVIF, nutzt die App das kostenlose Programm <b>ffmpeg</b>, falls es installiert ist (PowerShell: <code>winget install Gyan.FFmpeg</code>). <b>Stream-Adresse kopieren</b> liefert die RTSP-Adresse (ohne Kennwort) für VLC. Ein Livebild, Aufnahmen und Bewegungsmeldungen gibt es noch nicht.</p>
 <h2 class="sec" id="wlanopt">WLAN-Optimierung</h2>
 <p>Unter der Karte „WLAN-Funkumgebung“ zeigt die Karte „WLAN-Optimierung“ konkrete Vorschläge: Geräte mit schwachem Signal (unter 40 %), viele Geräte auf dem langsameren 2,4-GHz-Band, ausgeschaltete Bandsteuerung und stark belegte Kanäle. Die Vorschläge sind Richtwerte; die App ändert nichts an der FRITZ!Box.</p>
 <h2 class="sec" id="wlanumgebung">WLAN-Funkumgebung</h2>

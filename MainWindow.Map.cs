@@ -122,6 +122,7 @@ public partial class MainWindow
             await RefreshAsync();
             if (Environment.GetCommandLineArgs().Contains("--selftest")) await SelfTestAsync();
             if (Environment.GetCommandLineArgs().Contains("--heat-write-test")) await HeatWriteTestAsync();
+            if (Environment.GetCommandLineArgs().Contains("--camera-test")) await CameraTestAsync();
         }
         catch (Exception ex)
         {

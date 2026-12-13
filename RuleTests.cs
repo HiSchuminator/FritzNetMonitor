@@ -319,6 +319,16 @@ public static class RuleTests
         T("Fenster: zu wenige Messpunkte → kein Hinweis", WindowDetect.Check(Ws(21.0, 19.0), "k", wn, 21, false, false) == null);
         T("Fenster: veraltete Messung (App war nicht aktiv) → kein Hinweis", WindowDetect.Check(Ws(21.0, 20.0, 19.0, 18.5), "k", wn.AddMinutes(30), 21, false, false) == null);
 
+        // ---------- Kameras (ONVIF)
+        T("ONVIF: Kennwort-Digest nach Beispiel der Spezifikation", Onvif.Digest(Convert.FromBase64String("LKqI6G/AikKCQrN0zqZFlg=="), "2010-09-16T07:50:45Z", "userpassword") == "tuOSpGlFlIXsozq4HFNeeGeFLEI=");
+        var pm = Onvif.ParseProbeMatch("<e:Envelope xmlns:e=\"http://www.w3.org/2003/05/soap-envelope\" xmlns:d=\"http://schemas.xmlsoap.org/ws/2005/04/discovery\"><e:Body><d:ProbeMatches><d:ProbeMatch><d:Scopes>onvif://www.onvif.org/name/Tapo_C200 onvif://www.onvif.org/hardware/C200</d:Scopes><d:XAddrs>http://192.168.178.50:2020/onvif/device_service</d:XAddrs></d:ProbeMatch></d:ProbeMatches></e:Body></e:Envelope>");
+        T("ONVIF: Suchantwort liefert IP, Name, Hardware, Dienst", pm != null && pm.Ip == "192.168.178.50" && pm.Name == "Tapo_C200" && pm.Hardware == "C200" && pm.Service.EndsWith("/onvif/device_service"));
+        T("ONVIF: IPv6-only und Unsinn werden ignoriert", Onvif.ParseProbeMatch("<a><XAddrs>http://[fe80::1]:80/onvif</XAddrs></a>") == null && Onvif.ParseProbeMatch("kein xml") == null);
+        T("ONVIF: Suchnachricht ist gültiges XML mit Probe", System.Xml.Linq.XDocument.Parse(Onvif.ProbeMessage("abc")).Descendants().Any(x => x.Name.LocalName == "Probe"));
+        T("ONVIF: Zugangsdaten werden aus Stream-Adresse entfernt", Onvif.StripCreds("rtsp://user:geheim@192.168.178.50:554/stream1") == "rtsp://192.168.178.50:554/stream1");
+        T("ONVIF: Sicherheitskopf maskiert Sonderzeichen im Benutzer", Onvif.SecurityHeader("a<b", "x", DateTime.UtcNow, new byte[16]).Contains("a&lt;b"));
+        T("Kamera-Erkennung nach Namen", Onvif.LooksLikeCamera(new NetDevice { Name = "Tapo_C200_1A2B" }) && Onvif.LooksLikeCamera(new NetDevice { Alias = "Kamera Garten" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Wohnzimmer-TV" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Camping-Laptop" }));
+
         // ---------- WLAN-Optimierung
         NetDevice W(string n, int sig, string band, bool guest = false) => new() { Name = n, IsOnline = true, Signal = sig, Band = band, Ssid = "Box", IsGuest = guest, Mac = "AA:00:00:00:00:" + (n.GetHashCode() & 0xFF).ToString("X2") };
         var wo1 = WlanOpt.Analyze(null, new[] { W("a", 80, "5 GHz"), W("b", 70, "2,4 GHz") });

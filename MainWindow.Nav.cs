@@ -41,8 +41,8 @@ public partial class MainWindow
     {
         if (e.OriginalSource != Tabs) return;                    // nur das TabControl selbst, nicht Combos/Listen darin
         var name = (Tabs.SelectedItem as TabItem)?.Name;
-        if (name != null && name != "HelpTab" && PageTitles.ContainsKey(name) && AppSettingsStore.Current.LastPage != name) { AppSettingsStore.Current.LastPage = name; AppSettingsStore.Save(); }
-        foreach (var rb in new[] { NavMap, NavPlan, NavNet, NavZig, NavHeat, NavPower, NavInet, NavHist, NavAna, NavLog, NavDrive })
+        if (name != null && name != "HelpTab" && name != "SettingsTab" && PageTitles.ContainsKey(name) && AppSettingsStore.Current.LastPage != name) { AppSettingsStore.Current.LastPage = name; AppSettingsStore.Save(); }
+        foreach (var rb in new[] { NavMap, NavPlan, NavNet, NavZig, NavHeat, NavCam, NavPower, NavInet, NavHist, NavAna, NavLog, NavDrive })
         {
             bool on = (string?)rb.Tag == name;
             if (rb.IsChecked != on) rb.IsChecked = on;
@@ -51,6 +51,7 @@ public partial class MainWindow
         StatRow.Visibility = name is "MapTab" or "NetTab" or "ZigTab" ? Visibility.Visible : Visibility.Collapsed;
         if (name == "PlanTab") _plan?.Redraw();
         if (name == "HelpTab") EnsureHelp();
+        if (name == "SettingsTab") EnsureSettings().Rebuild();
         SetPageTitle(name);
     }
 
@@ -61,9 +62,10 @@ public partial class MainWindow
         _log = new LogView { OwnerWindow = this }; LogHost.Content = _log;
         _power = new PowerView(); PowerHost.Content = _power;
         InitHeat();
+        InitCameras();
     }
 
-    void UpdatePlan() { _plan?.Update(_netAll, _zigAll, _mapRoot); _power?.Update(_zigAll); UpdateHeat(); _log?.Refresh(); }
+    void UpdatePlan() { _plan?.Update(_netAll, _zigAll, _mapRoot); _power?.Update(_zigAll); UpdateHeat(); UpdateCameras(); _log?.Refresh(); }
 
     /// <summary>Demo: einfachen Grundriss zeichnen und mit Beispielpositionen laden.</summary>
     void LoadDemoPlan()

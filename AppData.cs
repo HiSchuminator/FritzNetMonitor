@@ -139,6 +139,7 @@ public class AppSettings
     public int AutoBackupKeep { get; set; } = 7;
     public DateTime LastAutoBackup { get; set; }
     public bool ExperimentalControl { get; set; }      // Dimmer, Rollläden, Lampen: ungetestet, deshalb nur auf Wunsch
+    public List<CamEntry> Cameras { get; set; } = new();     // eingerichtete Kameras (Kennwörter in der Anmeldeinformationsverwaltung)
     public double HeatCostPerMonth { get; set; }        // € pro Monat laut Abrechnung (0 = keine Kostenverteilung)
     public bool PhoneAlerts { get; set; }                // Warnungen zusätzlich per ntfy aufs Handy
     public string NtfyServer { get; set; } = "https://ntfy.sh";

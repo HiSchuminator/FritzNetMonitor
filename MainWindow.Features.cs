@@ -219,8 +219,37 @@ public partial class MainWindow
     }
 
     // ================= Einstellungen =================
-    void Settings_Click(object sender, RoutedEventArgs e) =>
-        SettingsDialog.Show(this, () => { }, () => { MetaStore.MarkAllKnown(); ReapplyMeta(); }, () => { History.Clear(); RenderHistory(); }, () => Dispatcher.BeginInvoke(new Action(CheckUpdateNow)), () => Dispatcher.BeginInvoke(new Action(async () => { var r = FirstRunWizard.Run(this); if (r != null) { HostBox.Text = r.Host; UserBox.Text = r.User; PwBox.Password = r.Password; RememberBox.IsChecked = r.Remember; await ConnectAsync(false); } })), ProviderReport_Click, new SettingsExtras { Backup = () => Backup.ExportInteractive(this), Restore = () => Dispatcher.BeginInvoke(new Action(() => Backup.RestoreInteractive(this))), Boxes = () => Dispatcher.BeginInvoke(new Action(() => BoxOverview.Show(this))) });
+    void Settings_Click(object sender, RoutedEventArgs e) => ShowSettings();
+
+    SettingsView? _settingsView; string _tabBeforeSettings = "";
+
+    SettingsView EnsureSettings()
+    {
+        if (_settingsView == null)
+        {
+            _settingsView = new SettingsView(this, new SettingsActions
+            {
+                MarkAllKnown = () => { MetaStore.MarkAllKnown(); ReapplyMeta(); },
+                ClearHistory = () => { History.Clear(); RenderHistory(); },
+                CheckUpdate = () => Dispatcher.BeginInvoke(new Action(CheckUpdateNow)),
+                RunWizard = () => Dispatcher.BeginInvoke(new Action(async () => { var r = FirstRunWizard.Run(this); if (r != null) { HostBox.Text = r.Host; UserBox.Text = r.User; PwBox.Password = r.Password; RememberBox.IsChecked = r.Remember; await ConnectAsync(false); } })),
+                ProviderReport = ProviderReport_Click,
+                Backup = () => Backup.ExportInteractive(this),
+                Restore = () => Dispatcher.BeginInvoke(new Action(() => Backup.RestoreInteractive(this))),
+                Boxes = () => Dispatcher.BeginInvoke(new Action(() => BoxOverview.Show(this)))
+            });
+            SettingsHost.Content = _settingsView;
+        }
+        return _settingsView;
+    }
+
+    void ShowSettings()
+    {
+        if (MainView.Visibility != Visibility.Visible) return;
+        var cur = (Tabs.SelectedItem as TabItem)?.Name ?? "";
+        if (cur != "SettingsTab") _tabBeforeSettings = cur;
+        Tabs.SelectedItem = SettingsTab;
+    }
 
     // ================= Export =================
     void Export_Click(object sender, RoutedEventArgs e)
