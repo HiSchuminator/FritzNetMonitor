@@ -81,7 +81,7 @@ public class MainActivity : Activity
         foreach (var (id, label) in new[] { ("home", "Übersicht"), ("devices", "Geräte"), ("heat", "Heizung"), ("plugs", "Steckdosen"), ("history", "Verlauf") })
         {
             var t = Tv(label, 12, Muted, false); t.Gravity = GravityFlags.Center; t.Tag = id; t.SetPadding(0, Dp(10), 0, Dp(10));
-            t.Click += (_, _) => { _page = id; Render(); };
+            t.Click += (_, _) => { _page = id; _heatSel = null; Render(); };
             var nlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1); nlp.SetMargins(Dp(2), 0, Dp(2), 0); _nav.AddView(t, nlp);
         }
         root.AddView(_nav);
@@ -346,33 +346,173 @@ public class MainActivity : Activity
         Section("Verbinden", "Tippen Sie auf ⚙ und tragen Sie die Adresse der FRITZ!Box (meist „fritz.box“), den Benutzernamen und das Kennwort ein. Lassen Sie den Benutzernamen leer, wird er automatisch erkannt. Das Kennwort wird verschlüsselt im Android-Keystore Ihres Handys gespeichert und nur an Ihre FRITZ!Box gesendet.\n\nTipp: Legen Sie in der FRITZ!Box einen eigenen Benutzer mit den Rechten „Smart Home“ und „FRITZ!Box Einstellungen“ an, statt Ihr Hauptkennwort zu verwenden.");
         Section("Übersicht", "Begrüßung und Gesamtzustand, vier Kacheln (Internet, Anschluss, Geräte online, Smart Home) mit Verlaufskurve der letzten 24 Stunden, Heizungsring und Liste der Geräte, die gerade nicht online sind. Mit ⟳ oben laden Sie neu; beim Öffnen der App passiert das automatisch, wenn die Daten älter als eine Minute sind.");
         Section("Geräte und Wake-on-LAN", "Alle Geräte im Heimnetz mit Name, Adresse, Verbindung (WLAN oder Kabel) und Online-Status. Tippen auf ein Gerät sperrt oder erlaubt seinen Internetzugang (mit Rückfrage).\n\nAusgeschaltete Geräte mit bekannter MAC-Adresse haben den Knopf „⏻ Aufwecken (WoL)“; NAS-Geräte stehen außerdem oben als eigene Karte (auch auf der Übersicht): pro NAS ein Statuspunkt (grün = an, rot = aus, orange = wird aufgeweckt) und bei „aus“ der Knopf „⏻ Aufwecken“. Mehrere NAS erscheinen untereinander, jedes mit eigenem Knopf. Wird ein NAS nicht erkannt (die Erkennung geht nach Namen wie NAS, Synology, QNAP), halten Sie die Zeile in der Geräteliste lange gedrückt und markieren es als NAS; dasselbe entfernt die Markierung wieder. Das Signal sendet die FRITZ!Box in ihr Heimnetz und das Handy zusätzlich selbst. Danach prüft die App bis zu zwei Minuten lang, ob das Gerät online kommt. Voraussetzung: Wake-on-LAN ist im Gerät eingeschaltet (bei Synology: Systemsteuerung → Hardware & Energie → „Wake on LAN aktivieren“).");
-        Section("Heizung", "Heizkörperregler mit Ist- und Soll-Temperatur, Batterie und nächstem Wechsel. „Temperatur …“ setzt einen Wert zwischen 8 und 28 °C, „Aus“ schaltet auf Frostschutz, „Boost“ heizt 30 Minuten. Jede Aktion wird vorher abgefragt und an den Regler gesendet; die Anzeige aktualisiert sich nach etwa anderthalb Sekunden.");
+        Section("Heizung", "Jeder Heizkörperregler ist eine Kachel mit Ist-Temperatur, Status in Farbe (orange heizt, grün erreicht, rot-orange Boost, gelb Fenster offen, grau aus, rot nicht erreichbar), Balken bis zum Soll und Batterie. Oben stehen Durchschnitt und Warnungen. Mit − und + ändern Sie den Sollwert direkt in 0,5-Grad-Schritten; mehrere Klicks werden zu einem Befehl zusammengefasst. „Alle Komfort“, „Alle Absenken“ und „Frostschutz“ setzen alle erreichbaren Regler (mit Rückfrage; Komfort und Absenken nutzen die Werte des jeweiligen Reglers). Ein Tipp auf die Kachel öffnet das Detail: Drehregleranzeige, Komfort, Absenken, Aus, 30 Minuten Boost, Status und 24-Stunden-Verlauf. Den Heizplan selbst ändern Sie in der FRITZ!Box.");
         Section("Steckdosen", "Schaltbare Steckdosen mit aktuellem Zustand und Leistung. Ein- und Ausschalten wird vorher bestätigt – angeschlossene Geräte verlieren dabei den Strom.");
         Section("Verlauf und Warnungen", "Der Verlauf zeigt Internet, Geräte und Heizung der letzten 24 Stunden. Unter „Warnungen im Hintergrund“ prüft das Handy etwa alle 15 Minuten im Heimnetz, ob das Internet getrennt ist, ein neues Gerät auftaucht oder ein Heizkörperregler ausfällt, und meldet es als Benachrichtigung. Außerhalb des Heimnetzes passiert nichts. Bei aktivem Energiesparmodus kann Android die Prüfung verzögern. Beim Einschalten fragt Android einmal nach der Erlaubnis für Benachrichtigungen.");
+        Section("Von unterwegs: WireGuard-VPN", "Die App funktioniert nur im Heimnetz – auch Wake-on-LAN. Von unterwegs (mobile Daten, fremdes WLAN) brauchen Sie dafür eine VPN-Verbindung ins Heimnetz. Die FRITZ!Box kann das selbst (WireGuard), ohne Cloud-Dienst. Einmal einrichten:\n\n1. In der FRITZ!Box (Browser, fritz.box): Internet → Freigaben → Reiter „VPN (WireGuard)“. Die Menünamen können je nach FRITZ!OS-Version leicht abweichen.\n2. „Verbindung hinzufügen“ → „Einzelnes Gerät mit dem FRITZ!Box-Heimnetz verbinden“ (Handy). Einen Namen vergeben, z. B. „Handy“. Eventuell die Einrichtung durch Tastendruck an der Box bestätigen.\n3. Die Box zeigt einen QR-Code. Er enthält den Schlüssel – nicht weitergeben und nicht fotografieren.\n4. Auf dem Handy die kostenlose App „WireGuard“ installieren (Play Store). Dort „+“ → „QR-Code scannen“ und den Code der Box scannen. Tunnel benennen und speichern.\n5. Unterwegs in der WireGuard-App den Tunnel einschalten. Das Handy ist dann wie zu Hause im Heimnetz: FritzNetMonitor wie gewohnt öffnen, auf ⟳ tippen, NAS aufwecken. Danach den Tunnel wieder ausschalten.\n\nHinweise:\n• Dafür muss die Box aus dem Internet erreichbar sein. Bei Kabelanschlüssen (z. B. Vodafone) gibt es oft nur „DS-Lite“ ohne öffentliche IPv4-Adresse; dann geht das VPN nur über IPv6. Das Handy braucht dann ebenfalls IPv6 (Mobilfunk hat das meist). Die Box zeigt unter Internet → Online-Monitor bzw. in der WireGuard-Einrichtung an, ob sie erreichbar ist; klappt es nicht, hilft ein Blick in die Box-Hilfe zu „MyFRITZ!“ und „IPv6“.\n• Die Verbindung zur Box funktioniert über „fritz.box“ oder die Box-Adresse (meist 192.168.178.1). Tragen Sie sie bei ⚙ ein.\n• Die Warnungen im Hintergrund arbeiten nur im Heimnetz, nicht über das VPN.\n• Verlieren Sie das Handy, löschen Sie die Verbindung in der Box (Freigaben → VPN) – dann ist der Zugang gesperrt.");
         Section("Wenn etwas nicht geht", "• „Keine Verbindung“: Ist das Handy im Heimnetz und stimmen Adresse, Benutzer und Kennwort (⚙)?\n• Stürzt die App ab, zeigt sie beim nächsten Start ein Fenster „Letzter Fehler“. Der Text darin hilft bei der Fehlersuche.\n• Heizung oder Steckdosen fehlen: Der Benutzer braucht das Recht „Smart Home“.");
         var info = NewCard(); info.AddView(Tv("Über die App", 16, Ink, true));
         var vt = Tv("FritzNetMonitor für Android · Version " + AppVersion() + "\nAndroid " + global::Android.OS.Build.VERSION.Release + " · " + global::Android.OS.Build.Manufacturer + " " + global::Android.OS.Build.Model + "\nNeue Versionen: github.com/HiSchuminator/FritzNetMonitor/releases", 13, Muted, false); vt.SetPadding(0, Dp(4), 0, 0); vt.SetLineSpacing(0, 1.15f); info.AddView(vt);
     }
 
+    // ---------- Heizung: Kacheln wie in Home-Assistant-Apps ----------
+    string _heatFilter = "all"; string? _heatSel;
+    readonly Dictionary<string, CancellationTokenSource> _stepSend = new();
+    static string F1(double v) => v.ToString("0.0").Replace('.', ',');
+    static Color Tint(Color c, int a) => Color.Argb(255, 255 + (c.R - 255) * a / 255, 255 + (c.G - 255) * a / 255, 255 + (c.B - 255) * a / 255);
+    static readonly Color BoostC = Color.ParseColor("#F2571D");
+
+    (string Kind, Color Col, string Text) HeatState(SmartDevice d)
+    {
+        if (!d.IsPresent) return ("offline", Bad, "Nicht erreichbar");
+        if (d.WindowOpen) return ("window", Warn, "Fenster offen – Regler pausiert");
+        if (d.Boost) return ("boost", BoostC, "Boost" + (d.BoostEnd != null ? " bis " + d.BoostEnd.Value.ToString("HH:mm") : ""));
+        if (d.TSoll == null) return ("off", Muted, "Aus · Frostschutz");
+        if (d.TIst is double i && i < d.TSoll - 0.3) return ("heat", Hot, "Heizt");
+        return ("idle", Good, "Temperatur erreicht");
+    }
+
+    TextView Pill(string text, Color c) { var t = Tv(text, 12, c, true); t.SetPadding(Dp(10), Dp(4), Dp(10), Dp(4)); var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(14)); bg.SetColor(Tint(c, 38)); t.Background = bg; return t; }
+    TextView Chip(string text, bool on, Action a, bool scene = false)
+    {
+        var t = Tv(text, 13, on ? Color.White : scene ? Accent : Ink, on || scene); t.SetPadding(Dp(14), Dp(8), Dp(14), Dp(8));
+        var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(18)); bg.SetColor(on ? Accent : scene ? AccentBg : Card); if (!on && !scene) bg.SetStroke(Dp(1), Line); t.Background = bg; t.Click += (_, _) => a(); return t;
+    }
+    TextView RoundBtn(string text, Action a, int size = 36, float sp = 20)
+    {
+        var t = Tv(text, sp, Ink, false); t.Gravity = GravityFlags.Center; var bg = new GradientDrawable(); bg.SetShape(ShapeType.Oval); bg.SetColor(Color.White); bg.SetStroke(Dp(1), Line); t.Background = bg;
+        t.LayoutParameters = new LinearLayout.LayoutParams(Dp(size), Dp(size)); t.Click += (_, _) => a(); return t;
+    }
+
+    /// <summary>+/− auf Kachel und Detail: Anzeige springt sofort, an die Box geht nach kurzer Pause nur der Endwert.</summary>
+    void Step(SmartDevice d, double delta)
+    {
+        double now = d.TSoll ?? (delta > 0 ? (d.Absenk ?? 17) - delta : 8);
+        double t = Math.Round((now + delta) * 2) / 2;
+        d.TSoll = t < 8 ? null : Math.Min(28, t); d.Boost = false;
+        Render();
+        _ = SendSollAsync(d);
+    }
+    async Task SendSollAsync(SmartDevice d)
+    {
+        if (_client == null) return;
+        if (_stepSend.TryGetValue(d.Ain, out var old)) old.Cancel();
+        var cts = new CancellationTokenSource(); _stepSend[d.Ain] = cts; var target = d.TSoll;
+        try { await Task.Delay(700, cts.Token); } catch (TaskCanceledException) { return; }
+        try { await _client.SetThermostatAsync(d.Ain, target); await Task.Delay(1500); await LoadAsync(); }
+        catch (Exception ex) { Toast("Fehlgeschlagen: " + ex.Message); await LoadAsync(); }
+    }
+
+    void HeatScene(string name, Func<SmartDevice, double?> val)
+    {
+        var th = _smart.Where(d => d.HasThermostat && d.IsPresent).ToList();
+        if (th.Count == 0) { Toast("Kein erreichbarer Regler."); return; }
+        Ask($"„{name}“ auf {th.Count} Regler anwenden?\n\n" + string.Join("\n", th.Take(10).Select(d => $"• {d.DisplayName}: {(val(d) is double v ? F1(v) + " °C" : "aus")}")), () => _ = Act($"{name}: {th.Count} Regler gesetzt", async c => { foreach (var d in th) { await c.SetThermostatAsync(d.Ain, val(d)); await Task.Delay(250); } }));
+    }
+
     void Heat()
     {
-        var th = _smart.Where(d => d.HasThermostat).OrderBy(d => d.DisplayName).ToList();
+        if (_heatSel != null) { var sd = _smart.FirstOrDefault(x => x.Ain == _heatSel); if (sd != null) { HeatDetail(sd); return; } _heatSel = null; }
+        var th = _smart.Where(d => d.HasThermostat).OrderBy(d => d.Room.Length == 0).ThenBy(d => d.Room).ThenBy(d => d.DisplayName).ToList();
         if (th.Count == 0) { NewCard().AddView(Tv("Keine Heizkörperregler gefunden.", 14, Ink, false)); return; }
-        foreach (var d in th)
+        int heating = th.Count(d => HeatState(d).Kind is "heat" or "boost"), wins = th.Count(d => d.WindowOpen), low = th.Count(d => d.BatteryLow), offl = th.Count(d => !d.IsPresent);
+        var live = th.Where(d => d.IsPresent && d.TIst != null).ToList();
+        var sum = NewCard();
+        var big = Tv(live.Count > 0 ? F1(live.Average(d => d.TIst!.Value)) + " °C" : "–", 32, Ink, true); sum.AddView(big);
+        sum.AddView(Tv($"Ø in den Räumen · {th.Count} Regler · Stand {_loaded:HH:mm}", 12, Muted, false));
+        var ps = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false }; var pr = new LinearLayout(this) { Orientation = Orientation.Horizontal }; pr.SetPadding(0, Dp(8), 0, 0);
+        void AddPill(string tx, Color c) { var p = Pill(tx, c); var lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent); lp.RightMargin = Dp(6); pr.AddView(p, lp); }
+        AddPill($"{heating} von {th.Count - offl} heizen", Hot);
+        if (wins > 0) AddPill($"{wins} Fenster offen", Warn); if (low > 0) AddPill($"{low} Batterie schwach", Bad); if (offl > 0) AddPill($"{offl} nicht erreichbar", Bad);
+        if (wins + low + offl == 0) AddPill("keine Auffälligkeiten", Good);
+        ps.AddView(pr); sum.AddView(ps);
+
+        void ChipRow(params (string Text, bool On, Action A, bool Scene)[] items)
         {
-            var c = NewCard();
-            c.AddView(Tv(d.DisplayName, 16, Ink, true));
-            c.AddView(Tv($"Ist {(d.TIst is double i ? i.ToString("0.0") + " °C" : "–")}   ·   Soll {(d.TSoll is double s ? s.ToString("0.0") + " °C" : "aus")}" + (d.WindowOpen ? "   ·   Fenster offen" : d.Boost ? "   ·   Boost" : ""), 14, d.IsPresent ? Ink : Bad, false));
-            var sub = string.Join(" · ", new[] { d.Battery.Length > 0 ? "Batterie " + d.Battery : "", d.NextChange != null ? $"nächster Wechsel {d.NextChange:ddd HH:mm}" + (d.NextTemp != null ? $" auf {d.NextTemp:0.#} °C" : "") : "" }.Where(x => x.Length > 0));
-            if (sub.Length > 0) c.AddView(Tv(sub, 12, Muted, false));
-            if (!d.IsPresent) { c.AddView(Tv("nicht erreichbar", 12, Bad, false)); continue; }
-            var row = new LinearLayout(this) { Orientation = Orientation.Horizontal }; row.SetPadding(0, Dp(8), 0, 0);
-            row.AddView(Btn("Temperatur …", () => AskTemp(d))); var sp = new Android.Views.View(this); row.AddView(sp, new LinearLayout.LayoutParams(Dp(8), 1));
-            row.AddView(Btn("Aus", () => Ask($"Heizung „{d.DisplayName}“ ausschalten (Frostschutz)?", () => _ = Act("Heizung aus", c => c.SetThermostatAsync(d.Ain, null)))));
-            row.AddView(new Android.Views.View(this), new LinearLayout.LayoutParams(Dp(8), 1));
-            row.AddView(Btn("Boost", () => Ask($"Boost für „{d.DisplayName}“ 30 Minuten starten?", () => _ = Act("Boost gestartet", c => c.SetBoostAsync(d.Ain, 30)))));
-            c.AddView(row);
+            var hs = new HorizontalScrollView(this) { HorizontalScrollBarEnabled = false }; var row = new LinearLayout(this) { Orientation = Orientation.Horizontal }; row.SetPadding(Dp(2), Dp(4), Dp(2), Dp(4));
+            foreach (var it in items) { var lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent); lp.RightMargin = Dp(8); row.AddView(Chip(it.Text, it.On, it.A, it.Scene), lp); }
+            hs.AddView(row); _content.AddView(hs);
         }
+        ChipRow(("Alle Komfort", false, () => HeatScene("Alle Komfort", d => d.Komfort ?? 21), true), ("Alle Absenken", false, () => HeatScene("Alle Absenken", d => d.Absenk ?? 17), true), ("Frostschutz", false, () => HeatScene("Frostschutz", d => null), true));
+        ChipRow(new[] { ("all", "Alle"), ("heat", "Heizt"), ("off", "Aus"), ("warn", "Warnungen") }.Select(f => (f.Item2, _heatFilter == f.Item1, (Action)(() => { _heatFilter = f.Item1; Render(); }), false)).ToArray());
+
+        var list = th.Where(d => { var k = HeatState(d).Kind; return _heatFilter switch { "heat" => k is "heat" or "boost", "off" => k == "off", "warn" => k is "window" or "offline" || d.BatteryLow, _ => true }; }).ToList();
+        if (list.Count == 0) { _content.AddView(Tv("Keine Räume in dieser Auswahl.", 13, Muted, false)); return; }
+        for (int i = 0; i < list.Count; i += 2)
+        {
+            var row = new LinearLayout(this) { Orientation = Orientation.Horizontal }; row.SetPadding(0, Dp(4), 0, Dp(4));
+            for (int k = 0; k < 2; k++)
+            {
+                var lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MatchParent, 1); lp.SetMargins(k == 0 ? 0 : Dp(5), 0, k == 0 ? Dp(5) : 0, 0);
+                if (i + k < list.Count) row.AddView(HeatTile(list[i + k]), lp); else row.AddView(new Android.Views.View(this), lp);
+            }
+            _content.AddView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
+        }
+        _content.AddView(Tv("Tippen auf eine Kachel öffnet die Details. − und + ändern den Sollwert um 0,5 °C.", 12, Muted, false));
+    }
+
+    LinearLayout HeatTile(SmartDevice d)
+    {
+        var (_, col, text) = HeatState(d);
+        var t = new LinearLayout(this) { Orientation = Orientation.Vertical }; t.SetPadding(Dp(12), Dp(12), Dp(12), Dp(10));
+        var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(20)); bg.SetColor(Tint(col, 34)); bg.SetStroke(Dp(1), Tint(col, 70)); t.Background = bg;
+        var top = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        var nm = Tv(d.DisplayName, 13, Ink, true); nm.SetSingleLine(true); nm.Ellipsize = global::Android.Text.TextUtils.TruncateAt.End; top.AddView(nm, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        if (d.Battery.Length > 0) top.AddView(Tv((d.BatteryLow ? "⚠ " : "") + d.Battery, 11, d.BatteryLow ? Bad : Muted, d.BatteryLow));
+        t.AddView(top);
+        if (d.Room.Length > 0) t.AddView(Tv(d.Room, 11, Muted, false));
+        var ist = Tv(d.TIst is double i ? F1(i) + " °C" : "–", 30, Ink, true); ist.SetPadding(0, Dp(4), 0, 0); t.AddView(ist);
+        t.AddView(Tv(text, 12, col, true));
+        var bar = new HeatBar(this); bar.Set(d.TIst, d.TSoll, col); var blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(12)); blp.TopMargin = Dp(8); blp.BottomMargin = Dp(6); t.AddView(bar, blp);
+        var row = new LinearLayout(this) { Orientation = Orientation.Horizontal }; row.SetGravity(GravityFlags.CenterVertical);
+        row.AddView(Tv(d.TSoll is double s ? "Soll " + F1(s) + " °C" : "Soll aus", 12, Muted, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        if (d.IsPresent)
+        {
+            var m = RoundBtn("−", () => Step(d, -0.5)); var p = RoundBtn("+", () => Step(d, 0.5));
+            ((LinearLayout.LayoutParams)m.LayoutParameters!).RightMargin = Dp(6); row.AddView(m); row.AddView(p);
+        }
+        t.AddView(row);
+        t.Click += (_, _) => { _heatSel = d.Ain; Render(); };
+        return t;
+    }
+
+    void HeatDetail(SmartDevice d)
+    {
+        var (kind, col, text) = HeatState(d);
+        var top = NewCard();
+        var back = Btn("← Alle Räume", () => { _heatSel = null; Render(); }); top.AddView(back);
+        var h = Tv(d.DisplayName, 20, Ink, true); h.SetPadding(0, Dp(8), 0, 0); top.AddView(h);
+        top.AddView(Tv((d.Room.Length > 0 ? d.Room + " · " : "") + text, 13, col, true));
+        if (d.IsPresent)
+        {
+            var dial = new DialView(this); dial.Set(d.TIst, d.TSoll, col, Ink, Muted, Line); top.AddView(dial, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent));
+            var sr = new LinearLayout(this) { Orientation = Orientation.Horizontal }; sr.SetGravity(GravityFlags.Center);
+            var m = RoundBtn("−", () => Step(d, -0.5), 52, 26); var p = RoundBtn("+", () => Step(d, 0.5), 52, 26); ((LinearLayout.LayoutParams)m.LayoutParameters!).RightMargin = Dp(28); sr.AddView(m); sr.AddView(p); top.AddView(sr);
+            var pr = new LinearLayout(this) { Orientation = Orientation.Horizontal }; pr.SetPadding(0, Dp(14), 0, 0);
+            void Pre(string big, string small, Action a, bool on) { var t = Tv(big + "\n" + small, 12, on ? Accent : Ink, on); t.Gravity = GravityFlags.Center; t.SetPadding(Dp(2), Dp(10), Dp(2), Dp(10)); var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(16)); bg.SetColor(on ? AccentBg : Card); bg.SetStroke(Dp(1), on ? Accent : Line); t.Background = bg; t.Click += (_, _) => a(); var lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1); lp.SetMargins(Dp(3), 0, Dp(3), 0); pr.AddView(t, lp); }
+            var kom = d.Komfort ?? 21; var abs = d.Absenk ?? 17;
+            Pre(F1(kom) + "°", "Komfort", () => _ = Act("Komfort gesetzt", c => c.SetThermostatAsync(d.Ain, kom)), !d.Boost && d.TSoll == kom);
+            Pre(F1(abs) + "°", "Absenken", () => _ = Act("Abgesenkt", c => c.SetThermostatAsync(d.Ain, abs)), !d.Boost && d.TSoll == abs);
+            Pre("Aus", "Frostschutz", () => Ask($"Heizung „{d.DisplayName}“ ausschalten (Frostschutz)?", () => _ = Act("Heizung aus", c => c.SetThermostatAsync(d.Ain, null))), !d.Boost && d.TSoll == null);
+            Pre("30", "Min. Boost", () => Ask($"Boost für „{d.DisplayName}“ 30 Minuten starten?", () => _ = Act("Boost gestartet", c => c.SetBoostAsync(d.Ain, 30))), d.Boost);
+            top.AddView(pr);
+            var eb = Btn("Temperatur eingeben …", () => AskTemp(d)); var elp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent); elp.TopMargin = Dp(10); top.AddView(eb, elp);
+        }
+        else top.AddView(Tv("Der Regler meldet sich nicht. Batterie prüfen oder näher an die FRITZ!Box bringen.", 13, Muted, false));
+
+        var st = NewCard(); st.AddView(Tv("Status", 13, Muted, false));
+        void Kv(string k, string v, Color c) { var r = new LinearLayout(this) { Orientation = Orientation.Horizontal }; r.SetPadding(0, Dp(6), 0, Dp(2)); r.AddView(Tv(k, 14, Muted, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1)); r.AddView(Tv(v, 14, c, false)); st.AddView(r); }
+        Kv("Fenster", d.WindowOpen ? "offen – Regler pausiert" : "geschlossen", d.WindowOpen ? Warn : Ink);
+        Kv("Batterie", d.Battery.Length == 0 ? "–" : d.Battery + (d.BatteryLow ? " · bald wechseln" : ""), d.BatteryLow ? Bad : Ink);
+        Kv("Nächster Wechsel", d.NextChange != null ? $"{d.NextChange:ddd HH:mm}" + (d.NextTemp != null ? $" auf {F1(d.NextTemp.Value)} °C" : "") : "–", Ink);
+        if (d.Komfort != null || d.Absenk != null) Kv("Komfort / Absenk", $"{(d.Komfort != null ? F1(d.Komfort.Value) : "–")} / {(d.Absenk != null ? F1(d.Absenk.Value) : "–")} °C", Ink);
+
+        var pts = Hist.Load(this, TimeSpan.FromHours(24)); var now = DateTime.Now;
+        var ist = pts.Select(q => (q, t: q.Th.FirstOrDefault(x => x.Name == d.DisplayName))).Where(x => x.t.Name != null).Select(x => (x.q.T, x.t.Ist)).ToList();
+        var soll = pts.Select(q => (q, t: q.Th.FirstOrDefault(x => x.Name == d.DisplayName))).Where(x => x.t.Name != null && x.t.Soll > 0).Select(x => (x.q.T, x.t.Soll)).ToList();
+        var ch = NewCard(); ch.AddView(Tv("Letzte 24 Stunden", 13, Muted, false));
+        if (ist.Count < 2) ch.AddView(Tv("Der Verlauf füllt sich bei jeder Aktualisierung der App.", 13, Muted, false));
+        else { var cv = new ChartView(this); cv.Set(now.AddHours(-24), now, "°C", new[] { new ChartView.Series("Ist", Hot, ist), new ChartView.Series("Soll", Accent, soll, true) }); ch.AddView(cv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, ViewGroup.LayoutParams.WrapContent)); ch.AddView(Tv("Orange: Ist · Blau: Soll", 11, Muted, false)); }
     }
 
     void AskTemp(SmartDevice d)

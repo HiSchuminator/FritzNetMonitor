@@ -72,6 +72,8 @@ public class HeatView : ScrollViewer
     List<SmartDevice> _smart = new();
     string _room = ""; int _range = 0;       // 0 = 24 Stunden, 1 = 7 Tage
     public Action<SmartDevice>? SetRequested, OffRequested;
+    public Action<SmartDevice, double>? StepRequested;   // Sollwert direkt um ±0,5 °C ändern (ohne Dialog)
+    string _filter = "all";
     public Action<string, string>? ProfileRequested;      // Profil, Raum ("" = alle)
     public Action<string>? ProfileEditRequested;
     public Action? UndoRequested;
@@ -100,6 +102,110 @@ public class HeatView : ScrollViewer
         return ("Soll erreicht", "#15803D");
     }
 
+    // ---- Kacheln: Zustand, Farbe, Aufbau (wie in der Android-App)
+    enum Kind { Heat, Idle, Window, Boost, Off, Offline }
+    static Kind KindOf(SmartDevice d) => !d.IsPresent ? Kind.Offline : d.WindowOpen ? Kind.Window : d.Boost ? Kind.Boost : d.TSoll == null ? Kind.Off : d.TIst is double i && i < d.TSoll - 0.3 ? Kind.Heat : Kind.Idle;
+    static string KindColor(Kind k) => k switch { Kind.Heat => "#FF8A3D", Kind.Idle => "#1F9D63", Kind.Window => "#C27C0E", Kind.Boost => "#F2571D", Kind.Off => "#6B7788", _ => "#E5484D" };
+    static string KindText(SmartDevice d, Kind k) => k switch
+    {
+        Kind.Heat => "Heizt", Kind.Idle => "Temperatur erreicht", Kind.Window => "Fenster offen – Regler pausiert",
+        Kind.Boost => "Boost" + (d.BoostEnd != null ? " bis " + d.BoostEnd.Value.ToString("HH:mm") : ""), Kind.Off => "Aus · Frostschutz", _ => "Nicht erreichbar"
+    };
+    static Brush Tint(string hex, byte alpha) { var c = (Color)ColorConverter.ConvertFromString(hex); return new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B)); }
+    static double Pos(double v) => Math.Clamp((v - 8) / 20.0, 0, 1);
+
+    Border Pill(string text, string hex) => new() { CornerRadius = new CornerRadius(12), Background = Tint(hex, 0x26), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(0, 0, 6, 4), Child = new TextBlock { Text = text, Foreground = B(hex), FontWeight = FontWeights.SemiBold, FontSize = 12 } };
+
+    void AddOverview(List<SmartDevice> devs)
+    {
+        var live = devs.Where(d => d.IsPresent && d.TIst != null).ToList();
+        int heating = devs.Count(d => KindOf(d) is Kind.Heat or Kind.Boost), wins = devs.Count(d => d.WindowOpen), low = devs.Count(d => d.BatteryLow), offl = devs.Count(d => !d.IsPresent);
+        var sum = new StackPanel();
+        var big = new StackPanel { Orientation = Orientation.Horizontal };
+        big.Children.Add(new TextBlock { Text = live.Count > 0 ? live.Average(d => d.TIst!.Value).ToString("0.0") + " °C" : "–", FontSize = 32, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Bottom });
+        big.Children.Add(new TextBlock { Text = "  Ø in den Räumen · " + devs.Count + " Regler", Foreground = Muted, FontSize = 13, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 5) });
+        sum.Children.Add(big);
+        var pills = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        pills.Children.Add(Pill($"{heating} von {devs.Count - offl} heizen", "#FF8A3D"));
+        if (wins > 0) pills.Children.Add(Pill($"{wins} Fenster offen", "#C27C0E"));
+        if (low > 0) pills.Children.Add(Pill($"{low} Batterie schwach", "#E5484D"));
+        if (offl > 0) pills.Children.Add(Pill($"{offl} nicht erreichbar", "#E5484D"));
+        if (wins + low + offl == 0) pills.Children.Add(Pill("keine Auffälligkeiten", "#1F9D63"));
+        sum.Children.Add(pills);
+        // Filter
+        var fr = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        foreach (var (key, label) in new[] { ("all", "Alle"), ("heat", "Heizt"), ("off", "Aus"), ("warn", "Warnungen") })
+        {
+            var k = key; var btn = Btn(label, () => { _filter = k; Render(); });
+            if (_filter == k) { btn.Background = (Brush)Application.Current.FindResource("Sel"); btn.Foreground = (Brush)Application.Current.FindResource("Accent"); btn.FontWeight = FontWeights.SemiBold; }
+            fr.Children.Add(btn);
+        }
+        sum.Children.Add(fr);
+        _p.Children.Add(Card(sum));
+
+        var list = devs.Where(d => { var k = KindOf(d); return _filter switch { "heat" => k is Kind.Heat or Kind.Boost, "off" => k == Kind.Off, "warn" => k is Kind.Window or Kind.Offline || d.BatteryLow, _ => true }; })
+            .OrderBy(d => d.Room.Length == 0).ThenBy(d => d.Room).ThenBy(d => d.DisplayName).ToList();
+        if (list.Count == 0) { _p.Children.Add(new TextBlock { Text = "Keine Räume in dieser Auswahl.", Foreground = Muted, Margin = new Thickness(6, 0, 0, 12) }); return; }
+        var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 0) };
+        foreach (var d in list) wrap.Children.Add(Tile(d));
+        _p.Children.Add(wrap);
+    }
+
+    UIElement Tile(SmartDevice d)
+    {
+        var k = KindOf(d); var col = KindColor(k); const double W = 276;
+        var outer = new Border { Style = (Style)Application.Current.FindResource("CardBorder"), Width = W, Margin = new Thickness(0, 0, 12, 12) };
+        var inner = new Border { CornerRadius = new CornerRadius(15), Background = Tint(col, 0x22), Padding = new Thickness(14, 12, 14, 10) };
+        outer.Child = inner;
+        var sp = new StackPanel(); inner.Child = sp;
+        var top = new DockPanel();
+        var bat = new TextBlock { Text = d.Battery.Length == 0 ? "" : (d.BatteryLow ? "⚠ " : "") + d.Battery, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = d.BatteryLow ? B("#E5484D") : Muted, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(bat, Dock.Right); top.Children.Add(bat);
+        top.Children.Add(new TextBlock { Text = d.DisplayName, FontWeight = FontWeights.SemiBold, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
+        sp.Children.Add(top);
+        if (d.Room.Length > 0) sp.Children.Add(new TextBlock { Text = d.Room, Foreground = Muted, FontSize = 11.5 });
+        var ist = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+        ist.Children.Add(new TextBlock { Text = d.TIst is double ti ? ti.ToString("0.0") : "–", FontSize = 36, FontWeight = FontWeights.Bold });
+        if (d.TIst != null) ist.Children.Add(new TextBlock { Text = " °C", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 7) });
+        sp.Children.Add(ist);
+        sp.Children.Add(new TextBlock { Text = KindText(d, k), Foreground = B(col), FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextWrapping = TextWrapping.Wrap });
+        if (d.TIst != null)
+        {
+            double bw = W - 28 - 2;
+            var bar = new Grid { Height = 12, Width = bw, Margin = new Thickness(0, 8, 0, 6), HorizontalAlignment = HorizontalAlignment.Left };
+            bar.Children.Add(new Border { Height = 6, CornerRadius = new CornerRadius(3), Background = Tint("#808080", 0x30), VerticalAlignment = VerticalAlignment.Center });
+            bar.Children.Add(new Border { Height = 6, Width = Math.Max(4, bw * Pos(d.TIst.Value)), CornerRadius = new CornerRadius(3), Background = B(col), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center });
+            if (d.TSoll is double s) bar.Children.Add(new Border { Width = 3, Height = 12, CornerRadius = new CornerRadius(1.5), Background = (Brush)Application.Current.FindResource("Text"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(bw * Pos(s) - 1.5, 0, 0, 0) });
+            sp.Children.Add(bar);
+        }
+        var row = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
+        var btns = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(btns, Dock.Right);
+        Button Round(string t, string tip, Action a) { var b = Btn(t, a); b.Width = 32; b.Height = 32; b.Padding = new Thickness(0); b.Margin = new Thickness(4, 0, 0, 0); b.FontSize = 17; b.ToolTip = tip; return b; }
+        if (d.IsPresent)
+        {
+            btns.Children.Add(Round("−", "0,5 °C kälter", () => StepRequested?.Invoke(d, -0.5)));
+            btns.Children.Add(Round("+", "0,5 °C wärmer", () => StepRequested?.Invoke(d, 0.5)));
+            var more = Round("⋯", "Boost, Lüften, Komfort, Absenken, Temperatur, Aus", () => { });
+            var cm = new ContextMenu(); more.ContextMenu = cm; more.Click += (_, _) => { cm.PlacementTarget = more; cm.IsOpen = true; };
+            void Mi(string h, Action a, bool en = true) { var m = new MenuItem { Header = h, IsEnabled = en }; m.Click += (_, _) => a(); cm.Items.Add(m); }
+            Mi("Temperatur eingeben …", () => SetRequested?.Invoke(d));
+            Mi("🔥 Boost 30 Minuten", () => HeatAction?.Invoke(d, "boost")); if (d.Boost) Mi("Boost beenden", () => HeatAction?.Invoke(d, "boostoff"));
+            Mi("🪟 Lüften (15 Minuten)", () => HeatAction?.Invoke(d, "lueften"));
+            Mi(d.Komfort != null ? $"Komforttemperatur ({d.Komfort:0.#} °C)" : "Komforttemperatur", () => HeatAction?.Invoke(d, "komfort"), d.Komfort != null);
+            Mi(d.Absenk != null ? $"Absenktemperatur ({d.Absenk:0.#} °C)" : "Absenktemperatur", () => HeatAction?.Invoke(d, "absenk"), d.Absenk != null);
+            Mi("Heizung aus (Frostschutz)", () => OffRequested?.Invoke(d), d.TSoll != null);
+            btns.Children.Add(more);
+        }
+        row.Children.Add(btns);
+        row.Children.Add(new TextBlock { Text = d.TSoll is double so ? $"Soll {so:0.0} °C" : "Soll aus", Foreground = Muted, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
+        sp.Children.Add(row);
+        var sub = new List<string>();
+        if (d.NextChange != null) sub.Add($"nächster Wechsel {d.NextChange:ddd HH:mm}" + (d.NextTemp != null ? $" auf {d.NextTemp:0.#} °C" : ""));
+        if (d.Komfort != null || d.Absenk != null) sub.Add($"Komfort {d.Komfort:0.#} · Absenk {d.Absenk:0.#} °C");
+        if (sub.Count > 0) sp.Children.Add(new TextBlock { Text = string.Join("\n", sub), Foreground = Muted, FontSize = 11, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap });
+        return outer;
+    }
+
     public void Render()
     {
         _p.Children.Clear();
@@ -109,6 +215,9 @@ public class HeatView : ScrollViewer
             _p.Children.Add(Card(new TextBlock { Text = "Keine Heizkörperregler gefunden. Angelernte DECT-Thermostate erscheinen hier automatisch.", Foreground = Muted, TextWrapping = TextWrapping.Wrap }));
             return;
         }
+        // ---- Zusammenfassung und Kacheln
+        AddOverview(devs);
+
         // ---- Profile
         var pp = new StackPanel();
         pp.Children.Add(new TextBlock { Text = "Heizprofile", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 2) });
@@ -177,47 +286,6 @@ public class HeatView : ScrollViewer
             tp.Children.Add(new TextBlock { Text = "Hinweise und Spartipps", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 6) });
             foreach (var t in tips) tp.Children.Add(new TextBlock { Text = "• " + t.Text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3) });
             _p.Children.Add(Card(tp));
-        }
-
-        // ---- Räume
-        foreach (var g in devs.GroupBy(d => d.Room.Length > 0 ? d.Room : "Ohne Raum").OrderBy(g => g.Key == "Ohne Raum" ? "~" : g.Key))
-        {
-            var rp = new StackPanel();
-            rp.Children.Add(new TextBlock { Text = g.Key, FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 6) });
-            foreach (var d in g.OrderBy(x => x.DisplayName))
-            {
-                var grid = new Grid { Margin = new Thickness(0, 4, 0, 4) };
-                double[] w = { 230, 110, 110, 150, 0, 0 };
-                for (int i = 0; i < 4; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w[i]) });
-                grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                var name = new StackPanel(); name.Children.Add(new TextBlock { Text = d.DisplayName, FontWeight = FontWeights.SemiBold });
-                var sub = new List<string>(); if (d.Battery.Length > 0) sub.Add("Batterie " + d.Battery + (d.BatteryLow ? " ⚠" : ""));
-                if (d.Komfort != null || d.Absenk != null) sub.Add($"Komfort {d.Komfort:0.#} / Absenk {d.Absenk:0.#} °C");
-                if (d.NextChange != null) sub.Add($"nächster Wechsel {d.NextChange:ddd HH:mm}" + (d.NextTemp != null ? $" auf {d.NextTemp:0.#} °C" : ""));
-                if (sub.Count > 0) name.Children.Add(new TextBlock { Text = string.Join(" · ", sub), Foreground = Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
-                grid.Children.Add(name);
-                void Col(int c, string top, string bottom) { var s = new StackPanel(); s.Children.Add(new TextBlock { Text = top, FontSize = 18, FontWeight = FontWeights.SemiBold }); s.Children.Add(new TextBlock { Text = bottom, Foreground = Muted, FontSize = 11.5 }); Grid.SetColumn(s, c); grid.Children.Add(s); }
-                Col(1, d.TIst is double ti ? $"{ti:0.0} °C" : "–", "Ist");
-                Col(2, d.TSoll is double ts ? $"{ts:0.0} °C" : "Aus", "Soll");
-                var st = Status(d);
-                var stT = new TextBlock { Text = st.Text, Foreground = B(st.Color), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(stT, 3); grid.Children.Add(stT);
-                var bs = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-                if (d.IsPresent)
-                {
-                    bs.Children.Add(Btn("Temperatur …", () => SetRequested?.Invoke(d))); bs.Children.Add(Btn("Aus", () => OffRequested?.Invoke(d)));
-                    var more = Btn("⋯", () => { });
-                    var cm = new ContextMenu(); more.ContextMenu = cm; more.Click += (_, _) => { cm.PlacementTarget = more; cm.IsOpen = true; };
-                    void Mi(string h, string key, bool en = true) { var m = new MenuItem { Header = h, IsEnabled = en }; m.Click += (_, _) => HeatAction?.Invoke(d, key); cm.Items.Add(m); }
-                    Mi("🔥 Boost 30 Minuten", "boost"); if (d.Boost) Mi("Boost beenden", "boostoff");
-                    Mi("🪟 Lüften (15 Minuten)", "lueften");
-                    Mi(d.Komfort != null ? $"Komforttemperatur ({d.Komfort:0.#} °C)" : "Komforttemperatur", "komfort", d.Komfort != null);
-                    Mi(d.Absenk != null ? $"Absenktemperatur ({d.Absenk:0.#} °C)" : "Absenktemperatur", "absenk", d.Absenk != null);
-                    more.ToolTip = "Boost, Lüften, Komfort-/Absenktemperatur"; bs.Children.Add(more);
-                }
-                Grid.SetColumn(bs, 4); grid.Children.Add(bs);
-                rp.Children.Add(grid);
-            }
-            _p.Children.Add(Card(rp));
         }
 
         // ---- Energie und Kosten
@@ -327,6 +395,7 @@ public partial class MainWindow
         _heat = new HeatView();
         _heat.SetRequested = s => SetTemperature(s);
         _heat.OffRequested = s => ThermostatOff(s);
+        _heat.StepRequested = StepTemperature;
         _heat.ProfileRequested = (p, room) => ApplyHeatProfile(p, room);
         _heat.ProfileEditRequested = EditHeatProfile;
         _heat.UndoRequested = UndoHeatProfile;
@@ -345,6 +414,27 @@ public partial class MainWindow
         CheckPresence();
         CheckWindowHints();
         _heat?.Update(_zigAll);
+    }
+
+    readonly Dictionary<string, CancellationTokenSource> _stepSend = new();
+    /// <summary>+/− auf der Kachel: Sollwert um 0,5 °C ändern. Die Anzeige springt sofort, an die Box geht nach kurzer Pause nur der Endwert (mehrere Klicks = ein Befehl).</summary>
+    void StepTemperature(SmartDevice d, double delta)
+    {
+        double now = d.TSoll ?? (delta > 0 ? (d.Absenk ?? 17) - delta : 8);
+        double t = Math.Round((now + delta) * 2) / 2;
+        d.TSoll = t < 8 ? null : Math.Min(28, t);
+        d.Boost = false;
+        _heat?.Update(_zigAll);
+        if (_client == null) return;     // Demo: nur die Anzeige ändern
+        if (_stepSend.TryGetValue(d.Ain, out var old)) old.Cancel();
+        var cts = new CancellationTokenSource(); _stepSend[d.Ain] = cts; var target = d.TSoll;
+        _ = Safe(async () =>
+        {
+            try { await Task.Delay(700, cts.Token); } catch (TaskCanceledException) { return; }
+            await _client!.SetThermostatAsync(d.Ain, target);
+            EventLog.Add("Smart Home", $"{d.DisplayName}: Soll-Temperatur auf {(target is double v ? v.ToString("0.0") + " °C" : "aus")} gesetzt", false);
+            await Task.Delay(1500); await RefreshAsync();
+        });
     }
 
     void EditHeatProfile(string name)

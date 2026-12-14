@@ -98,3 +98,54 @@ public class RingView : View
         cv.DrawText(_soll is double so ? "Soll " + so.ToString("0.0") + "°" : "Soll aus", cx, cy + 30 * d, sm);
     }
 }
+
+/// <summary>Balken von 8 bis 28 °C: gefüllt bis zur Ist-Temperatur, senkrechte Marke beim Soll (Kachel der Heizungsseite).</summary>
+public class HeatBar : View
+{
+    double? _ist, _soll; Color _c;
+    public HeatBar(Context c) : base(c) { }
+    public void Set(double? ist, double? soll, Color c) { _ist = ist; _soll = soll; _c = c; Invalidate(); }
+    protected override void OnDraw(Canvas? cv)
+    {
+        base.OnDraw(cv); if (cv == null) return;
+        float d = Resources!.DisplayMetrics!.Density; float W = Width, H = Height, bh = 6 * d, y0 = (H - bh) / 2f;
+        float X(double v) => W * (float)Math.Max(0, Math.Min(1, (v - 8) / 20.0));
+        var track = new Paint(PaintFlags.AntiAlias) { Color = Color.Argb(48, 128, 128, 128) }; cv.DrawRoundRect(new RectF(0, y0, W, y0 + bh), bh / 2, bh / 2, track);
+        if (_ist is double i) { var f = new Paint(PaintFlags.AntiAlias) { Color = _c }; cv.DrawRoundRect(new RectF(0, y0, Math.Max(bh, X(i)), y0 + bh), bh / 2, bh / 2, f); }
+        if (_soll is double s) { var m = new Paint(PaintFlags.AntiAlias) { Color = Color.ParseColor("#1B2430") }; float x = Math.Min(W - 1.5f * d, Math.Max(1.5f * d, X(s))); cv.DrawRoundRect(new RectF(x - 1.5f * d, 0, x + 1.5f * d, H), 1.5f * d, 1.5f * d, m); }
+    }
+}
+
+/// <summary>Drehregler-Anzeige für das Detail eines Raums: Bogen bis zum Soll, Punkt für die Ist-Temperatur, Zahlen in der Mitte.</summary>
+public class DialView : View
+{
+    double? _ist, _soll; Color _c, _ink, _muted, _track;
+    public DialView(Context c) : base(c) { }
+    public void Set(double? ist, double? soll, Color c, Color ink, Color muted, Color track) { _ist = ist; _soll = soll; _c = c; _ink = ink; _muted = muted; _track = track; Invalidate(); }
+    protected override void OnMeasure(int w, int h) { int s = Math.Min(MeasureSpec.GetSize(w), (int)(270 * Resources!.DisplayMetrics!.Density)); SetMeasuredDimension(MeasureSpec.GetSize(w), s); }
+    protected override void OnDraw(Canvas? cv)
+    {
+        base.OnDraw(cv); if (cv == null) return;
+        float d = Resources!.DisplayMetrics!.Density; float cx = Width / 2f, cy = Height / 2f, r = Math.Min(Width, Height) / 2f - 22 * d;
+        var rect = new RectF(cx - r, cy - r, cx + r, cy + r);
+        double Frac(double v) => Math.Max(0, Math.Min(1, (v - 8) / 20.0));
+        var tr = new Paint(PaintFlags.AntiAlias) { Color = _track, StrokeWidth = 14 * d, StrokeCap = Paint.Cap.Round }; tr.SetStyle(Paint.Style.Stroke); cv.DrawArc(rect, 135, 270, false, tr);
+        if (_soll is double s) { var a = new Paint(PaintFlags.AntiAlias) { Color = _c, StrokeWidth = 14 * d, StrokeCap = Paint.Cap.Round }; a.SetStyle(Paint.Style.Stroke); cv.DrawArc(rect, 135, (float)(270 * Frac(s)), false, a); }
+        void Dot(double v, float rad, Color ring)
+        {
+            double ang = (135 + 270 * Frac(v)) * Math.PI / 180; float x = cx + r * (float)Math.Cos(ang), y = cy + r * (float)Math.Sin(ang);
+            cv.DrawCircle(x, y, rad, new Paint(PaintFlags.AntiAlias) { Color = Color.White });
+            var o = new Paint(PaintFlags.AntiAlias) { Color = ring, StrokeWidth = 3 * d }; o.SetStyle(Paint.Style.Stroke); cv.DrawCircle(x, y, rad - 1.5f * d, o);
+        }
+        if (_ist is double i) Dot(i, 6 * d, _ink);
+        if (_soll is double s2) Dot(s2, 12 * d, _c);
+        var lab = new Paint(PaintFlags.AntiAlias) { Color = _muted, TextSize = 13 * d, TextAlign = Paint.Align.Center };
+        cv.DrawText("Soll", cx, cy - 34 * d, lab);
+        var big = new Paint(PaintFlags.AntiAlias) { Color = _ink, TextSize = 46 * d, TextAlign = Paint.Align.Center }; big.SetTypeface(Typeface.DefaultBold);
+        cv.DrawText(_soll is double so ? so.ToString("0.0").Replace('.', ',') : "Aus", cx, cy + 14 * d, big);
+        if (_soll != null) cv.DrawText("°C", cx, cy + 36 * d, lab);
+        cv.DrawText("Ist " + (_ist is double iv ? iv.ToString("0.0").Replace('.', ',') + " °C" : "–"), cx, cy + 62 * d, lab);
+        var sm = new Paint(PaintFlags.AntiAlias) { Color = _muted, TextSize = 11 * d, TextAlign = Paint.Align.Center };
+        cv.DrawText("8°", cx - r * 0.72f, cy + r * 0.98f + 14 * d, sm); cv.DrawText("28°", cx + r * 0.72f, cy + r * 0.98f + 14 * d, sm);
+    }
+}
