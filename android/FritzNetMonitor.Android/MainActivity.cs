@@ -23,7 +23,7 @@ public static class Crumb
 }
 
 [Activity(Label = "FritzNetMonitor", MainLauncher = true, Exported = true, ConfigurationChanges = global::Android.Content.PM.ConfigChanges.Orientation | global::Android.Content.PM.ConfigChanges.ScreenSize)]
-public class MainActivity : Activity
+public partial class MainActivity : Activity
 {
     FritzClient? _client;
     LinearLayout _content = null!, _nav = null!;
@@ -174,10 +174,12 @@ public class MainActivity : Activity
     void Render()
     {
         for (int i = 0; i < _nav.ChildCount; i++) { var t = (TextView)_nav.GetChildAt(i)!; bool on = (string?)t.Tag == _page; t.SetTextColor(on ? Accent : Muted); t.SetTypeface(on ? Typeface.DefaultBold : Typeface.Default, on ? TypefaceStyle.Bold : TypefaceStyle.Normal); var pill = new GradientDrawable(); pill.SetCornerRadius(Dp(20)); pill.SetColor(on ? AccentBg : Color.Transparent); t.Background = pill; }
+        try { UpdateNavBadges(); } catch (Exception ex) { AppEnv.Log("Badges: " + ex.Message); }
+        for (int i = 0; i < _nav.ChildCount; i++) { var t = (TextView)_nav.GetChildAt(i)!; bool on = (string?)t.Tag == _page; t.SetTextColor(on ? Accent : Muted); t.SetTypeface(on ? Typeface.DefaultBold : Typeface.Default, on ? TypefaceStyle.Bold : TypefaceStyle.Normal); }
         Crumb.Mark("Render " + _page); _content.RemoveAllViews();
         if (_page == "help") { try { HelpPage(); } catch (Exception ex) { SaveCrash(ex); NewCard().AddView(Tv("Die Hilfe konnte nicht angezeigt werden: " + ex.Message, 13, Bad, false)); } return; }
         if (_client == null) { var c = NewCard(); c.AddView(Tv("Noch nicht verbunden. Tippen Sie auf ⚙, um die FRITZ!Box einzutragen.", 14, Ink, false)); return; }
-        try { switch (_page) { case "devices": Devices(); break; case "heat": Heat(); break; case "plugs": Plugs(); break; case "history": HistoryPage(); break; default: Home(); break; } }
+        try { switch (_page) { case "devices": Devices2(); break; case "heat": Heat(); break; case "plugs": Plugs2(); break; case "history": HistoryPage(); break; default: Home(); break; } }
         catch (Exception ex) { SaveCrash(ex); var c = NewCard(); c.AddView(Tv("Diese Seite konnte nicht angezeigt werden:\n" + ex.GetType().Name + ": " + ex.Message, 13, Bad, false)); }
     }
 
@@ -212,9 +214,7 @@ public class MainActivity : Activity
         int bad = _smart.Count(d => !d.IsPresent || d.BatteryLow), on = _net.Count(d => d.IsOnline);
         bool ok = inet && bad == 0;
         var hour = DateTime.Now.Hour; var hello = Tv(hour < 11 ? "Guten Morgen" : hour < 18 ? "Guten Tag" : "Guten Abend", 20, Ink, true); hello.SetPadding(Dp(4), 0, 0, Dp(6)); _content.AddView(hello);
-        var pill = Tv(ok ? "●  Alles in Ordnung" : !inet ? "●  Kein Internet" : $"●  {bad} Gerät(e) brauchen Aufmerksamkeit", 13, ok ? Good : inet ? Warn : Bad, true);
-        var pg = new GradientDrawable(); pg.SetCornerRadius(Dp(18)); pg.SetColor(Color.Argb(36, ok ? 0x2F : inet ? 0xF5 : 0xE5, ok ? 0xB1 : inet ? 0xA5 : 0x48, ok ? 0x71 : inet ? 0x24 : 0x4D)); pill.Background = pg; pill.SetPadding(Dp(14), Dp(6), Dp(14), Dp(6));
-        _content.AddView(pill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { BottomMargin = Dp(6) });
+        StatusHero(ok, inet, bad, on);
 
         var l1 = new List<string>(); if (_wan?.UptimeSec is long u) l1.Add($"seit {TimeSpan.FromSeconds(u).TotalHours:0.#} h");
         Crumb.Mark("Home: Kopf fertig");
@@ -347,7 +347,8 @@ public class MainActivity : Activity
         Section("Übersicht", "Begrüßung und Gesamtzustand, vier Kacheln (Internet, Anschluss, Geräte online, Smart Home) mit Verlaufskurve der letzten 24 Stunden, Heizungsring und Liste der Geräte, die gerade nicht online sind. Mit ⟳ oben laden Sie neu; beim Öffnen der App passiert das automatisch, wenn die Daten älter als eine Minute sind.");
         Section("Geräte und Wake-on-LAN", "Alle Geräte im Heimnetz mit Name, Adresse, Verbindung (WLAN oder Kabel) und Online-Status. Tippen auf ein Gerät sperrt oder erlaubt seinen Internetzugang (mit Rückfrage).\n\nAusgeschaltete Geräte mit bekannter MAC-Adresse haben den Knopf „⏻ Aufwecken (WoL)“; NAS-Geräte stehen außerdem oben als eigene Karte (auch auf der Übersicht): pro NAS ein Statuspunkt (grün = an, rot = aus, orange = wird aufgeweckt) und bei „aus“ der Knopf „⏻ Aufwecken“. Mehrere NAS erscheinen untereinander, jedes mit eigenem Knopf. Wird ein NAS nicht erkannt (die Erkennung geht nach Namen wie NAS, Synology, QNAP), halten Sie die Zeile in der Geräteliste lange gedrückt und markieren es als NAS; dasselbe entfernt die Markierung wieder. Das Signal sendet die FRITZ!Box in ihr Heimnetz und das Handy zusätzlich selbst. Danach prüft die App bis zu zwei Minuten lang, ob das Gerät online kommt. Voraussetzung: Wake-on-LAN ist im Gerät eingeschaltet (bei Synology: Systemsteuerung → Hardware & Energie → „Wake on LAN aktivieren“).");
         Section("Heizung", "Jeder Heizkörperregler ist eine Kachel mit Ist-Temperatur, Status in Farbe (orange heizt, grün erreicht, rot-orange Boost, gelb Fenster offen, grau aus, rot nicht erreichbar), Balken bis zum Soll und Batterie. Oben stehen Durchschnitt und Warnungen. Mit − und + ändern Sie den Sollwert direkt in 0,5-Grad-Schritten; mehrere Klicks werden zu einem Befehl zusammengefasst. „Alle Komfort“, „Alle Absenken“ und „Frostschutz“ setzen alle erreichbaren Regler (mit Rückfrage; Komfort und Absenken nutzen die Werte des jeweiligen Reglers). Ein Tipp auf die Kachel öffnet das Detail: Drehregleranzeige, Komfort, Absenken, Aus, 30 Minuten Boost, Status und 24-Stunden-Verlauf. Den Heizplan selbst ändern Sie in der FRITZ!Box.");
-        Section("Steckdosen", "Schaltbare Steckdosen mit aktuellem Zustand und Leistung. Ein- und Ausschalten wird vorher bestätigt – angeschlossene Geräte verlieren dabei den Strom.");
+        Section("Steckdosen", "Schaltbare Steckdosen mit Schalter, aktuellem Zustand und Leistung. Ein- und Ausschalten wird vorher bestätigt – angeschlossene Geräte verlieren dabei den Strom.");
+        Section("Kacheln, Plaketten und Erklärungen", "Geräte, Heizung und Steckdosen sind Kacheln mit farbigem Rand: grün in Ordnung, gelb Hinweis, grau aus oder offline, rot Problem. Oben auf der Übersicht zeigt eine Statusleiste den Gesamtzustand. Unter den Menünamen stehen kleine Zahlen: Geräte online, Heizungswarnungen (⚠) und die Gesamtleistung der Steckdosen. Bei den Geräten filtern die Chips nach Online, Offline, WLAN und NAS. Die Heizungszahl heißt „gemessen“, darunter steht „Eingestellt“ (das Soll). Lange auf eine Kachel oder die Statusleiste drücken zeigt eine Erklärung dazu.");
         Section("Verlauf und Warnungen", "Der Verlauf zeigt Internet, Geräte und Heizung der letzten 24 Stunden. Unter „Warnungen im Hintergrund“ prüft das Handy etwa alle 15 Minuten im Heimnetz, ob das Internet getrennt ist, ein neues Gerät auftaucht oder ein Heizkörperregler ausfällt, und meldet es als Benachrichtigung. Außerhalb des Heimnetzes passiert nichts. Bei aktivem Energiesparmodus kann Android die Prüfung verzögern. Beim Einschalten fragt Android einmal nach der Erlaubnis für Benachrichtigungen.");
         Section("Von unterwegs: WireGuard-VPN", "Die App funktioniert nur im Heimnetz – auch Wake-on-LAN. Von unterwegs (mobile Daten, fremdes WLAN) brauchen Sie dafür eine VPN-Verbindung ins Heimnetz. Die FRITZ!Box kann das selbst (WireGuard), ohne Cloud-Dienst. Einmal einrichten:\n\n1. In der FRITZ!Box (Browser, fritz.box): Internet → Freigaben → Reiter „VPN (WireGuard)“. Die Menünamen können je nach FRITZ!OS-Version leicht abweichen.\n2. „Verbindung hinzufügen“ → „Einzelnes Gerät mit dem FRITZ!Box-Heimnetz verbinden“ (Handy). Einen Namen vergeben, z. B. „Handy“. Eventuell die Einrichtung durch Tastendruck an der Box bestätigen.\n3. Die Box zeigt einen QR-Code. Er enthält den Schlüssel – nicht weitergeben und nicht fotografieren.\n4. Auf dem Handy die kostenlose App „WireGuard“ installieren (Play Store). Dort „+“ → „QR-Code scannen“ und den Code der Box scannen. Tunnel benennen und speichern.\n5. Unterwegs in der WireGuard-App den Tunnel einschalten. Das Handy ist dann wie zu Hause im Heimnetz: FritzNetMonitor wie gewohnt öffnen, auf ⟳ tippen, NAS aufwecken. Danach den Tunnel wieder ausschalten.\n\nHinweise:\n• Dafür muss die Box aus dem Internet erreichbar sein. Bei Kabelanschlüssen (z. B. Vodafone) gibt es oft nur „DS-Lite“ ohne öffentliche IPv4-Adresse; dann geht das VPN nur über IPv6. Das Handy braucht dann ebenfalls IPv6 (Mobilfunk hat das meist). Die Box zeigt unter Internet → Online-Monitor bzw. in der WireGuard-Einrichtung an, ob sie erreichbar ist; klappt es nicht, hilft ein Blick in die Box-Hilfe zu „MyFRITZ!“ und „IPv6“.\n• Die Verbindung zur Box funktioniert über „fritz.box“ oder die Box-Adresse (meist 192.168.178.1). Tragen Sie sie bei ⚙ ein.\n• Die Warnungen im Hintergrund arbeiten nur im Heimnetz, nicht über das VPN.\n• Verlieren Sie das Handy, löschen Sie die Verbindung in der Box (Freigaben → VPN) – dann ist der Zugang gesperrt.");
         Section("Wenn etwas nicht geht", "• „Keine Verbindung“: Ist das Handy im Heimnetz und stimmen Adresse, Benutzer und Kennwort (⚙)?\n• Stürzt die App ab, zeigt sie beim nächsten Start ein Fenster „Letzter Fehler“. Der Text darin hilft bei der Fehlersuche.\n• Heizung oder Steckdosen fehlen: Der Benutzer braucht das Recht „Smart Home“.");
@@ -364,12 +365,12 @@ public class MainActivity : Activity
 
     (string Kind, Color Col, string Text) HeatState(SmartDevice d)
     {
-        if (!d.IsPresent) return ("offline", Bad, "Nicht erreichbar");
-        if (d.WindowOpen) return ("window", Warn, "Fenster offen – Regler pausiert");
-        if (d.Boost) return ("boost", BoostC, "Boost" + (d.BoostEnd != null ? " bis " + d.BoostEnd.Value.ToString("HH:mm") : ""));
-        if (d.TSoll == null) return ("off", Muted, "Aus · Frostschutz");
-        if (d.TIst is double i && i < d.TSoll - 0.3) return ("heat", Hot, "Heizt");
-        return ("idle", Good, "Temperatur erreicht");
+        if (!d.IsPresent) return ("offline", Bad, "⚠  Nicht erreichbar");
+        if (d.WindowOpen) return ("window", Warn, "🪟  Fenster offen – Regler pausiert");
+        if (d.Boost) return ("boost", BoostC, "⚡  Boost" + (d.BoostEnd != null ? " bis " + d.BoostEnd.Value.ToString("HH:mm") : ""));
+        if (d.TSoll == null) return ("off", Color.ParseColor("#3B7DD8"), "❄  Aus – Frostschutz");
+        if (d.TIst is double i && i < d.TSoll - 0.3) return ("heat", Hot, "🔥  Heizt");
+        return ("idle", Good, "✔  Temperatur erreicht");
     }
 
     TextView Pill(string text, Color c) { var t = Tv(text, 12, c, true); t.SetPadding(Dp(10), Dp(4), Dp(10), Dp(4)); var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(14)); bg.SetColor(Tint(c, 38)); t.Background = bg; return t; }
@@ -453,7 +454,7 @@ public class MainActivity : Activity
 
     LinearLayout HeatTile(SmartDevice d)
     {
-        var (_, col, text) = HeatState(d);
+        var (hkind, col, text) = HeatState(d);
         var t = new LinearLayout(this) { Orientation = Orientation.Vertical }; t.SetPadding(Dp(12), Dp(12), Dp(12), Dp(10));
         var bg = new GradientDrawable(); bg.SetCornerRadius(Dp(20)); bg.SetColor(Tint(col, 34)); bg.SetStroke(Dp(1), Tint(col, 70)); t.Background = bg;
         var top = new LinearLayout(this) { Orientation = Orientation.Horizontal };
@@ -461,11 +462,14 @@ public class MainActivity : Activity
         if (d.Battery.Length > 0) top.AddView(Tv((d.BatteryLow ? "⚠ " : "") + d.Battery, 11, d.BatteryLow ? Bad : Muted, d.BatteryLow));
         t.AddView(top);
         if (d.Room.Length > 0) t.AddView(Tv(d.Room, 11, Muted, false));
-        var ist = Tv(d.TIst is double i ? F1(i) + " °C" : "–", 30, Ink, true); ist.SetPadding(0, Dp(4), 0, 0); t.AddView(ist);
-        t.AddView(Tv(text, 12, col, true));
+        var ist = Tv(d.TIst is double i ? F1(i) + " °C" : "–", 28, Ink, true); ist.SetPadding(0, Dp(4), 0, 0); t.AddView(ist);
+        if (d.TIst != null) t.AddView(Tv("gemessen", 11, Muted, false));
+        var ban = Tv(text, 12, Color.White, true); ban.SetPadding(Dp(9), Dp(3), Dp(9), Dp(3)); var bgb = new GradientDrawable(); bgb.SetCornerRadius(Dp(10)); bgb.SetColor(col); ban.Background = bgb;
+        t.AddView(ban, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(3) });
         var bar = new HeatBar(this); bar.Set(d.TIst, d.TSoll, col); var blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(12)); blp.TopMargin = Dp(8); blp.BottomMargin = Dp(6); t.AddView(bar, blp);
         var row = new LinearLayout(this) { Orientation = Orientation.Horizontal }; row.SetGravity(GravityFlags.CenterVertical);
-        row.AddView(Tv(d.TSoll is double s ? "Soll " + F1(s) + " °C" : "Soll aus", 12, Muted, false), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        var sl = new LinearLayout(this) { Orientation = Orientation.Vertical }; sl.AddView(Tv("Eingestellt", 11, Muted, false)); sl.AddView(Tv(d.TSoll is double s ? F1(s) + " °C" : "aus", 14, Ink, true));
+        row.AddView(sl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
         if (d.IsPresent)
         {
             var m = RoundBtn("−", () => Step(d, -0.5)); var p = RoundBtn("+", () => Step(d, 0.5));
@@ -473,6 +477,7 @@ public class MainActivity : Activity
         }
         t.AddView(row);
         t.Click += (_, _) => { _heatSel = d.Ain; Render(); };
+        t.LongClick += (_, _) => Explain(text.TrimStart(' ', '\u00A0'), HeatExplain(hkind) + "\n\nDie große Zahl ist die gemessene Temperatur am Regler. „Eingestellt“ ist das Soll, das Sie mit − und + ändern.");
         return t;
     }
 
