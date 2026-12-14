@@ -494,6 +494,10 @@ public class FritzClient : IDisposable
         return s;
     }
 
+    /// <summary>Wake-on-LAN über die FRITZ!Box selbst: Die Box sendet das Wecksignal in ihr Heimnetz (zuverlässiger als vom Handy im WLAN).</summary>
+    public async Task WakeByBoxAsync(string mac) =>
+        await SoapAsync("/upnp/control/hosts", "Hosts:1", "X_AVM-DE_WakeOnLANByMACAddress", ("NewMACAddress", mac.Trim().ToUpperInvariant()));
+
     public async Task SetWanAccessAsync(string ip, bool allow) =>
         await SoapAsync("/upnp/control/x_hostfilter", "X_AVM-DE_HostFilter:1", "DisallowWANAccessByIP",
             ("NewIPv4Address", ip), ("NewDisallow", allow ? "0" : "1"));

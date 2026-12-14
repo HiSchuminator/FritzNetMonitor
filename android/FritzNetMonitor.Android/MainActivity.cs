@@ -56,7 +56,8 @@ public class MainActivity : Activity
     }
 
     string CrashFile => System.IO.Path.Combine(FilesDir!.AbsolutePath, "crash.txt");
-    void SaveCrash(Exception? ex) { try { if (ex != null) System.IO.File.WriteAllText(CrashFile, $"{DateTime.Now:dd.MM. HH:mm:ss} v0.3.3\n{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); } catch { } }
+    string AppVersion() { try { return PackageManager!.GetPackageInfo(PackageName!, 0)?.VersionName ?? "?"; } catch { return "?"; } }
+    void SaveCrash(Exception? ex) { try { if (ex != null) System.IO.File.WriteAllText(CrashFile, $"{DateTime.Now:dd.MM. HH:mm:ss} v{AppVersion()}\n{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); } catch { } }
     string? ReadCrash() { try { if (!System.IO.File.Exists(CrashFile)) return null; var t = System.IO.File.ReadAllText(CrashFile); System.IO.File.Delete(CrashFile); return t.Length > 1500 ? t[..1500] : t; } catch { return null; } }
 
     protected override void OnResume() { base.OnResume(); if (_client != null && (DateTime.Now - _loaded).TotalSeconds > 60) _ = LoadAsync(); }
@@ -66,7 +67,10 @@ public class MainActivity : Activity
     {
         var root = new LinearLayout(this) { Orientation = Orientation.Vertical }; root.SetBackgroundColor(Bg);
         var head = new LinearLayout(this) { Orientation = Orientation.Horizontal }; head.SetPadding(Dp(16), Dp(36), Dp(16), Dp(8));
-        var title = Tv("FritzNetMonitor", 22, Ink, true); head.AddView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        var tbox = new LinearLayout(this) { Orientation = Orientation.Vertical };
+        tbox.AddView(Tv("FritzNetMonitor", 22, Ink, true)); tbox.AddView(Tv("Version " + AppVersion(), 11, Muted, false));
+        head.AddView(tbox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+        var help = Btn("?", () => { _page = "help"; Render(); }, true); head.AddView(help);
         var refresh = Btn("⟳", () => _ = LoadAsync(), true); head.AddView(refresh);
         var gear = Btn("⚙", () => ShowLogin(), true); head.AddView(gear);
         root.AddView(head);
@@ -171,6 +175,7 @@ public class MainActivity : Activity
     {
         for (int i = 0; i < _nav.ChildCount; i++) { var t = (TextView)_nav.GetChildAt(i)!; bool on = (string?)t.Tag == _page; t.SetTextColor(on ? Accent : Muted); t.SetTypeface(on ? Typeface.DefaultBold : Typeface.Default, on ? TypefaceStyle.Bold : TypefaceStyle.Normal); var pill = new GradientDrawable(); pill.SetCornerRadius(Dp(20)); pill.SetColor(on ? AccentBg : Color.Transparent); t.Background = pill; }
         Crumb.Mark("Render " + _page); _content.RemoveAllViews();
+        if (_page == "help") { try { HelpPage(); } catch (Exception ex) { SaveCrash(ex); NewCard().AddView(Tv("Die Hilfe konnte nicht angezeigt werden: " + ex.Message, 13, Bad, false)); } return; }
         if (_client == null) { var c = NewCard(); c.AddView(Tv("Noch nicht verbunden. Tippen Sie auf ⚙, um die FRITZ!Box einzutragen.", 14, Ink, false)); return; }
         try { switch (_page) { case "devices": Devices(); break; case "heat": Heat(); break; case "plugs": Plugs(); break; case "history": HistoryPage(); break; default: Home(); break; } }
         catch (Exception ex) { SaveCrash(ex); var c = NewCard(); c.AddView(Tv("Diese Seite konnte nicht angezeigt werden:\n" + ex.GetType().Name + ": " + ex.Message, 13, Bad, false)); }
@@ -228,13 +233,86 @@ public class MainActivity : Activity
             Crumb.Mark("Home: Ring"); h.AddView(ring, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(190)));
             h.AddView(Tv(th.Count == 1 ? th[0].DisplayName : th.Count + " Heizkörperregler (Durchschnitt)", 12, Muted, false));
         }
-        Crumb.Mark("Home: fertig");
+        Crumb.Mark("Home: fertig"); NasSection();
         var off = _net.Where(d => !d.IsOnline).ToList();
         if (off.Count > 0) { var n = NewCard(); n.AddView(Tv("Offline", 13, Muted, false)); n.AddView(Tv(string.Join(", ", off.Take(6).Select(d => d.DisplayName)) + (off.Count > 6 ? " …" : ""), 14, Ink, false)); }
     }
 
+    static readonly System.Text.RegularExpressions.Regex NasRx = new(@"nas|synology|diskstation|qnap|truenas|storage", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>Wake-on-LAN: nach Rückfrage über die FRITZ!Box und direkt vom Handy senden, danach nachsehen, ob das Gerät online kommt.</summary>
+    void Wake(NetDevice d) => Ask($"Wake-on-LAN-Signal an „{d.DisplayName}“ senden?\n\nDas Gerät muss Wake-on-LAN unterstützen und aktiviert haben.", () => _ = WakeAsync(d));
+
+    async Task WakeAsync(NetDevice d)
+    {
+        if (_client == null) return;
+        bool viaBox = false, viaPhone = false; string err = "";
+        try { await _client.WakeByBoxAsync(d.Mac); viaBox = true; } catch (Exception ex) { err = "Box: " + ex.Message; AppEnv.Log("WoL Box: " + ex.Message); }
+        try { await Wol.SendAsync(d.Mac, d.Ip); viaPhone = true; } catch (Exception ex) { err += (err.Length > 0 ? " · " : "") + "Handy: " + ex.Message; AppEnv.Log("WoL Handy: " + ex.Message); }
+        if (!viaBox && !viaPhone) { Toast("Aufwecken fehlgeschlagen – " + err); return; }
+        Toast($"Aufwecken gesendet ({(viaBox && viaPhone ? "Box und Handy" : viaBox ? "über die Box" : "vom Handy")}). Ich prüfe gleich, ob „{d.DisplayName}“ online kommt.");
+        _waking.Add(NasKey(d)); Render();
+        try
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(i == 0 ? 30 : 45));
+                await LoadAsync();
+                var nd = _net.FirstOrDefault(x => string.Equals(x.Mac, d.Mac, StringComparison.OrdinalIgnoreCase));
+                if (nd?.IsOnline == true) { Toast($"„{d.DisplayName}“ ist jetzt online."); return; }
+            }
+        }
+        finally { _waking.Remove(NasKey(d)); Render(); }
+        Toast($"„{d.DisplayName}“ ist nach dem Aufwecken nicht online. Ist Wake-on-LAN im Gerät (BIOS/Netzwerkkarte, bei Synology: Einstellungen → Hardware & Energie) aktiviert?");
+    }
+
+    // ---------- NAS: erkennen, markieren, Status, aufwecken ----------
+    readonly HashSet<string> _waking = new();
+    static string NasKey(NetDevice d) => d.Mac.Length > 0 ? d.Mac.ToLowerInvariant() : d.Ip;
+    HashSet<string> NasSet(string k) => new(SecureStore.Get(this, k).Split(';', StringSplitOptions.RemoveEmptyEntries));
+    void NasSave(string k, HashSet<string> s) => SecureStore.Put(this, k, string.Join(";", s));
+    bool IsNas(NetDevice d)
+    {
+        var key = NasKey(d); if (key.Length == 0) return false;
+        if (NasSet("nas_yes").Contains(key)) return true;
+        if (NasSet("nas_no").Contains(key)) return false;
+        return NasRx.IsMatch(d.DisplayName + " " + d.Model);
+    }
+    void ToggleNas(NetDevice d)
+    {
+        var key = NasKey(d); if (key.Length == 0) return; bool now = IsNas(d);
+        Ask(now ? $"„{d.DisplayName}“ nicht mehr als NAS anzeigen?" : $"„{d.DisplayName}“ als NAS markieren? Es erscheint dann mit Statusanzeige und Aufwecken-Knopf oben.", () =>
+        {
+            var yes = NasSet("nas_yes"); var no = NasSet("nas_no");
+            if (now) { yes.Remove(key); no.Add(key); } else { no.Remove(key); yes.Add(key); }
+            NasSave("nas_yes", yes); NasSave("nas_no", no); Render();
+        });
+    }
+
+    /// <summary>Eine Karte mit allen NAS: je Zeile Statuspunkt (grün an / rot aus), Name, Adresse und – wenn aus – der Aufwecken-Knopf.</summary>
+    void NasSection()
+    {
+        var list = _net.Where(IsNas).OrderBy(d => d.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
+        if (list.Count == 0) return;
+        var c = NewCard(); c.AddView(Tv(list.Count == 1 ? "NAS" : $"NAS ({list.Count})", 13, Muted, false));
+        foreach (var d in list)
+        {
+            var row = new LinearLayout(this) { Orientation = Orientation.Horizontal }; row.SetGravity(GravityFlags.CenterVertical); row.SetPadding(0, Dp(8), 0, Dp(2));
+            bool waking = _waking.Contains(NasKey(d));
+            var dot = Tv("●", 20, waking ? Warn : d.IsOnline ? Good : Bad, false); dot.SetPadding(0, 0, Dp(10), 0); row.AddView(dot);
+            var txt = new LinearLayout(this) { Orientation = Orientation.Vertical };
+            txt.AddView(Tv(d.DisplayName, 15, Ink, true));
+            txt.AddView(Tv((waking ? "wird aufgeweckt …" : d.IsOnline ? "An" : "Aus") + (d.Ip.Length > 0 ? " · " + d.Ip : ""), 12, waking ? Warn : d.IsOnline ? Good : Bad, false));
+            row.AddView(txt, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));
+            if (!d.IsOnline && !waking && d.Mac.Length > 0) row.AddView(Btn("⏻ Aufwecken", () => Wake(d)));
+            row.LongClick += (_, _) => ToggleNas(d);
+            c.AddView(row);
+        }
+    }
+
     void Devices()
     {
+        NasSection();
         foreach (var grp in _net.GroupBy(d => d.IsOnline).OrderByDescending(g => g.Key))
         {
             var c = NewCard(); c.AddView(Tv(grp.Key ? $"Online ({grp.Count()})" : $"Offline ({grp.Count()})", 13, Muted, false));
@@ -244,12 +322,36 @@ public class MainActivity : Activity
                 r.AddView(Tv(d.DisplayName, 15, Ink, true));
                 var sub = string.Join(" · ", new[] { d.Ip, d.Connection, d.SignalText }.Where(x => !string.IsNullOrEmpty(x)));
                 if (sub.Length > 0) r.AddView(Tv(sub, 12, Muted, false));
+                r.LongClick += (_, _) => ToggleNas(d);
                 if (d.Ip.Length > 0 && !d.IsGuest)
                     r.Click += (_, _) => Ask($"Internetzugang für „{d.DisplayName}“ {(d.WanAccess == "denied" ? "erlauben" : "sperren")}?", () => _ = Act("Gespeichert", c => c.SetWanAccessAsync(d.Ip, d.WanAccess == "denied")));
+                if (!d.IsOnline && d.Mac.Length > 0)
+                {
+                    var wr = new LinearLayout(this) { Orientation = Orientation.Horizontal }; wr.SetPadding(0, Dp(6), 0, 0);
+                    wr.AddView(Btn("⏻ Aufwecken (WoL)", () => Wake(d))); r.AddView(wr);
+                }
                 c.AddView(r);
             }
         }
-        _content.AddView(Tv("Tippen auf ein Gerät: Internetzugang sperren oder erlauben (mit Rückfrage).", 12, Muted, false));
+        _content.AddView(Tv("Tippen auf ein Gerät: Internetzugang sperren oder erlauben (mit Rückfrage). Ausgeschaltete Geräte (z. B. das NAS) lassen sich mit „Aufwecken“ per Wake-on-LAN starten. Lange auf ein Gerät drücken: als NAS markieren oder die Markierung entfernen.", 12, Muted, false));
+    }
+
+    // ---------- Hilfe ----------
+    void HelpPage()
+    {
+        void Section(string head, string body) { var c = NewCard(); c.AddView(Tv(head, 16, Ink, true)); var b = Tv(body, 13, Ink, false); b.SetPadding(0, Dp(4), 0, 0); b.SetLineSpacing(0, 1.15f); c.AddView(b); }
+        var top = NewCard(); top.AddView(Tv("Hilfe", 20, Ink, true));
+        top.AddView(Tv("Die App zeigt auf dem Handy, was Ihre FRITZ!Box im Heimnetz sieht, und steuert Heizkörperregler und Steckdosen. Sie spricht nur mit Ihrer FRITZ!Box – ohne Cloud und ohne Konto bei uns. Das Handy muss dafür im Heimnetz (WLAN) sein.", 13, Muted, false));
+        var back = Btn("Zurück zur Übersicht", () => { _page = "home"; Render(); }); var bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent); bl.TopMargin = Dp(8); top.AddView(back, bl);
+        Section("Verbinden", "Tippen Sie auf ⚙ und tragen Sie die Adresse der FRITZ!Box (meist „fritz.box“), den Benutzernamen und das Kennwort ein. Lassen Sie den Benutzernamen leer, wird er automatisch erkannt. Das Kennwort wird verschlüsselt im Android-Keystore Ihres Handys gespeichert und nur an Ihre FRITZ!Box gesendet.\n\nTipp: Legen Sie in der FRITZ!Box einen eigenen Benutzer mit den Rechten „Smart Home“ und „FRITZ!Box Einstellungen“ an, statt Ihr Hauptkennwort zu verwenden.");
+        Section("Übersicht", "Begrüßung und Gesamtzustand, vier Kacheln (Internet, Anschluss, Geräte online, Smart Home) mit Verlaufskurve der letzten 24 Stunden, Heizungsring und Liste der Geräte, die gerade nicht online sind. Mit ⟳ oben laden Sie neu; beim Öffnen der App passiert das automatisch, wenn die Daten älter als eine Minute sind.");
+        Section("Geräte und Wake-on-LAN", "Alle Geräte im Heimnetz mit Name, Adresse, Verbindung (WLAN oder Kabel) und Online-Status. Tippen auf ein Gerät sperrt oder erlaubt seinen Internetzugang (mit Rückfrage).\n\nAusgeschaltete Geräte mit bekannter MAC-Adresse haben den Knopf „⏻ Aufwecken (WoL)“; NAS-Geräte stehen außerdem oben als eigene Karte (auch auf der Übersicht): pro NAS ein Statuspunkt (grün = an, rot = aus, orange = wird aufgeweckt) und bei „aus“ der Knopf „⏻ Aufwecken“. Mehrere NAS erscheinen untereinander, jedes mit eigenem Knopf. Wird ein NAS nicht erkannt (die Erkennung geht nach Namen wie NAS, Synology, QNAP), halten Sie die Zeile in der Geräteliste lange gedrückt und markieren es als NAS; dasselbe entfernt die Markierung wieder. Das Signal sendet die FRITZ!Box in ihr Heimnetz und das Handy zusätzlich selbst. Danach prüft die App bis zu zwei Minuten lang, ob das Gerät online kommt. Voraussetzung: Wake-on-LAN ist im Gerät eingeschaltet (bei Synology: Systemsteuerung → Hardware & Energie → „Wake on LAN aktivieren“).");
+        Section("Heizung", "Heizkörperregler mit Ist- und Soll-Temperatur, Batterie und nächstem Wechsel. „Temperatur …“ setzt einen Wert zwischen 8 und 28 °C, „Aus“ schaltet auf Frostschutz, „Boost“ heizt 30 Minuten. Jede Aktion wird vorher abgefragt und an den Regler gesendet; die Anzeige aktualisiert sich nach etwa anderthalb Sekunden.");
+        Section("Steckdosen", "Schaltbare Steckdosen mit aktuellem Zustand und Leistung. Ein- und Ausschalten wird vorher bestätigt – angeschlossene Geräte verlieren dabei den Strom.");
+        Section("Verlauf und Warnungen", "Der Verlauf zeigt Internet, Geräte und Heizung der letzten 24 Stunden. Unter „Warnungen im Hintergrund“ prüft das Handy etwa alle 15 Minuten im Heimnetz, ob das Internet getrennt ist, ein neues Gerät auftaucht oder ein Heizkörperregler ausfällt, und meldet es als Benachrichtigung. Außerhalb des Heimnetzes passiert nichts. Bei aktivem Energiesparmodus kann Android die Prüfung verzögern. Beim Einschalten fragt Android einmal nach der Erlaubnis für Benachrichtigungen.");
+        Section("Wenn etwas nicht geht", "• „Keine Verbindung“: Ist das Handy im Heimnetz und stimmen Adresse, Benutzer und Kennwort (⚙)?\n• Stürzt die App ab, zeigt sie beim nächsten Start ein Fenster „Letzter Fehler“. Der Text darin hilft bei der Fehlersuche.\n• Heizung oder Steckdosen fehlen: Der Benutzer braucht das Recht „Smart Home“.");
+        var info = NewCard(); info.AddView(Tv("Über die App", 16, Ink, true));
+        var vt = Tv("FritzNetMonitor für Android · Version " + AppVersion() + "\nAndroid " + global::Android.OS.Build.VERSION.Release + " · " + global::Android.OS.Build.Manufacturer + " " + global::Android.OS.Build.Model + "\nNeue Versionen: github.com/HiSchuminator/FritzNetMonitor/releases", 13, Muted, false); vt.SetPadding(0, Dp(4), 0, 0); vt.SetLineSpacing(0, 1.15f); info.AddView(vt);
     }
 
     void Heat()

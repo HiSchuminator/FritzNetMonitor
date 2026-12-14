@@ -7,8 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>FritzNetMonitor.Droid</RootNamespace>
     <ApplicationId>de.fritznetmonitor.android</ApplicationId>
-    <ApplicationVersion>8</ApplicationVersion>
-    <ApplicationDisplayVersion>0.3.3</ApplicationDisplayVersion>
+    <ApplicationVersion>9</ApplicationVersion>
+    <ApplicationDisplayVersion>0.4.0</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
@@ -30,6 +30,7 @@
     <Compile Include="..\..\WanModels.cs" Link="Shared\WanModels.cs" />
     <Compile Include="..\..\Hkr.cs" Link="Shared\Hkr.cs" />
     <Compile Include="..\..\Caps.cs" Link="Shared\Caps.cs" />
+    <Compile Include="..\..\Wol.cs" Link="Shared\Wol.cs" />
     <Compile Include="..\..\SecurityInfo.cs" Link="Shared\SecurityInfo.cs" />
   </ItemGroup>
 </Project>
