@@ -56,6 +56,8 @@ public partial class MainWindow
             return;
         }
         var err = w.LastError is "" or "ERROR_NONE" ? "" : w.LastError;
+        InetPanel.Children.Add(Ui.Hero(w.Connected ? "🌐" : "⛔", w.Connected ? "Verbindung steht" : "Keine Verbindung", w.Connected ? Uptime(w.UptimeSec) : (err.Length > 0 ? err : w.Status),
+            w.Connected ? Ui.Green : Ui.Red, w.ExternalIp is "" or "0.0.0.0" ? "" : "IP " + w.ExternalIp, w.RateDown != null ? "⬇ " + Rate(w.RateDown) : "", w.RateUp != null ? "⬆ " + Rate(w.RateUp) : ""));
         InetPanel.Children.Add(Card("Internetverbindung",
             ("Status", w.Connected ? "● Verbunden" : "● GETRENNT (" + w.Status + ")"),
             ("Online seit", w.Connected ? Uptime(w.UptimeSec) : ""),

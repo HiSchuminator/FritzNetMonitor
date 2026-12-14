@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using System.Windows.Threading;
 
 namespace FritzNetMonitor;
 
@@ -33,23 +34,91 @@ public class PlanFile { public List<PlanFloor> Floors { get; set; } = new(); pub
 public static class PlanStore
 {
     static string FilePath => System.IO.Path.Combine(AppEnv.Dir, "plan.json");
+    static string BakDir => System.IO.Path.Combine(AppEnv.Dir, "plan-sicherung");
     public static string ImageDir { get { var d = System.IO.Path.Combine(AppEnv.Dir, "plans"); Directory.CreateDirectory(d); return d; } }
     static PlanFile? _f;
     public static PlanFile F => _f ??= Load();
+    static readonly JsonSerializerOptions Opt = new() { WriteIndented = true };
+
+    static PlanFile? Read(string path) { try { return File.Exists(path) ? JsonSerializer.Deserialize<PlanFile>(File.ReadAllText(path)) : null; } catch { return null; } }
 
     static PlanFile Load()
     {
         if (AppEnv.Demo) return new PlanFile();
-        try { if (File.Exists(FilePath)) return JsonSerializer.Deserialize<PlanFile>(File.ReadAllText(FilePath)) ?? new(); } catch { }
-        return new PlanFile();
+        var cur = Read(FilePath);
+        if (cur != null) return cur;     // vorhanden (auch bewusst leer): so lassen. Nur bei fehlender oder beschädigter Datei zurückholen
+        // Datei fehlt, ist leer oder beschädigt: den neuesten gesicherten Stand mit Etagen zurückholen (Raumpläne gehen so nicht still verloren)
+        try
+        {
+            if (Directory.Exists(BakDir))
+                foreach (var f in new DirectoryInfo(BakDir).GetFiles("plan-*.json").OrderByDescending(x => x.Name))
+                {
+                    var b = Read(f.FullName);
+                    if (b != null && b.Floors.Count > 0) { AppEnv.Log($"Raumplan aus Sicherung {f.Name} wiederhergestellt ({b.Floors.Count} Etage(n))"); try { File.WriteAllText(FilePath, JsonSerializer.Serialize(b, Opt)); } catch { } return b; }
+                }
+        }
+        catch (Exception ex) { AppEnv.Log("Raumplan-Wiederherstellung: " + ex.Message); }
+        return cur ?? new PlanFile();
     }
 
-    public static void Save()
+    /// <summary>Speichert atomar (erst temporär, dann ersetzen) und legt vorher eine Sicherung des alten Stands an: je Tag eine, die letzten 10 bleiben.
+    /// Ein leerer Plan überschreibt nie einen vorhandenen mit Etagen.</summary>
+    public static void Save(bool allowEmpty = false)
     {
         if (AppEnv.Demo) return;
-        try { File.WriteAllText(FilePath, JsonSerializer.Serialize(F, new JsonSerializerOptions { WriteIndented = true })); } catch { }
+        try
+        {
+            var old = Read(FilePath);
+            if (old != null && old.Floors.Count > 0)
+            {
+                Directory.CreateDirectory(BakDir);
+                var day = System.IO.Path.Combine(BakDir, $"plan-{DateTime.Now:yyyyMMdd}.json");
+                if (!File.Exists(day) || F.Floors.Count > 0) File.Copy(FilePath, day, true);
+                foreach (var x in new DirectoryInfo(BakDir).GetFiles("plan-*.json").OrderByDescending(x => x.Name).Skip(10)) try { x.Delete(); } catch { }
+                if (F.Floors.Count == 0 && !allowEmpty) { AppEnv.Log("Raumplan: leerer Plan wird nicht über einen vorhandenen geschrieben"); return; }
+            }
+            var tmp = FilePath + ".tmp";
+            File.WriteAllText(tmp, JsonSerializer.Serialize(F, Opt));
+            if (File.Exists(FilePath)) File.Replace(tmp, FilePath, null); else File.Move(tmp, FilePath);
+            PlanCloud.NotifyChanged();
+        }
+        catch (Exception ex) { AppEnv.Log("Raumplan speichern: " + ex.Message); }
     }
 
+    /// <summary>Legt vor einem Löschen eine zeitgestempelte Sicherung des aktuellen Plans (Daten und Bilder) an.</summary>
+    public static void Snapshot(string why)
+    {
+        if (AppEnv.Demo || F.Floors.Count == 0) return;
+        try
+        {
+            Directory.CreateDirectory(BakDir);
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            File.WriteAllText(System.IO.Path.Combine(BakDir, $"plan-{stamp}-{why}.json"), JsonSerializer.Serialize(F, Opt));
+            var img = System.IO.Path.Combine(BakDir, "bilder"); Directory.CreateDirectory(img);
+            foreach (var f in F.Floors.Where(x => x.ImageFile.Length > 0 && !System.IO.Path.IsPathRooted(x.ImageFile)))
+            { var src = FullPath(f); var dst = System.IO.Path.Combine(img, f.ImageFile); if (File.Exists(src) && !File.Exists(dst)) File.Copy(src, dst); }
+        }
+        catch (Exception ex) { AppEnv.Log("Raumplan-Sicherung: " + ex.Message); }
+    }
+
+    public static List<(string Name, DateTime When, int Floors)> Backups()
+    {
+        var l = new List<(string, DateTime, int)>();
+        try { if (Directory.Exists(BakDir)) foreach (var f in new DirectoryInfo(BakDir).GetFiles("plan-*.json").OrderByDescending(x => x.LastWriteTime)) { var r = Read(f.FullName); if (r != null && r.Floors.Count > 0) l.Add((f.Name, f.LastWriteTime, r.Floors.Count)); } } catch { }
+        return l;
+    }
+
+    /// <summary>Spielt eine Sicherung ein (der jetzige Stand wird vorher selbst gesichert) und holt fehlende Bilder zurück.</summary>
+    public static bool Restore(string name)
+    {
+        var r = Read(System.IO.Path.Combine(BakDir, name)); if (r == null || r.Floors.Count == 0) return false;
+        Snapshot("vor-Wiederherstellung");
+        foreach (var f in r.Floors.Where(x => x.ImageFile.Length > 0 && !System.IO.Path.IsPathRooted(x.ImageFile)))
+        { var bak = System.IO.Path.Combine(BakDir, "bilder", f.ImageFile); var dst = FullPath(f); if (!File.Exists(dst) && File.Exists(bak)) try { File.Copy(bak, dst); } catch { } }
+        _f = r; Save(); return true;
+    }
+
+    internal static void Reset() => _f = null;
     public static string FullPath(PlanFloor f) => System.IO.Path.IsPathRooted(f.ImageFile) ? f.ImageFile : System.IO.Path.Combine(ImageDir, f.ImageFile);
 }
 
@@ -111,6 +180,7 @@ public class PlanView : Grid
 
     public PlanView()
     {
+        PlanCloud.Changed += () => Dispatcher.BeginInvoke(new Action(PlanChangedForCloud));
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(220) });
@@ -128,6 +198,10 @@ public class PlanView : Grid
         bar.Children.Add(Btn("＋ Plan laden", AddFloor, "Grundriss als Bild (PNG/JPG) hinzufügen"));
         bar.Children.Add(Btn("✎", RenameFloor, "Plan umbenennen"));
         bar.Children.Add(Btn("🗑", RemoveFloor, "Plan entfernen"));
+        var cloud = Btn("☁ GitHub ▾", () => { }, "Raumplan verschlüsselt in einem privaten GitHub-Repository sichern oder von dort zurückholen");
+        cloud.Click += (_, _) => CloudMenu(cloud);
+        bar.Children.Add(cloud);
+        bar.Children.Add(Btn("↩ Zurückholen …", RestorePlan, "Gesicherten Stand des Raumplans zurückholen (z. B. nach versehentlichem Löschen)"));
         bar.Children.Add(new Border { Width = 12 });
         foreach (var c in new[] { _cLines, _cCircles, _cNames, _cHeat }) { c.Checked += (_, _) => Redraw(); c.Unchecked += (_, _) => Redraw(); bar.Children.Add(c); }
         bar.Children.Add(Btn("📏 Maßstab", () => StartMode(Mode.Scale, "Maßstab: zwei Punkte auf dem Plan anklicken, deren Abstand Sie kennen (z. B. eine Wandlänge)."), "Maßstab setzen"));
@@ -337,15 +411,56 @@ public class PlanView : Grid
     {
         var f = Floor; if (f == null) return;
         if (MessageBox.Show(OwnerWindow, $"Plan „{f.Name}“ mit allen Positionen und Messpunkten entfernen?", "Plan entfernen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        try { if (!System.IO.Path.IsPathRooted(f.ImageFile)) File.Delete(PlanStore.FullPath(f)); } catch { }
-        PlanStore.F.Floors.Remove(f); PlanStore.F.Active = 0; PlanStore.Save(); LoadFloors();
+        PlanStore.Snapshot("vor-Loeschen");      // Daten und Bild bleiben in „plan-sicherung“ erhalten; über „Zurückholen“ wiederherstellbar
+        PlanStore.F.Floors.Remove(f); PlanStore.F.Active = 0; PlanStore.Save(true); LoadFloors();
+    }
+
+    void CloudMenu(FrameworkElement anchor)
+    {
+        var cm = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void Mi(string h, Action a) { var m = new MenuItem { Header = h }; m.Click += (_, _) => a(); cm.Items.Add(m); }
+        var s = AppSettingsStore.Current; var w = OwnerWindow!;
+        Mi("Jetzt auf GitHub sichern …", async () => { if (MessageBox.Show(w, "Raumplan jetzt verschlüsselt auf GitHub sichern?", "Raumplan auf GitHub", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) await PlanCloud.BackupNowAsync(w); });
+        Mi("Von GitHub zurückholen …", async () => { if (await PlanCloud.RestoreAsync(w)) LoadFloors(); });
+        cm.Items.Add(new Separator());
+        Mi("Einrichten / ändern …", async () => await PlanCloud.SetupAsync(w));
+        Mi(s.PlanCloudMode == "never" ? "Nachfrage wieder einschalten" : "Nicht mehr nachfragen", () => PlanCloud.ToggleAsk(w));
+        if (PlanCloud.Configured) Mi("Zugangsdaten entfernen", () => { if (MessageBox.Show(w, "Token und Kennwort aus dem Windows-Tresor entfernen? Bereits hochgeladene Sicherungen bleiben auf GitHub.", "Raumplan auf GitHub", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes) PlanCloud.RemoveCredentials(); });
+        cm.IsOpen = true;
+    }
+
+    DispatcherTimer? _askTimer;
+    void PlanChangedForCloud()
+    {
+        if (OwnerWindow == null || AppEnv.Demo) return;
+        _askTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(45) };
+        _askTimer.Tick -= AskTick; _askTimer.Tick += AskTick; _askTimer.Stop(); _askTimer.Start();     // erst fragen, wenn eine Weile nichts mehr geändert wurde
+    }
+    async void AskTick(object? s, EventArgs e) { _askTimer?.Stop(); if (OwnerWindow != null) await PlanCloud.AskIfChangedAsync(OwnerWindow); }
+
+    void RestorePlan()
+    {
+        var list = PlanStore.Backups();
+        if (list.Count == 0) { MessageBox.Show(OwnerWindow, "Es gibt noch keine gesicherten Stände. Sicherungen entstehen automatisch beim Speichern und vor dem Löschen.", "Raumplan zurückholen", MessageBoxButton.OK, MessageBoxImage.Information); return; }
+        var cm = new ContextMenu();
+        foreach (var (name, when, n) in list.Take(12))
+        {
+            var nm = name; var mi = new MenuItem { Header = $"{when:dd.MM.yyyy HH:mm} · {n} Plan/Pläne" + (name.Contains("vor-") ? " (vor " + (name.Contains("Loeschen") || name.Contains("loeschen") ? "Löschen" : "Wiederherstellung") + ")" : "") };
+            mi.Click += (_, _) =>
+            {
+                if (MessageBox.Show(OwnerWindow, $"Raumplan auf den Stand vom {when:dd.MM.yyyy HH:mm} zurücksetzen?\n\nDer jetzige Stand wird vorher selbst gesichert.", "Raumplan zurückholen", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+                if (PlanStore.Restore(nm)) LoadFloors(); else MessageBox.Show(OwnerWindow, "Diese Sicherung konnte nicht gelesen werden.");
+            };
+            cm.Items.Add(mi);
+        }
+        cm.IsOpen = true;
     }
 
     void ClearPts()
     {
         var f = Floor; if (f == null || f.Pts.Count == 0) return;
         if (MessageBox.Show(OwnerWindow, "Alle Messpunkte dieses Plans löschen?", "Messpunkte", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
-        f.Pts.Clear(); PlanStore.Save(); Redraw();
+        PlanStore.Snapshot("vor-Messpunkte-loeschen"); f.Pts.Clear(); PlanStore.Save(); Redraw();
     }
 
     // ---------- Layout ----------

@@ -132,9 +132,12 @@ public partial class MainWindow
         };
         row.Children.Add(btn); row.Children.Add(msg); p.Children.Add(row);
 
-        var res = SpeedTest.All.OrderByDescending(r => r.T).Take(8).ToList();
+        var res = SpeedTest.All.OrderByDescending(r => r.T).Take(5).ToList();
+        if (res.Count == 0)
+            p.Children.Add(new TextBlock { Text = "Noch keine Messung gespeichert. Starten Sie den Test – die letzten 5 Ergebnisse erscheinen dann hier.", Foreground = (Brush)FindResource("Muted"), FontSize = 12.5, Margin = new Thickness(0, 2, 0, 0) });
         if (res.Count > 0)
         {
+            p.Children.Add(new TextBlock { Text = $"Letzte {res.Count} Messung{(res.Count == 1 ? "" : "en")}", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 4), ToolTip = "Die fünf neuesten Ergebnisse, neueste oben. Ältere Messungen bleiben gespeichert und gehen in den Verlauf ein." });
             double maxD = Math.Max(1, res.Max(r => r.Down));
             var g = new Grid();
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(140) });
@@ -150,8 +153,8 @@ public partial class MainWindow
                 var bar = new Border { Height = 12, CornerRadius = new CornerRadius(6), Background = Br("#2563EB"), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
                 var host = new Grid(); host.SizeChanged += (_, e) => bar.Width = Math.Max(4, e.NewSize.Width * r.Down / maxD); host.Children.Add(bar);
                 Put(host, 1);
-                Put(new TextBlock { Text = $"↓ {r.Down:0.#}", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 3) }, 2);
-                Put(new TextBlock { Text = $"↑ {r.Up:0.#} · {r.PingMs:0} ms", Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 3, 0, 3) }, 3);
+                Put(new TextBlock { Text = $"↓ {r.Down:0.#}", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 3), ToolTip = "Download in Mbit/s: wie schnell Daten aus dem Internet zu diesem PC kommen. Der Balken vergleicht mit der besten der fünf Messungen." }, 2);
+                Put(new TextBlock { Text = $"↑ {r.Up:0.#} · {r.PingMs:0} ms", Foreground = (Brush)FindResource("Muted"), Margin = new Thickness(0, 3, 0, 3), ToolTip = "Upload in Mbit/s (Senden ins Internet) und Latenz in Millisekunden (Antwortzeit; unter 30 ms ist gut)." }, 3);
                 i++;
             }
             p.Children.Add(g);

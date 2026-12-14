@@ -347,6 +347,7 @@ public static class RuleTests
         T("Tapo: Sitzungsschlüssel 16 Byte, AES-Hin-und-zurück ergibt den Originaltext", tk.Length == 16 && tiv.Length == 16 && System.Text.Encoding.UTF8.GetString(TapoApi.AesDec(tenc, tk, tiv)) == "{\"a\":1}" && !tk.SequenceEqual(tiv));
         T("Tapo: Hashes sind 64 bzw. 32 Zeichen groß geschrieben; Nonce hat 8 Zeichen", TapoApi.Sha256Up("x").Length == 64 && TapoApi.Md5Up("x").Length == 32 && TapoApi.Md5Up("x") == TapoApi.Md5Up("x").ToUpperInvariant() && TapoApi.NewNonce().Length == 8);
         T("Tapo: Privacy-Mode-Nachricht", TapoApi.PrivacyBody(false).Contains("\"enabled\":\"off\"") && TapoApi.PrivacyBody(true).Contains("setLensMaskConfig") && TapoApi.PrivacyBody(true).Contains("\"enabled\":\"on\""));
+        T("GitHub-Repository-Name wird geprüft", PlanCloud.ValidRepo("HiSchuminator/FritzNetMonitor-Daten") && !PlanCloud.ValidRepo("nur-name") && !PlanCloud.ValidRepo("a/b/c") && !PlanCloud.ValidRepo("a/b c") && !PlanCloud.ValidRepo("../x"));
         static bool Throws(Action a) { try { a(); return false; } catch { return true; } }
         var wp = Wol.Packet("aa:bb:cc:dd:ee:ff");
         T("WoL: Magic Packet hat 102 Byte, 6×FF und 16× die MAC", wp.Length == 102 && wp.Take(6).All(x => x == 0xFF) && Enumerable.Range(0, 16).All(k => wp.Skip(6 + k * 6).Take(6).SequenceEqual(new byte[] { 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF })));

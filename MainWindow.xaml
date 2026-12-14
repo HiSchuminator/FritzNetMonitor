@@ -67,7 +67,7 @@
         <!-- ================= Hauptansicht ================= -->
         <Grid x:Name="MainView" Visibility="Collapsed">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="208"/>
+            <ColumnDefinition Width="232"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
@@ -98,7 +98,7 @@
                         <RadioButton x:Name="NavNet" Tag="NetTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE772;"/><TextBlock Text="Geräte"/></StackPanel></RadioButton>
                         <RadioButton x:Name="NavDrive" Tag="DriveTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xEDA2;"/><TextBlock Text="Laufwerke"/></StackPanel></RadioButton>
                         <TextBlock Text="SMART HOME" Style="{StaticResource NavHead}"/>
-                        <RadioButton x:Name="NavZig" Tag="ZigTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xEA80;"/><TextBlock Text="Zigbee / Smart Home"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavZig" Tag="ZigTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xEA80;"/><TextBlock Text="Smart Home"/></StackPanel></RadioButton>
                         <RadioButton x:Name="NavHeat" Tag="HeatTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9CA;"/><TextBlock Text="Heizung"/></StackPanel></RadioButton>
                         <RadioButton x:Name="NavCam" Tag="CamTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE722;"/><TextBlock Text="Kameras"/></StackPanel></RadioButton>
                         <RadioButton x:Name="NavPower" Tag="PowerTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE945;"/><TextBlock Text="Stromverbrauch"/></StackPanel></RadioButton>

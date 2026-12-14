@@ -105,6 +105,9 @@ li{margin:3px 0}
 <li>Lange Namen werden umbrochen und nie mit „…“ abgeschnitten.</li>
 </ul>
 
+<h2 class="sec" id="kacheln">Kacheln und Statusanzeigen</h2>
+<p>Geräte und Smart Home zeigen jedes Gerät als <b>Kachel</b>: farbiger Rand (grün in Ordnung, gelb Hinweis, rot Problem), Name, Raum, Verbindung/Signal und Schalter für Steckdosen. Über <b>☰ Tabelle</b> / <b>▦ Kacheln</b> wechseln Sie zur klassischen Tabelle; die Wahl bleibt gespeichert. Rechtsklick auf eine Kachel öffnet dieselben Aktionen wie in der Tabelle, Doppelklick auf eine Gerätekachel die Zugangsdaten für Freigaben. Offline-Geräte mit bekannter MAC haben einen ⏻-Knopf zum Aufwecken.</p>
+<p>In der Seitenleiste zeigen kleine Plaketten den Stand, ohne dass Sie klicken müssen: Zuhause und Internet einen Farbpunkt, Geräte die Zahl der Online-Geräte, Smart Home und Ereignisse die Zahl der Probleme (⚠), Heizung offene Fenster, Kameras erreichbare Kameras und Stromverbrauch die aktuelle Leistung. Fast alles in der App hat einen Hover-Text: Halten Sie die Maus kurz auf einen Knopf, eine Plakette, eine Zahl oder einen Navigationspunkt, dann erklärt die App, was er bedeutet. Kameras und Stromverbrauch sind ebenfalls Kacheln, der Geschwindigkeitstest zeigt die letzten 5 Messungen. Oben auf „Internet &amp; Kabel“ steht eine Statusleiste mit Verbindung, IP und aktueller Rate.</p>
 <h2 class="sec" id="raumplan">Raumplan</h2>
 <p>Legen Sie Ihren Grundriss als Bild hinter das Netzwerk: Geräte werden an ihrem echten Standort gezeigt, mit Verbindungslinien und WLAN-Stärke.</p>
 <h3>Einrichten</h3>
@@ -118,6 +121,8 @@ li{margin:3px 0}
 <li><b>Verbindungen:</b> Linien wie in der Netzwerk-Karte (LAN blau, WLAN grün gestrichelt, Powerline gelb …) zwischen den platzierten Geräten.</li>
 <li><b>WLAN-Kreise:</b> Kreis um ein WLAN-Gerät, grün ab 70 %, gelb ab 40 %, sonst rot, mit der Prozentzahl. Gemessen wird, wie stark die FRITZ!Box das Gerät empfängt – der Kreis ist ein Qualitätsindikator, <b>kein</b> Funkradius.</li>
 <li><b>Namen</b> ein/aus, <b>Verbindungen</b> ein/aus, <b>Heatmap</b> ein/aus.</li>
+<li><b>Schutz vor Verlust</b>: Vor jedem Speichern legt die App eine Tagessicherung des Raumplans an (Ordner <code>plan-sicherung</code>, die letzten 10), vor dem Entfernen eines Plans oder dem Löschen der Messpunkte zusätzlich eine Sicherung samt Planbild. Fehlt die Plandatei oder ist sie beschädigt, holt die App den letzten Stand selbst zurück. Mit <b>↩ Zurückholen …</b> stellen Sie einen früheren Stand wieder her; der jetzige wird vorher gesichert. Die Sicherungen sind in der Datensicherung und im Umzugspaket enthalten.</li>
+<li><b>Sicherung auf GitHub (verschlüsselt)</b>: Unter <b>☁ GitHub ▾</b> sichern Sie den Plan samt Bildern und Raumzuordnungen verschlüsselt (AES-256, eigenes Kennwort) in einem <i>privaten</i> GitHub-Repository. Nach Änderungen am Plan fragt die App nach (höchstens alle 12 Stunden; „Nie fragen“ schaltet das aus) und lädt nie ohne Ihr Ja hoch. Einmalig einrichten: privates Repository anlegen, auf GitHub ein Token nur für dieses Repository mit „Contents: Read and write“ erstellen und beides eintragen. Token und Kennwort liegen im Windows-Tresor dieses Kontos und wandern nicht ins Umzugspaket; auf einem anderen Rechner tragen Sie beides neu ein und holen den Plan über <b>Von GitHub zurückholen …</b>. Ohne das Kennwort ist die Sicherung unbrauchbar – bitte gut aufbewahren.</li>
 </ul>
 <h3>Maßstab</h3>
 <p><b>📏 Maßstab</b>: zwei Punkte im Plan anklicken, deren Abstand Sie kennen (z. B. eine Wandlänge), und die Länge in Metern eingeben. Danach zeigen die Verbindungslinien Entfernungen in Metern. Praktisch, um zu prüfen, wie weit ein Repeater von der Box entfernt ist.</p>

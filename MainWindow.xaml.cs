@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _tick.Tick += Tick;
-        InitPlan(); InitViews();
+        InitPlan(); InitViews(); InitTiles();
         GroupRoom.IsChecked = AppSettingsStore.Current.GroupByRoom; ApplyColumnVisibility();
         MapRenderer.NodeClicked += n => ShowDetail(DetailBuilder.FromMap(n, _shareAll));
         MapRenderer.WakeRequested += n => Dispatcher.BeginInvoke(new Action(() => { if (n.Net != null) WakeDevice(n.Net); }));

@@ -105,11 +105,11 @@ public class HeatView : ScrollViewer
     // ---- Kacheln: Zustand, Farbe, Aufbau (wie in der Android-App)
     enum Kind { Heat, Idle, Window, Boost, Off, Offline }
     static Kind KindOf(SmartDevice d) => !d.IsPresent ? Kind.Offline : d.WindowOpen ? Kind.Window : d.Boost ? Kind.Boost : d.TSoll == null ? Kind.Off : d.TIst is double i && i < d.TSoll - 0.3 ? Kind.Heat : Kind.Idle;
-    static string KindColor(Kind k) => k switch { Kind.Heat => "#FF8A3D", Kind.Idle => "#1F9D63", Kind.Window => "#C27C0E", Kind.Boost => "#F2571D", Kind.Off => "#6B7788", _ => "#E5484D" };
+    static string KindColor(Kind k) => k switch { Kind.Heat => "#FF8A3D", Kind.Idle => "#1F9D63", Kind.Window => "#C27C0E", Kind.Boost => "#F2571D", Kind.Off => "#3B7DD8", _ => "#E5484D" };
     static string KindText(SmartDevice d, Kind k) => k switch
     {
-        Kind.Heat => "Heizt", Kind.Idle => "Temperatur erreicht", Kind.Window => "Fenster offen – Regler pausiert",
-        Kind.Boost => "Boost" + (d.BoostEnd != null ? " bis " + d.BoostEnd.Value.ToString("HH:mm") : ""), Kind.Off => "Aus · Frostschutz", _ => "Nicht erreichbar"
+        Kind.Heat => "🔥  Heizt", Kind.Idle => "✔  Temperatur erreicht", Kind.Window => "🪟  Fenster offen – Regler pausiert",
+        Kind.Boost => "⚡  Boost" + (d.BoostEnd != null ? " bis " + d.BoostEnd.Value.ToString("HH:mm") : ""), Kind.Off => "❄  Aus – Frostschutz", _ => "⚠  Nicht erreichbar"
     };
     static Brush Tint(string hex, byte alpha) { var c = (Color)ColorConverter.ConvertFromString(hex); return new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B)); }
     static double Pos(double v) => Math.Clamp((v - 8) / 20.0, 0, 1);
@@ -167,8 +167,10 @@ public class HeatView : ScrollViewer
         var ist = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         ist.Children.Add(new TextBlock { Text = d.TIst is double ti ? ti.ToString("0.0") : "–", FontSize = 36, FontWeight = FontWeights.Bold });
         if (d.TIst != null) ist.Children.Add(new TextBlock { Text = " °C", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 7) });
+        if (d.TIst != null) ist.Children.Add(new TextBlock { Text = "  gemessen", FontSize = 12, Foreground = Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 8) });
         sp.Children.Add(ist);
-        sp.Children.Add(new TextBlock { Text = KindText(d, k), Foreground = B(col), FontWeight = FontWeights.SemiBold, FontSize = 12.5, TextWrapping = TextWrapping.Wrap });
+        sp.Children.Add(new Border { CornerRadius = new CornerRadius(9), Background = B(col), Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 4, 0, 0), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = k switch { Kind.Heat => "Die gemessene Temperatur liegt unter dem eingestellten Soll: das Ventil ist offen und der Raum wird aufgeheizt.", Kind.Idle => "Das Soll ist erreicht, das Ventil ist zu. Die Heizung wärmt erst wieder, wenn es abkühlt.", Kind.Window => "Der Regler hat ein offenes Fenster erkannt und heizt solange nicht, um Energie zu sparen.", Kind.Boost => "Boost: der Regler heizt kurzzeitig mit voller Leistung und fällt danach auf den Heizplan zurück.", Kind.Off => "Der Regler ist aus: Er hält nur Frostschutz (etwa 8 °C). Zum Heizen ein Soll setzen oder + drücken.", _ => "Der Regler antwortet nicht: Batterie, Funkreichweite zur FRITZ!Box oder Anlernen prüfen." },
+            Child = new TextBlock { Text = KindText(d, k), Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 13, TextWrapping = TextWrapping.Wrap } });
         if (d.TIst != null)
         {
             double bw = W - 28 - 2;
@@ -201,7 +203,7 @@ public class HeatView : ScrollViewer
         sp.Children.Add(row);
         var sub = new List<string>();
         if (d.NextChange != null) sub.Add($"nächster Wechsel {d.NextChange:ddd HH:mm}" + (d.NextTemp != null ? $" auf {d.NextTemp:0.#} °C" : ""));
-        if (d.Komfort != null || d.Absenk != null) sub.Add($"Komfort {d.Komfort:0.#} · Absenk {d.Absenk:0.#} °C");
+        if (d.Komfort != null || d.Absenk != null) sub.Add(string.Join(" · ", new[] { d.Komfort != null ? $"Komfort {d.Komfort:0.#} °C" : "", d.Absenk != null ? $"Absenk {d.Absenk:0.#} °C" : "" }.Where(x => x.Length > 0)));
         if (sub.Count > 0) sp.Children.Add(new TextBlock { Text = string.Join("\n", sub), Foreground = Muted, FontSize = 11, Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap });
         return outer;
     }

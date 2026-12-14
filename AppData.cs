@@ -134,6 +134,12 @@ public class AppSettings
     public string PresenceState { get; set; } = "";             // "", "home", "away"
     public DateTime PresenceSince { get; set; }
     public DateTime? PresenceOfflineSince { get; set; }
+    public string PlanCloudRepo { get; set; } = "";        // privates GitHub-Repository für die verschlüsselte Raumplan-Sicherung (Besitzer/Name)
+    public string PlanCloudMode { get; set; } = "ask";     // "ask" = nach Änderungen nachfragen, "never" = nicht mehr fragen
+    public string PlanCloudLastHash { get; set; } = "";    // Stand des zuletzt hochgeladenen Plans
+    public DateTime PlanCloudLastUpload { get; set; }
+    public DateTime PlanCloudAskedAt { get; set; }
+    public bool TileView { get; set; } = true;             // Geräte und Smart Home als Kacheln (false = Tabelle)
     public bool AutoBackup { get; set; }
     public string AutoBackupDir { get; set; } = "";      // leer = Dokumente\FritzNetMonitor-Sicherung
     public int AutoBackupKeep { get; set; } = 7;

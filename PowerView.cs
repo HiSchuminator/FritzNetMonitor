@@ -16,7 +16,7 @@ public class PowerView : ScrollViewer
     public PowerView()
     {
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto; Content = _p;
-        _price.Text = AppSettingsStore.Current.PricePerKwh.ToString("0.00");
+        _price.Text = AppSettingsStore.Current.PricePerKwh.ToString("0.00"); _price.ToolTip = "Ihr Preis pro Kilowattstunde (steht auf der Stromrechnung, z. B. 0,35). Daraus berechnet die App alle Kosten.";
         _price.LostFocus += (_, _) =>
         {
             if (double.TryParse(_price.Text.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && v >= 0 && v < 5)
@@ -145,27 +145,58 @@ public class PowerView : ScrollViewer
 
         // Kennzahlen
         var cards = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(-4, 0, -4, 8) };
-        void Card(string label, string value, string sub)
+        void Card(string label, string value, string sub, string glyph, Brush color, string tip)
         {
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock { Text = label, Foreground = Muted, FontSize = 12 });
-            sp.Children.Add(new TextBlock { Text = value, FontSize = 24, FontWeight = FontWeights.SemiBold });
-            sp.Children.Add(new TextBlock { Text = sub, Foreground = Muted, FontSize = 12 });
-            cards.Children.Add(new Border { Style = (Style)Application.Current.FindResource("CardBorder"), Margin = new Thickness(4), Padding = new Thickness(16, 12, 16, 12), Child = sp });
+            var h = new StackPanel { Orientation = Orientation.Horizontal };
+            h.Children.Add(Ui.Icon(glyph, color, 30)); var l = new TextBlock { Text = label, Foreground = Muted, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) }; h.Children.Add(l);
+            sp.Children.Add(h);
+            sp.Children.Add(new TextBlock { Text = value, FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
+            sp.Children.Add(new TextBlock { Text = sub, Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            var c = Ui.Card(sp, null, 14, new Thickness(4)); c.ToolTip = tip; cards.Children.Add(c);
         }
-        Card("Aktuell", $"{tNow:0.#} W", $"{rows.Count} Steckdose(n)");
-        Card("Heute", $"{tD:0.00} kWh", $"≈ {tD * price:0.00} €");
-        Card("Letzte 7 Tage", $"{t7:0.0} kWh", $"≈ {t7 * price:0.00} €");
-        Card("Letzte 30 Tage", $"{t30:0.0} kWh", $"≈ {t30 * price:0.00} € · Hochrechnung Jahr ≈ {t30 * 12.17 * price:0} €");
+        Card("Aktuell", $"{tNow:0.#} W", $"{rows.Count} Steckdose(n)", "⚡", Ui.Blue, "Leistung, die alle messenden Steckdosen in diesem Moment zusammen ziehen. 1000 W = 1 kW.");
+        Card("Heute", $"{tD:0.00} kWh", $"≈ {tD * price:0.00} €", "📅", Ui.Green, "Verbrauch seit Mitternacht in Kilowattstunden (kWh) und die Kosten bei Ihrem Strompreis oben rechts.");
+        Card("Letzte 7 Tage", $"{t7:0.0} kWh", $"≈ {t7 * price:0.00} €", "🗓", Ui.Amber, "Verbrauch der letzten sieben Tage. Zeiten, in denen die App nicht lief, fehlen.");
+        Card("Letzte 30 Tage", $"{t30:0.0} kWh", $"≈ {t30 * price:0.00} € · Hochrechnung Jahr ≈ {t30 * 12.17 * price:0} €", "📈", Ui.Red, "Verbrauch der letzten 30 Tage. Die Jahreszahl rechnet diesen Wert auf zwölf Monate hoch und ist nur ein Richtwert.");
         _p.Children.Add(cards);
         _p.Children.Add(Forecast(meters, price));
 
-        var grid = new DataGrid { AutoGenerateColumns = false, IsReadOnly = true, HeadersVisibility = DataGridHeadersVisibility.Column, CanUserAddRows = false, MaxHeight = 260 };
-        void Col(string h, string path, double w, string? fmt = null) =>
-            grid.Columns.Add(new DataGridTextColumn { Header = h, Binding = new System.Windows.Data.Binding(path) { StringFormat = fmt }, Width = w <= 0 ? new DataGridLength(1, DataGridLengthUnitType.Star) : w });
-        Col("Steckdose", "Name", 0); Col("Raum", "Room", 110); Col("Jetzt (W)", "Now", 90, "0.#"); Col("Heute (kWh)", "D", 100, "0.00"); Col("7 Tage (kWh)", "W7", 100, "0.0"); Col("30 Tage (kWh)", "W30", 110, "0.0"); Col("Kosten 30 Tage (€)", "Cost", 140, "0.00");
-        grid.ItemsSource = rows.Select(r => new { Name = r.m.DisplayName, r.m.Room, r.Now, r.D, r.W7, r.W30, Cost = r.W30 * price }).ToList();
-        _p.Children.Add(Wrap(grid));
+        var tiles = new WrapPanel { Margin = new Thickness(-4, 0, -4, 8) };
+        double maxNow = Math.Max(1, rows.Max(r => r.Now));
+        foreach (var r in rows.OrderByDescending(r => r.Now))
+        {
+            bool on = r.Now > 1;
+            var edge = !r.m.IsPresent ? Ui.Red : on ? Ui.Blue : Ui.Gray;
+            var sp = new StackPanel();
+            var hd = new DockPanel();
+            var pill = Ui.Pill(!r.m.IsPresent ? "nicht erreichbar" : r.m.SwitchOn == false ? "aus" : on ? "verbraucht" : "Standby", edge);
+            pill.ToolTip = "Zeigt, ob an der Steckdose gerade Strom fließt. „Standby“ heißt: angeschlossen, aber kaum Verbrauch (unter 1 W).";
+            DockPanel.SetDock(pill, Dock.Right); hd.Children.Add(pill);
+            hd.Children.Add(new TextBlock { Text = r.m.DisplayName, FontWeight = FontWeights.SemiBold, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
+            sp.Children.Add(hd);
+            if (r.m.Room.Length > 0) sp.Children.Add(new TextBlock { Text = r.m.Room, Foreground = Muted, FontSize = 11.5 });
+            var big = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+            big.Children.Add(new TextBlock { Text = $"{r.Now:0.#}", FontSize = 30, FontWeight = FontWeights.Bold });
+            big.Children.Add(new TextBlock { Text = " W jetzt", FontSize = 13, Foreground = Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 5) });
+            big.ToolTip = "Momentane Leistung in Watt. Der Balken darunter vergleicht mit der stärksten Steckdose.";
+            sp.Children.Add(big);
+            var bar = new Grid { Height = 8, Margin = new Thickness(0, 4, 0, 8) };
+            bar.Children.Add(new Border { CornerRadius = new CornerRadius(4), Background = Ui.Tint(Ui.Gray, 0.2) });
+            var fill = new Border { CornerRadius = new CornerRadius(4), Background = edge, HorizontalAlignment = HorizontalAlignment.Left };
+            bar.SizeChanged += (_, e) => fill.Width = Math.Max(r.Now > 0 ? 4 : 0, e.NewSize.Width * r.Now / maxNow); bar.Children.Add(fill);
+            sp.Children.Add(bar);
+            var g3 = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+            void Mini(string l, string v, string tip) { var s = new StackPanel { ToolTip = tip }; s.Children.Add(new TextBlock { Text = l, Foreground = Muted, FontSize = 11 }); s.Children.Add(new TextBlock { Text = v, FontWeight = FontWeights.SemiBold, FontSize = 13 }); g3.Children.Add(s); }
+            Mini("Heute", $"{r.D:0.00} kWh", "Verbrauch dieser Steckdose seit Mitternacht.");
+            Mini("7 Tage", $"{r.W7:0.0} kWh", "Verbrauch der letzten sieben Tage.");
+            Mini("30 Tage", $"{r.W30:0.0} kWh", "Verbrauch der letzten 30 Tage.");
+            sp.Children.Add(g3);
+            var cost = new TextBlock { Text = $"≈ {r.W30 * price:0.00} € in 30 Tagen", Foreground = Muted, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0), ToolTip = "Kosten der letzten 30 Tage: Verbrauch × Strompreis." };
+            sp.Children.Add(cost);
+            var card = Ui.Card(sp, edge, 14, new Thickness(4)); card.Width = 292; tiles.Children.Add(card);
+        }
+        _p.Children.Add(tiles);
 
         // Verbrauch je Tag (14 Tage)
         var chart = new StackPanel();

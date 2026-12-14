@@ -162,7 +162,7 @@ public partial class MainWindow
             {
                 var zig = await zigTask;
                 _zigAll = zig;
-                ZigGrid.ItemsSource = zig;
+                ZigGrid.ItemsSource = zig; _zigTiles?.Update(zig);
                 ZigMessage.Visibility = zig.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 ZigMessage.Foreground = System.Windows.Media.Brushes.Gray;
                 ZigMessage.Text = zig.Count == 0 ? "Keine Smart-Home-Geräte an der FRITZ!Box angelernt." : "";
@@ -265,6 +265,7 @@ public partial class MainWindow
             NetGrid.ItemsSource = v;
         }
         else NetGrid.ItemsSource = list;
+        _netTiles?.Update(GroupRoom.IsChecked == true ? list.OrderBy(d => d.RoomGroup).ThenBy(d => d.DisplayName).ToList() : list);
         StatOnline.Text = _netAll.Count(d => d.IsOnline).ToString();
         StatOffline.Text = _netAll.Count(d => !d.IsOnline).ToString();
     }

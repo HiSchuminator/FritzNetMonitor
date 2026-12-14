@@ -20,6 +20,7 @@ public static class Backup
         if (rel == "backup.json") return true;
         if (Core.Contains(rel) || HistoryFiles.Contains(rel)) return true;
         if (rel.StartsWith("plans/") && rel.Length > 6) return true;
+        if (rel.StartsWith("plan-sicherung/") && rel.Length > 15) return true;
         return AppEnv.Profile.Length == 0 && rel == "profiles.json";
     }
 

@@ -25,48 +25,66 @@ public class CamView : ScrollViewer
 
     static Brush Muted => (Brush)Application.Current.FindResource("Muted");
     static Border Card(UIElement c) => new() { Style = (Style)Application.Current.FindResource("CardBorder"), Padding = new Thickness(16), Margin = new Thickness(0, 0, 0, 12), Child = c };
-    static Button Btn(string t, Action a) { var b = new Button { Content = t, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), Style = (Style)Application.Current.FindResource("Ghost") }; b.Click += (_, _) => a(); return b; }
+    static Button Btn(string t, Action a, string? tip = null) { var b = new Button { Content = t, ToolTip = tip, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), Style = (Style)Application.Current.FindResource("Ghost") }; b.Click += (_, _) => a(); return b; }
 
     public CamView() { Content = _p; VerticalScrollBarVisibility = ScrollBarVisibility.Auto; }
 
     public void Update()
     {
         _p.Children.Clear();
+        {
+            var all = Cams(); int on = all.Count(c => Online(c) == true), off = all.Count(c => Online(c) == false);
+            _p.Children.Add(all.Count == 0
+                ? Ui.Hero("📷", "Noch keine Kamera eingerichtet", "Kameras im Heimnetz lassen sich unten suchen oder per IP-Adresse hinzufügen.", Ui.Gray)
+                : Ui.Hero("📷", on == all.Count ? "Alle Kameras erreichbar" : off > 0 ? $"{off} Kamera(s) nicht erreichbar" : "Kamera-Status wird ermittelt", $"{all.Count} eingerichtet · {on} online"
+                    + (all.Count - on - off > 0 ? $" · {all.Count - on - off} unbekannt" : ""), on == all.Count ? Ui.Green : off > 0 ? Ui.Red : Ui.Gray, Auto ? "Standbilder aktualisieren automatisch" : ""));
+        }
         var top = new StackPanel();
         top.Children.Add(new TextBlock { Text = "Kameras", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
         top.Children.Add(new TextBlock { Text = "Funktioniert mit Kameras, die den offenen Standard ONVIF unterstützen (z. B. TP-Link Tapo, Reolink, Hikvision, Dahua). Die App spricht nur im Heimnetz direkt mit der Kamera – ohne Cloud und ohne TP-Link-Konto. Bei Tapo zuerst in der Tapo-App unter „Erweiterte Einstellungen → Kamerakonto“ einen Benutzer mit Kennwort anlegen.", Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(Btn("Kameras im Netz suchen …", () => DiscoverRequested?.Invoke()));
-        row.Children.Add(Btn("Per IP-Adresse hinzufügen …", () => AddManualRequested?.Invoke()));
-        var chk = new CheckBox { Content = "Standbilder automatisch aktualisieren (alle 10 s, nur auf dieser Seite)", IsChecked = Auto, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        row.Children.Add(Btn("Kameras im Netz suchen …", () => DiscoverRequested?.Invoke(), "Sucht im Heimnetz nach Kameras, die den offenen Standard ONVIF sprechen. Es werden nur Anfragen im eigenen Netz gesendet."));
+        row.Children.Add(Btn("Per IP-Adresse hinzufügen …", () => AddManualRequested?.Invoke(), "Fügt eine Kamera von Hand hinzu, wenn die Suche sie nicht findet. Sie brauchen IP-Adresse und das Kamerakonto aus der Kamera-App."));
+        var chk = new CheckBox { Content = "Standbilder automatisch aktualisieren (alle 10 s, nur auf dieser Seite)", IsChecked = Auto, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), ToolTip = "Lädt die Standbilder neu, solange diese Seite offen ist. Das erzeugt etwas Netzwerkverkehr zu den Kameras." };
         chk.Click += (_, _) => { Auto = chk.IsChecked == true; AutoChanged?.Invoke(Auto); };
         row.Children.Add(chk); top.Children.Add(row);
         if (Info.Length > 0) top.Children.Add(new TextBlock { Text = Info, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         _p.Children.Add(Card(top));
 
         var cams = Cams();
+        var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
         foreach (var c in cams)
         {
             var sp = new StackPanel();
             var online = Online(c);
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 2) };
-            head.Children.Add(new TextBlock { Text = "📷 " + c.DisplayName, FontWeight = FontWeights.SemiBold, FontSize = 15 });
-            head.Children.Add(new TextBlock { Text = online == true ? "  ● online" : online == false ? "  ● offline" : "", Foreground = online == true ? new SolidColorBrush(Color.FromRgb(0x15, 0x80, 0x3D)) : new SolidColorBrush(Color.FromRgb(0xB9, 0x1C, 0x1C)), VerticalAlignment = VerticalAlignment.Center });
+            var edge = online == true ? Ui.Green : online == false ? Ui.Red : Ui.Gray;
+            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
+            var pill = Ui.Pill(online == true ? "online" : online == false ? "offline" : "unbekannt", edge);
+            pill.ToolTip = online == true ? "Die Kamera antwortet im Netzwerk." : online == false ? "Die FRITZ!Box sieht die Kamera nicht im Netz: Strom, WLAN oder Kabel prüfen." : "Zustand noch nicht ermittelt.";
+            DockPanel.SetDock(pill, Dock.Right); head.Children.Add(pill);
+            head.Children.Add(new TextBlock { Text = "📷  " + c.DisplayName, FontWeight = FontWeights.SemiBold, FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis });
             sp.Children.Add(head);
-            sp.Children.Add(new TextBlock { Text = string.Join(" · ", new[] { c.Ip, c.Hardware, c.Room }.Where(x => x.Length > 0)), Foreground = Muted, Margin = new Thickness(0, 0, 0, 8) });
+            var sub = Ui.T(string.Join(" · ", new[] { c.Room, c.Hardware, c.Ip }.Where(x => x.Length > 0)), 12, false, "Muted", false); sub.Margin = new Thickness(0, 0, 0, 8); sp.Children.Add(sub);
             if (Images.TryGetValue(c.Id, out var img))
-                sp.Children.Add(new Border { CornerRadius = new CornerRadius(8), ClipToBounds = true, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 6), Child = new Image { Source = img, MaxWidth = 640, MaxHeight = 380, Stretch = Stretch.Uniform } });
-            if (Status.TryGetValue(c.Id, out var st) && st.Length > 0) sp.Children.Add(new TextBlock { Text = st, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+                sp.Children.Add(new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 8), ToolTip = "Letztes Standbild. Mit „Standbild“ unten neu laden.", Child = new Image { Source = img, Stretch = Stretch.Uniform } });
+            else sp.Children.Add(new Border { CornerRadius = new CornerRadius(10), Background = Ui.Tint(Ui.Gray, 0.15), Height = 150, Margin = new Thickness(0, 0, 0, 8), Child = new TextBlock { Text = "Noch kein Standbild", Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+            if (Status.TryGetValue(c.Id, out var st) && st.Length > 0) sp.Children.Add(new TextBlock { Text = st, Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
             sp.Children.Add(PtzPad(c));
-            var r = new StackPanel { Orientation = Orientation.Horizontal };
-            r.Children.Add(Btn("Standbild laden", () => SnapshotRequested?.Invoke(c)));
-            r.Children.Add(Btn("Privacy Mode ausschalten", () => PrivacyRequested?.Invoke(c, false)));
-            r.Children.Add(Btn("Privacy Mode einschalten", () => PrivacyRequested?.Invoke(c, true)));
-            r.Children.Add(Btn("Bearbeiten …", () => CredsRequested?.Invoke(c)));
-            r.Children.Add(Btn("Stream-Adresse kopieren", () => CopyRequested?.Invoke(c)));
-            r.Children.Add(Btn("Entfernen …", () => RemoveRequested?.Invoke(c)));
-            sp.Children.Add(r); _p.Children.Add(Card(sp));
+            var r = new WrapPanel();
+            r.Children.Add(Btn("📸 Standbild", () => SnapshotRequested?.Invoke(c), "Lädt jetzt ein aktuelles Foto von der Kamera."));
+            r.Children.Add(Btn("🔓 Privacy aus", () => PrivacyRequested?.Invoke(c, false), "Schaltet den Privacy Mode der Kamera aus: Die Linse dreht sich wieder in Aufnahmestellung. Nur Tapo-Kameras, Kamerakonto nötig."));
+            r.Children.Add(Btn("🔒 Privacy an", () => PrivacyRequested?.Invoke(c, true), "Schaltet den Privacy Mode ein: Die Linse wird abgedeckt, es gibt keine Bilder und Aufnahmen. Nur Tapo-Kameras, Kamerakonto nötig."));
+            var more = Btn("⋯", () => { }, "Bearbeiten, Stream-Adresse kopieren, Entfernen");
+            var cm = new ContextMenu(); more.ContextMenu = cm; more.Click += (_, _) => { cm.PlacementTarget = more; cm.IsOpen = true; };
+            void Mi(string h, Action a, string tip) { var m = new MenuItem { Header = h, ToolTip = tip }; m.Click += (_, _) => a(); cm.Items.Add(m); }
+            Mi("Bearbeiten …", () => CredsRequested?.Invoke(c), "Name, Raum und Kamerakonto ändern.");
+            Mi("Stream-Adresse kopieren", () => CopyRequested?.Invoke(c), "Kopiert die RTSP-Adresse für Programme wie VLC.");
+            Mi("Entfernen …", () => RemoveRequested?.Invoke(c), "Entfernt die Kamera aus der App (nicht aus dem Netz).");
+            r.Children.Add(more);
+            sp.Children.Add(r);
+            var card = Ui.Card(sp, edge, 14, new Thickness(6)); card.Width = 440; wrap.Children.Add(card);
         }
+        _p.Children.Add(wrap);
         if (cams.Count == 0) _p.Children.Add(Card(new TextBlock { Text = "Noch keine Kamera eingerichtet. Mit „Kameras im Netz suchen …“ werden ONVIF-Kameras im Heimnetz gefunden.", Foreground = Muted, TextWrapping = TextWrapping.Wrap }));
 
         var sus = Suspects().Where(d => !cams.Any(c => c.Ip == d.Ip)).ToList();
@@ -101,7 +119,7 @@ public class CamView : ScrollViewer
         B("\uE76C", 1, 2, 0.5, 0, "Nach rechts schwenken"); B("\uE70D", 2, 1, 0, -0.5, "Nach unten neigen");
         var wrap = new StackPanel { Orientation = Orientation.Horizontal };
         wrap.Children.Add(g);
-        wrap.Children.Add(new TextBlock { Text = "Schwenken und Neigen\nJeder Klick bewegt die Kamera ein kleines Stück; danach wird das Standbild neu geladen. Die Mitte fährt die Grundstellung an (nicht jede Kamera hat eine).", Foreground = Muted, TextWrapping = TextWrapping.Wrap, MaxWidth = 380, Margin = new Thickness(12, 4, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        wrap.Children.Add(new TextBlock { Text = "Schwenken und Neigen", Foreground = Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), ToolTip = "Jeder Klick bewegt die Kamera ein kleines Stück; danach wird das Standbild neu geladen. Die Mitte fährt die Grundstellung an (nicht jede Kamera hat eine). Nur Kameras mit ONVIF-PTZ, z. B. Tapo C200/C210." });
         return wrap;
     }
 

@@ -20,7 +20,7 @@ public partial class MainWindow
         SubText.Text = "Demo-Daten – keine Verbindung zur FRITZ!Box";
         LastUpdate.Text = "Demo";
         ApplyNetFilter();
-        ZigGrid.ItemsSource = smart;
+        ZigGrid.ItemsSource = smart; _zigTiles?.Update(smart);
         var z = smart.Where(s => s.Radio != "DECT").ToList();
         StatZigOk.Text = z.Count(s => s.IsPresent && !s.BatteryLow).ToString();
         StatZigBad.Text = z.Count(s => !s.IsPresent || s.BatteryLow).ToString();

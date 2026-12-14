@@ -66,7 +66,7 @@ public partial class MainWindow
         _home = new HomeView { Go = SelectTab, Greeting = () => AppEnv.Profile.Length > 0 ? AppEnv.Profile : "FRITZ!Box" }; HomeHost.Content = _home;
     }
 
-    void UpdatePlan() { _plan?.Update(_netAll, _zigAll, _mapRoot); _power?.Update(_zigAll); UpdateHeat(); UpdateCameras(); UpdateHome(); _log?.Refresh(); }
+    void UpdatePlan() { _plan?.Update(_netAll, _zigAll, _mapRoot); _power?.Update(_zigAll); UpdateHeat(); UpdateCameras(); UpdateHome(); _log?.Refresh(); UpdateNavBadges(); }
 
     void UpdateHome() => _home?.Update(_wan, _netAll, _zigAll, AppSettingsStore.Current.Cameras, _cam?.Images ?? new(), c => _netAll.FirstOrDefault(d => d.Ip == c.Ip) is { } d ? d.IsOnline : (bool?)null);
 

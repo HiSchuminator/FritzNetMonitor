@@ -19,7 +19,7 @@ public partial class App : Application
             Shutdown(); return;
         }
         // Nur eine Instanz je Profil: eine zweite Instanz holt das vorhandene Fenster nach vorn und beendet sich
-        bool testRun = e.Args.Any(x => x is "--demo" or "--transfer-test" or "--selftest" or "--heat-write-test" or "--camera-test" or "--wizard-test" or "--backup-test" or "--wol-test" or "--rule-test" or "--update-test" or "--wizard");
+        bool testRun = e.Args.Any(x => x is "--plan-test" or "--demo" or "--transfer-test" or "--selftest" or "--heat-write-test" or "--camera-test" or "--wizard-test" or "--backup-test" or "--wol-test" or "--rule-test" or "--update-test" or "--wizard");
         if (!testRun)
         {
             int pi = Array.IndexOf(e.Args, "--profile");
@@ -70,6 +70,52 @@ public partial class App : Application
         if (e.Args.Contains("--backup-test") && AppEnv.Profile == "bktest")
         {
             System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "backup-test.txt"), BackupSelfTest());
+            Shutdown(); return;
+        }
+        if (e.Args.Contains("--plan-test") && AppEnv.Profile == "plantest")
+        {
+            var sb = new System.Text.StringBuilder(); var d = AppEnv.Dir;
+            try
+            {
+                var plan = System.IO.Path.Combine(d, "plan.json");
+                PlanStore.Reset(); PlanStore.F.Floors.Clear(); PlanStore.F.Floors.Add(new PlanFloor { Name = "EG", ImageFile = "eg.png", Pos = { ["k1"] = new PlanPos { X = .5, Y = .5 } } });
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(PlanStore.ImageDir, "eg.png"), new byte[] { 1, 2, 3 });
+                PlanStore.Save(); PlanStore.Save();
+                sb.AppendLine("Gespeichert: " + System.IO.File.Exists(plan));
+                System.IO.File.Delete(plan); PlanStore.Reset();
+                sb.AppendLine("Nach Löschen der Datei (fehlt) und Neuladen: " + PlanStore.F.Floors.Count + " Etage(n) (Wiederherstellung aus Tagessicherung), Datei wieder da: " + System.IO.File.Exists(plan));
+                PlanStore.F.Floors.Clear(); PlanStore.Save();
+                PlanStore.Reset(); sb.AppendLine("Leerer Plan überschreibt nicht: " + PlanStore.F.Floors.Count + " Etage(n) nach Neuladen");
+                PlanStore.Snapshot("vor-Loeschen"); sb.AppendLine("Sicherungen: " + string.Join(", ", PlanStore.Backups().Select(b => b.Name)));
+                PlanStore.F.Floors.Clear(); PlanStore.Save(true); PlanStore.Reset(); var afterDel = PlanStore.F.Floors.Count;
+                sb.AppendLine("Bewusstes Löschen (allowEmpty) greift sofort: Datei leer = " + (System.IO.File.ReadAllText(plan).Contains("\"Floors\": []")));
+                var bk = PlanStore.Backups().First(b => b.Name.Contains("vor-Loeschen")).Name; System.IO.File.Delete(System.IO.Path.Combine(PlanStore.ImageDir, "eg.png"));
+                sb.AppendLine("Zurückholen: " + PlanStore.Restore(bk) + "; Etagen " + PlanStore.F.Floors.Count + "; Bild wieder da: " + System.IO.File.Exists(System.IO.Path.Combine(PlanStore.ImageDir, "eg.png")));
+            }
+            catch (Exception ex) { sb.AppendLine("FEHLER " + ex); }
+            try
+            {
+                // GitHub-Paket: verschlüsseln, entschlüsseln, Prüfsumme, falsches Kennwort, bösartiges ZIP
+                var fp1 = PlanCloud.Fingerprint(d); var pack = PlanCloud.Pack(d, "Testkennwort-1");
+                var raw = System.Text.Encoding.Latin1.GetString(pack);
+                var outDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "plan-unpack-test"); if (System.IO.Directory.Exists(outDir)) System.IO.Directory.Delete(outDir, true);
+                int n = PlanCloud.Unpack(pack, "Testkennwort-1", outDir);
+                sb.AppendLine($"Paket: {pack.Length} Byte; Klartext 'EG' in Datei: {raw.Contains("\"EG\"")}; entpackt: {n} Dateien; plan.json da: {System.IO.File.Exists(System.IO.Path.Combine(outDir, "plan.json"))}; Bild da: {System.IO.File.Exists(System.IO.Path.Combine(outDir, "plans", "eg.png"))}");
+                try { PlanCloud.Unpack(pack, "falsch", outDir + "2"); sb.AppendLine("Falsches Kennwort: KEIN Fehler (schlecht)"); } catch (System.Security.Cryptography.CryptographicException) { sb.AppendLine("Falsches Kennwort abgelehnt: ja"); }
+                PlanStore.F.Floors.Add(new PlanFloor { Name = "OG" }); PlanStore.Save();
+                sb.AppendLine("Prüfsumme ändert sich nach Planänderung: " + (PlanCloud.Fingerprint(d) != fp1) + "; gleich ohne Änderung: " + (PlanCloud.Fingerprint(d) == PlanCloud.Fingerprint(d)));
+                // bösartiges Paket: Pfade nach außen
+                using var ms = new System.IO.MemoryStream();
+                using (var z = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
+                    foreach (var nm in new[] { "plan.json", "../evil.txt", "plans/../../evil2.txt", "plans/sub/x.png", "evil.exe" }) using (var w = new System.IO.StreamWriter(z.CreateEntry(nm).Open())) w.Write("x");
+                var evil = Transfer.Encrypt(ms.ToArray(), "pw123456", "{}"); var evDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "plan-evil-test"); if (System.IO.Directory.Exists(evDir)) System.IO.Directory.Delete(evDir, true);
+                int en = PlanCloud.Unpack(evil, "pw123456", evDir);
+                sb.AppendLine($"Bösartiges Paket: {en} Datei(en) entpackt (erwartet 1); evil.txt außerhalb: {System.IO.File.Exists(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "evil.txt"))}");
+                foreach (var x in new[] { outDir, outDir + "2", evDir }) try { System.IO.Directory.Delete(x, true); } catch { }
+            }
+            catch (Exception ex) { sb.AppendLine("FEHLER Paket " + ex); }
+            try { System.IO.Directory.Delete(d, true); } catch { }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "plan-test.txt"), sb.ToString());
             Shutdown(); return;
         }
         if (e.Args.Contains("--transfer-test") && AppEnv.Profile == "bktest")
