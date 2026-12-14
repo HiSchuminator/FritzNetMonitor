@@ -342,6 +342,11 @@ public static class RuleTests
         T("Umzugspaket: falsches Kennwort und veränderte Datei werden abgelehnt", wrongRejected && tamperRejected);
         T("Umzugspaket: Rechnername ist vor dem Entschlüsseln lesbar", Transfer.ReadMeta(pack)?.Machine == "TEST-PC" && Transfer.ReadMeta(new byte[] { 1, 2, 3 }) == null);
         T("Umzugspaket: Dateiname enthält den Rechnernamen", Transfer.FileName().Contains(Environment.MachineName.Replace(" ", "")) && Transfer.FileName().EndsWith(".fnmx"));
+        var (tk, tiv) = TapoApi.DeriveKeys("ABCD1234", TapoApi.Sha256Up("pw"), "NONCE");
+        var tenc = TapoApi.AesEnc(System.Text.Encoding.UTF8.GetBytes("{\"a\":1}"), tk, tiv);
+        T("Tapo: Sitzungsschlüssel 16 Byte, AES-Hin-und-zurück ergibt den Originaltext", tk.Length == 16 && tiv.Length == 16 && System.Text.Encoding.UTF8.GetString(TapoApi.AesDec(tenc, tk, tiv)) == "{\"a\":1}" && !tk.SequenceEqual(tiv));
+        T("Tapo: Hashes sind 64 bzw. 32 Zeichen groß geschrieben; Nonce hat 8 Zeichen", TapoApi.Sha256Up("x").Length == 64 && TapoApi.Md5Up("x").Length == 32 && TapoApi.Md5Up("x") == TapoApi.Md5Up("x").ToUpperInvariant() && TapoApi.NewNonce().Length == 8);
+        T("Tapo: Privacy-Mode-Nachricht", TapoApi.PrivacyBody(false).Contains("\"enabled\":\"off\"") && TapoApi.PrivacyBody(true).Contains("setLensMaskConfig") && TapoApi.PrivacyBody(true).Contains("\"enabled\":\"on\""));
         T("Kamera-Erkennung nach Namen", Onvif.LooksLikeCamera(new NetDevice { Name = "Tapo_C200_1A2B" }) && Onvif.LooksLikeCamera(new NetDevice { Alias = "Kamera Garten" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Wohnzimmer-TV" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Camping-Laptop" }));
 
         // ---------- WLAN-Optimierung

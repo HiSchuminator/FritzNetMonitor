@@ -25,13 +25,23 @@ public class MainActivity : Activity
     protected override void OnCreate(Bundle? b)
     {
         base.OnCreate(b);
+        // Fehlerprotokoll: unbehandelte Fehler landen in einer Datei und werden beim nächsten Start angezeigt (zum Weitergeben)
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => SaveCrash(e.ExceptionObject as Exception);
+        TaskScheduler.UnobservedTaskException += (_, e) => { SaveCrash(e.Exception); e.SetObserved(); };
+        global::Android.Runtime.AndroidEnvironment.UnhandledExceptionRaiser += (_, e) => { SaveCrash(e.Exception); e.Handled = true; };
         // Digest-Anmeldung (TR-064): verwalteter Handler statt Android-Handler
         FritzClient.HandlerFactory = c => new SocketsHttpHandler { Credentials = c };
         Window!.SetStatusBarColor(Bg); Window.DecorView.SystemUiVisibility = (StatusBarVisibility)SystemUiFlags.LightStatusBar;
         Build();
         if (Watch.Enabled(this)) Watch.Schedule(this, true);
+        var crash = ReadCrash();
+        if (crash != null) { new AlertDialog.Builder(this)!.SetTitle("Letzter Fehler")!.SetMessage(crash)!.SetPositiveButton("OK", (_, _) => { })!.Show(); }
         if (SecureStore.Get(this, "pw").Length == 0) ShowLogin(); else Connect();
     }
+
+    string CrashFile => System.IO.Path.Combine(FilesDir!.AbsolutePath, "crash.txt");
+    void SaveCrash(Exception? ex) { try { if (ex != null) System.IO.File.WriteAllText(CrashFile, $"{DateTime.Now:dd.MM. HH:mm:ss} v0.3.1\n{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); } catch { } }
+    string? ReadCrash() { try { if (!System.IO.File.Exists(CrashFile)) return null; var t = System.IO.File.ReadAllText(CrashFile); System.IO.File.Delete(CrashFile); return t.Length > 1500 ? t[..1500] : t; } catch { return null; } }
 
     protected override void OnResume() { base.OnResume(); if (_client != null && (DateTime.Now - _loaded).TotalSeconds > 60) _ = LoadAsync(); }
 
@@ -146,7 +156,8 @@ public class MainActivity : Activity
         for (int i = 0; i < _nav.ChildCount; i++) { var t = (TextView)_nav.GetChildAt(i)!; bool on = (string?)t.Tag == _page; t.SetTextColor(on ? Accent : Muted); t.SetTypeface(on ? Typeface.DefaultBold : Typeface.Default, on ? TypefaceStyle.Bold : TypefaceStyle.Normal); var pill = new GradientDrawable(); pill.SetCornerRadius(Dp(20)); pill.SetColor(on ? AccentBg : Color.Transparent); t.Background = pill; }
         _content.RemoveAllViews();
         if (_client == null) { var c = NewCard(); c.AddView(Tv("Noch nicht verbunden. Tippen Sie auf ⚙, um die FRITZ!Box einzutragen.", 14, Ink, false)); return; }
-        switch (_page) { case "devices": Devices(); break; case "heat": Heat(); break; case "plugs": Plugs(); break; case "history": HistoryPage(); break; default: Home(); break; }
+        try { switch (_page) { case "devices": Devices(); break; case "heat": Heat(); break; case "plugs": Plugs(); break; case "history": HistoryPage(); break; default: Home(); break; } }
+        catch (Exception ex) { SaveCrash(ex); var c = NewCard(); c.AddView(Tv("Diese Seite konnte nicht angezeigt werden:\n" + ex.GetType().Name + ": " + ex.Message, 13, Bad, false)); }
     }
 
     static string Rate(long? bps) => bps == null ? "–" : bps >= 1_000_000 ? $"{bps / 1_000_000.0:0.#} Mbit/s" : $"{bps / 1000.0:0} kbit/s";

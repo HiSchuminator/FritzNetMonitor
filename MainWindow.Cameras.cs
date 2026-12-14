@@ -22,12 +22,15 @@ public partial class MainWindow
         _cam.DiscoverRequested = DiscoverCameras; _cam.AddManualRequested = AddCameraManual;
         _cam.SnapshotRequested = c => _ = SnapshotAsync(c, true); _cam.CredsRequested = c => EditCamCreds(c, true);
         _cam.PtzRequested = (c, p, t) => _ = PtzAsync(c, p, t); _cam.PtzHomeRequested = c => _ = PtzAsync(c, 0, 0);
+        _cam.PrivacyRequested = (c, on) => _ = PrivacyAsync(c, on);
         _cam.RemoveRequested = RemoveCamera; _cam.CopyRequested = CopyStreamUrl;
         _cam.AddSuspect = d => AddCamera(new CamEntry { Id = d.Ip, Ip = d.Ip, Name = d.DisplayName, Service = $"http://{d.Ip}:2020/onvif/device_service", Room = d.Room }, true);
         _cam.AutoChanged = on => { if (on) _camTimer?.Start(); else _camTimer?.Stop(); };
         _camTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         _camTimer.Tick += (_, _) => { if (Tabs.SelectedItem == CamTab) foreach (var c in AppSettingsStore.Current.Cameras.ToList()) _ = SnapshotAsync(c, false); };
         CamHost.Content = _cam; UpdateCameras();
+        // Beim Programmstart von jeder eingerichteten Kamera ein aktuelles Standbild holen (die Kameras antworten direkt, ohne FRITZ!Box-Anmeldung)
+        if (!AppEnv.Demo) _ = Dispatcher.InvokeAsync(async () => { await Task.Delay(1500); foreach (var c in AppSettingsStore.Current.Cameras.ToList()) _ = SnapshotAsync(c, false); });
     }
 
     void UpdateCameras()
@@ -137,6 +140,25 @@ public partial class MainWindow
         return i;
     }
 
+    /// <summary>Privacy Mode (Objektiv abgedeckt) der Kamera ein- oder ausschalten (Tapo-eigene lokale Schnittstelle, Kamerakonto).</summary>
+    async Task PrivacyAsync(CamEntry c, bool on)
+    {
+        if (_cam == null) return;
+        if (AppEnv.Demo) { _cam.Status[c.Id] = "Demo: Der Privacy Mode würde jetzt " + (on ? "eingeschaltet." : "ausgeschaltet."); UpdateCameras(); return; }
+        try
+        {
+            var pw = SecretStore.Read(c.PwTarget) ?? "";
+            if (c.User.Length == 0 || pw.Length == 0) { _cam.Status[c.Id] = "Zugangsdaten fehlen – „Bearbeiten …“ wählen."; UpdateCameras(); return; }
+            _cam.Status[c.Id] = "Schalte Privacy Mode " + (on ? "ein" : "aus") + " …"; UpdateCameras();
+            await TapoApi.SetPrivacyAsync(c.Ip, c.User, pw, on);
+            var now = await TapoApi.GetPrivacyAsync(c.Ip, c.User, pw);
+            _cam.Status[c.Id] = "Privacy Mode ist jetzt " + (now == true ? "AN (Objektiv abgedeckt)" : now == false ? "AUS" : on ? "eingeschaltet" : "ausgeschaltet") + " – " + DateTime.Now.ToString("HH:mm:ss");
+            UpdateCameras();
+            if (now != true) { await Task.Delay(1200); await SnapshotAsync(c, false); }
+        }
+        catch (Exception ex) { _cam.Status[c.Id] = "Privacy Mode nicht umschaltbar: " + ex.Message; UpdateCameras(); }
+    }
+
     async Task PtzAsync(CamEntry c, double pan, double tilt)
     {
         if (_cam == null) return;
@@ -179,7 +201,7 @@ public partial class MainWindow
             bmp.Freeze(); _cam.Images[c.Id] = bmp; _cam.Status[c.Id] = $"Standbild vom {DateTime.Now:dd.MM.yyyy HH:mm:ss} (über {how})";
         }
         catch (Exception ex) { _cam.Status[c.Id] = "Fehler: " + ex.Message; _camInfo.Remove(c.Id); }
-        finally { _camBusy.Remove(c.Id); UpdateCameras(); }
+        finally { _camBusy.Remove(c.Id); UpdateCameras(); UpdateHome(); }
     }
 }
 

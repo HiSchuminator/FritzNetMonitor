@@ -17,7 +17,7 @@ public class CamView : ScrollViewer
     public Dictionary<string, BitmapSource> Images = new();
     public Dictionary<string, string> Status = new();
     public Action? DiscoverRequested, AddManualRequested;
-    public Action<CamEntry, double, double>? PtzRequested; public Action<CamEntry>? PtzHomeRequested;
+    public Action<CamEntry, double, double>? PtzRequested; public Action<CamEntry>? PtzHomeRequested; public Action<CamEntry, bool>? PrivacyRequested;
     public Action<CamEntry>? SnapshotRequested, CredsRequested, RemoveRequested, CopyRequested;
     public Action<NetDevice>? AddSuspect;
     public Action<bool>? AutoChanged; public bool Auto;
@@ -60,6 +60,8 @@ public class CamView : ScrollViewer
             sp.Children.Add(PtzPad(c));
             var r = new StackPanel { Orientation = Orientation.Horizontal };
             r.Children.Add(Btn("Standbild laden", () => SnapshotRequested?.Invoke(c)));
+            r.Children.Add(Btn("Privacy Mode ausschalten", () => PrivacyRequested?.Invoke(c, false)));
+            r.Children.Add(Btn("Privacy Mode einschalten", () => PrivacyRequested?.Invoke(c, true)));
             r.Children.Add(Btn("Bearbeiten …", () => CredsRequested?.Invoke(c)));
             r.Children.Add(Btn("Stream-Adresse kopieren", () => CopyRequested?.Invoke(c)));
             r.Children.Add(Btn("Entfernen …", () => RemoveRequested?.Invoke(c)));

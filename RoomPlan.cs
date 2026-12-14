@@ -207,9 +207,19 @@ public class PlanView : Grid
         _area.MouseLeftButtonUp += (_, _) => { if (_panning) { _panning = false; _area.ReleaseMouseCapture(); } };
     }
 
+    readonly List<FrameworkElement> _keep = new();
+    /// <summary>Hält ein Element beim Zoomen des Plans gleich groß; es bleibt um den Ankerpunkt (0..1) herum an seiner Stelle.</summary>
+    void Keep(FrameworkElement el, double ax, double ay)
+    {
+        el.RenderTransformOrigin = new Point(ax, ay);
+        el.RenderTransform = new ScaleTransform(1 / _zoom, 1 / _zoom);
+        _keep.Add(el);
+    }
+
     void ApplyView()
     {
         _scaleT.ScaleX = _scaleT.ScaleY = _zoom;
+        foreach (var k in _keep) if (k.RenderTransform is ScaleTransform st) st.ScaleX = st.ScaleY = 1 / _zoom;   // Symbole und Beschriftungen bleiben beim Zoomen gleich groß
         // Plan nie ganz aus dem Bild schieben
         double mx = (_zoom - 1) * _w / 2 + 40, my = (_zoom - 1) * _h / 2 + 40;
         _tx = Math.Clamp(_tx, -mx, mx); _ty = Math.Clamp(_ty, -my, my);
@@ -372,7 +382,7 @@ public class PlanView : Grid
     public void Redraw()
     {
         var f = Floor;
-        _lines.Children.Clear(); _top.Children.Clear(); _marks.Clear(); _markers.Children.Clear(); _heat.Source = null;
+        _lines.Children.Clear(); _top.Children.Clear(); _marks.Clear(); _markers.Children.Clear(); _heat.Source = null; _keep.Clear();
         if (f == null || _bmp == null || _w < 20) return;
 
         DrawHeat(f);
@@ -394,7 +404,7 @@ public class PlanView : Grid
             g.Width = 130; g.Height = 56; g.HorizontalAlignment = HorizontalAlignment.Left; g.VerticalAlignment = VerticalAlignment.Top;
             if (g.Children[0] is FrameworkElement circle) { circle.HorizontalAlignment = HorizontalAlignment.Center; circle.VerticalAlignment = VerticalAlignment.Top; }
             ic.VerticalAlignment = VerticalAlignment.Top; ic.Margin = new Thickness(0, 4, 0, 0);
-            Place(g, pos);
+            Place(g, pos); Keep(g, 0.5, 0.375);
             Wire(g, key);
             _markers.Children.Add(g); _marks[key] = g;
         }
@@ -404,7 +414,7 @@ public class PlanView : Grid
             var pt = p;
             var dot = new Ellipse { Width = 11, Height = 11, Fill = Brushes.White, Stroke = B("#111827"), StrokeThickness = 1.4, Cursor = Cursors.Hand };
             dot.ToolTip = $"{p.Sig} % {p.Info}" + (p.T > DateTime.MinValue ? $"\n{p.T:dd.MM.yyyy HH:mm}" : "") + (p.Note.Length > 0 ? "\n" + p.Note : "") + "\n(ziehen = verschieben, Rechtsklick = Optionen)";
-            Canvas.SetLeft(dot, p.X * _w - 5.5); Canvas.SetTop(dot, p.Y * _h - 5.5); _top.Children.Add(dot);
+            Canvas.SetLeft(dot, p.X * _w - 5.5); Canvas.SetTop(dot, p.Y * _h - 5.5); _top.Children.Add(dot); Keep(dot, 0.5, 0.5);
             bool down = false, moved = false;
             dot.MouseLeftButtonDown += (_, e) => { if (_mode != Mode.Move) return; down = true; moved = false; dot.CaptureMouse(); e.Handled = true; };
             dot.MouseMove += (_, e) =>
@@ -424,19 +434,19 @@ public class PlanView : Grid
         if (_tip is Point tp)
         {
             var star = new TextBlock { Text = "📍", FontSize = 26, ToolTip = "Vorschlag für den Standort eines Repeaters", IsHitTestVisible = false };
-            Canvas.SetLeft(star, tp.X * _w - 14); Canvas.SetTop(star, tp.Y * _h - 28); _top.Children.Add(star);
+            Canvas.SetLeft(star, tp.X * _w - 14); Canvas.SetTop(star, tp.Y * _h - 28); _top.Children.Add(star); Keep(star, 0.5, 1);
             var lbl = new TextBlock { Text = "Repeater-Tipp", FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = B("#7C3AED"), Background = new SolidColorBrush(Color.FromArgb(220, 255, 255, 255)), IsHitTestVisible = false };
-            Canvas.SetLeft(lbl, tp.X * _w - 28); Canvas.SetTop(lbl, tp.Y * _h + 2); _top.Children.Add(lbl);
+            Canvas.SetLeft(lbl, tp.X * _w - 28); Canvas.SetTop(lbl, tp.Y * _h + 2); _top.Children.Add(lbl); Keep(lbl, 0.5, 0);
         }
         foreach (var sp in _scalePts)
         {
             var dot = new Ellipse { Width = 10, Height = 10, Fill = B("#DC2626") };
-            Canvas.SetLeft(dot, sp.X * _w - 5); Canvas.SetTop(dot, sp.Y * _h - 5); _top.Children.Add(dot);
+            Canvas.SetLeft(dot, sp.X * _w - 5); Canvas.SetTop(dot, sp.Y * _h - 5); _top.Children.Add(dot); Keep(dot, 0.5, 0.5);
         }
         if (f.MetersWide is double mw && _cNames.IsChecked == true)
         {
             var sb = new TextBlock { Text = $"Maßstab: Planbreite ≈ {mw:0.#} m", FontSize = 10.5, Foreground = Brushes.Gray, Background = new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)) };
-            Canvas.SetLeft(sb, 6); Canvas.SetTop(sb, _h - 20); _top.Children.Add(sb);
+            Canvas.SetLeft(sb, 6); Canvas.SetTop(sb, _h - 20); _top.Children.Add(sb); Keep(sb, 0, 1);
         }
     }
 
