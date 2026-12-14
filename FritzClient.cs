@@ -13,7 +13,9 @@ public class FritzClient : IDisposable
     readonly HttpClient _http;      // SID / AHA
     readonly HttpClient _tr064;     // Digest-Auth
     string _sid = "";
-    static readonly CultureInfo De = CultureInfo.GetCultureInfo("de-DE");
+    static readonly IFormatProvider De = MakeDe();
+    // Auf Android läuft die App ohne Kulturdaten (InvariantGlobalization): GetCultureInfo würde dort beim Start abstürzen. Daher bei Bedarf ein deutsches Zahlenformat von Hand.
+    static IFormatProvider MakeDe() { try { return CultureInfo.GetCultureInfo("de-DE"); } catch { return new NumberFormatInfo { NumberDecimalSeparator = ",", NumberGroupSeparator = "." }; } }
 
     /// <summary>Plattformen (Android) können hier einen eigenen Handler für die Digest-Anmeldung liefern.</summary>
     public static Func<NetworkCredential, HttpMessageHandler>? HandlerFactory { get; set; }

@@ -56,7 +56,7 @@ public class MainActivity : Activity
     }
 
     string CrashFile => System.IO.Path.Combine(FilesDir!.AbsolutePath, "crash.txt");
-    void SaveCrash(Exception? ex) { try { if (ex != null) System.IO.File.WriteAllText(CrashFile, $"{DateTime.Now:dd.MM. HH:mm:ss} v0.3.2\n{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); } catch { } }
+    void SaveCrash(Exception? ex) { try { if (ex != null) System.IO.File.WriteAllText(CrashFile, $"{DateTime.Now:dd.MM. HH:mm:ss} v0.3.3\n{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); } catch { } }
     string? ReadCrash() { try { if (!System.IO.File.Exists(CrashFile)) return null; var t = System.IO.File.ReadAllText(CrashFile); System.IO.File.Delete(CrashFile); return t.Length > 1500 ? t[..1500] : t; } catch { return null; } }
 
     protected override void OnResume() { base.OnResume(); if (_client != null && (DateTime.Now - _loaded).TotalSeconds > 60) _ = LoadAsync(); }
