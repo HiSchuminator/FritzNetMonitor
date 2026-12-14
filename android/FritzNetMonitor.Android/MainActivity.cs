@@ -9,6 +9,19 @@ using Android.Widget;
 
 namespace FritzNetMonitor.Droid;
 
+/// <summary>Spur der letzten Schritte: wird bei jedem Schritt sofort in eine Datei geschrieben, damit nach einem harten Absturz erkennbar ist, wo er passierte.</summary>
+public static class Crumb
+{
+    static string? _path;
+    public static string? Init(Context c)
+    {
+        _path = System.IO.Path.Combine(c.FilesDir!.AbsolutePath, "spur.txt"); string? prev = null;
+        try { if (System.IO.File.Exists(_path)) { var t = System.IO.File.ReadAllText(_path); if (!t.Contains("STABLE")) prev = t.Length > 1200 ? t[^1200..] : t; System.IO.File.Delete(_path); } } catch { }
+        return prev;
+    }
+    public static void Mark(string s) { try { if (_path != null) System.IO.File.AppendAllText(_path, DateTime.Now.ToString("HH:mm:ss.fff") + " " + s + "\n"); } catch { } }
+}
+
 [Activity(Label = "FritzNetMonitor", MainLauncher = true, Exported = true, ConfigurationChanges = global::Android.Content.PM.ConfigChanges.Orientation | global::Android.Content.PM.ConfigChanges.ScreenSize)]
 public class MainActivity : Activity
 {
@@ -25,6 +38,8 @@ public class MainActivity : Activity
     protected override void OnCreate(Bundle? b)
     {
         base.OnCreate(b);
+        var prevTrace = Crumb.Init(this); Crumb.Mark("OnCreate");
+        new Handler(Looper.MainLooper!).PostDelayed(() => Crumb.Mark("STABLE"), 7000);
         // Fehlerprotokoll: unbehandelte Fehler landen in einer Datei und werden beim nächsten Start angezeigt (zum Weitergeben)
         AppDomain.CurrentDomain.UnhandledException += (_, e) => SaveCrash(e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) => { SaveCrash(e.Exception); e.SetObserved(); };
@@ -32,15 +47,16 @@ public class MainActivity : Activity
         // Digest-Anmeldung (TR-064): verwalteter Handler statt Android-Handler
         FritzClient.HandlerFactory = c => new SocketsHttpHandler { Credentials = c };
         Window!.SetStatusBarColor(Bg); Window.DecorView.SystemUiVisibility = (StatusBarVisibility)SystemUiFlags.LightStatusBar;
-        Build();
+        Build(); Crumb.Mark("Build fertig");
         if (Watch.Enabled(this)) Watch.Schedule(this, true);
         var crash = ReadCrash();
+        if (prevTrace != null) crash = (crash ?? "") + "\n\nLetzte Schritte vor dem Ende:\n" + prevTrace;
         if (crash != null) { new AlertDialog.Builder(this)!.SetTitle("Letzter Fehler")!.SetMessage(crash)!.SetPositiveButton("OK", (_, _) => { })!.Show(); }
         if (SecureStore.Get(this, "pw").Length == 0) ShowLogin(); else Connect();
     }
 
     string CrashFile => System.IO.Path.Combine(FilesDir!.AbsolutePath, "crash.txt");
-    void SaveCrash(Exception? ex) { try { if (ex != null) System.IO.File.WriteAllText(CrashFile, $"{DateTime.Now:dd.MM. HH:mm:ss} v0.3.1\n{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); } catch { } }
+    void SaveCrash(Exception? ex) { try { if (ex != null) System.IO.File.WriteAllText(CrashFile, $"{DateTime.Now:dd.MM. HH:mm:ss} v0.3.2\n{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}"); } catch { } }
     string? ReadCrash() { try { if (!System.IO.File.Exists(CrashFile)) return null; var t = System.IO.File.ReadAllText(CrashFile); System.IO.File.Delete(CrashFile); return t.Length > 1500 ? t[..1500] : t; } catch { return null; } }
 
     protected override void OnResume() { base.OnResume(); if (_client != null && (DateTime.Now - _loaded).TotalSeconds > 60) _ = LoadAsync(); }
@@ -130,14 +146,14 @@ public class MainActivity : Activity
     async Task LoadAsync()
     {
         if (_client == null || _busy) return;
-        _busy = true; _status.Text = "Lade …";
+        Crumb.Mark("Laden beginnt"); _busy = true; _status.Text = "Lade …";
         try
         {
             _net = await _client.GetNetworkDevicesAsync();
             try { _smart = await _client.GetSmartDevicesAsync(); } catch (Exception ex) { _smart = new(); AppEnv.Log("Smart Home: " + ex.Message); }
             try { _wan = await _client.GetWanAsync(); } catch (Exception ex) { _wan = null; AppEnv.Log("WAN: " + ex.Message); }
             try { Hist.Record(this, _net, _smart, _wan); } catch (Exception ex) { AppEnv.Log("Verlauf: " + ex.Message); }
-            _loaded = DateTime.Now; _status.Text = "Stand: " + _loaded.ToString("HH:mm:ss");
+            Crumb.Mark("Daten geladen"); _loaded = DateTime.Now; _status.Text = "Stand: " + _loaded.ToString("HH:mm:ss");
         }
         catch (Exception ex) { _status.Text = "Keine Verbindung: " + ex.Message; }
         finally { _busy = false; }
@@ -154,7 +170,7 @@ public class MainActivity : Activity
     void Render()
     {
         for (int i = 0; i < _nav.ChildCount; i++) { var t = (TextView)_nav.GetChildAt(i)!; bool on = (string?)t.Tag == _page; t.SetTextColor(on ? Accent : Muted); t.SetTypeface(on ? Typeface.DefaultBold : Typeface.Default, on ? TypefaceStyle.Bold : TypefaceStyle.Normal); var pill = new GradientDrawable(); pill.SetCornerRadius(Dp(20)); pill.SetColor(on ? AccentBg : Color.Transparent); t.Background = pill; }
-        _content.RemoveAllViews();
+        Crumb.Mark("Render " + _page); _content.RemoveAllViews();
         if (_client == null) { var c = NewCard(); c.AddView(Tv("Noch nicht verbunden. Tippen Sie auf ⚙, um die FRITZ!Box einzutragen.", 14, Ink, false)); return; }
         try { switch (_page) { case "devices": Devices(); break; case "heat": Heat(); break; case "plugs": Plugs(); break; case "history": HistoryPage(); break; default: Home(); break; } }
         catch (Exception ex) { SaveCrash(ex); var c = NewCard(); c.AddView(Tv("Diese Seite konnte nicht angezeigt werden:\n" + ex.GetType().Name + ": " + ex.Message, 13, Bad, false)); }
@@ -185,7 +201,7 @@ public class MainActivity : Activity
 
     void Home()
     {
-        var pts = Hist.Load(this, TimeSpan.FromHours(24));
+        Crumb.Mark("Home: Verlauf lesen"); var pts = Hist.Load(this, TimeSpan.FromHours(24)); Crumb.Mark("Home: Verlauf gelesen " + pts.Count);
         List<double>? Spark(Func<Pt, double?> f) { var l = pts.Select(f).Where(x => x.HasValue).Select(x => x!.Value).ToList(); if (l.Count > 60) { int st = (int)Math.Ceiling(l.Count / 60.0); l = l.Where((_, i) => i % st == 0).ToList(); } return l; }
         bool inet = _wan?.Connected == true; var th = _smart.Where(d => d.HasThermostat && d.IsPresent).ToList();
         int bad = _smart.Count(d => !d.IsPresent || d.BatteryLow), on = _net.Count(d => d.IsOnline);
@@ -196,21 +212,23 @@ public class MainActivity : Activity
         _content.AddView(pill, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { BottomMargin = Dp(6) });
 
         var l1 = new List<string>(); if (_wan?.UptimeSec is long u) l1.Add($"seit {TimeSpan.FromSeconds(u).TotalHours:0.#} h");
+        Crumb.Mark("Home: Kopf fertig");
         var t1 = Tile("Internet", _wan == null ? "–" : inet ? "Online" : "Getrennt", l1.Count > 0 ? string.Join(" · ", l1) : (_wan?.ExternalIp ?? ""), inet ? Good : Bad, Spark(p => p.Down == null ? null : p.Down * 8 / 1_000_000.0));
         var t2 = Tile("Geräte online", on.ToString(), "von " + _net.Count, Accent, Spark(p => p.Online));
-        TileRow(t1, t2);
+        Crumb.Mark("Home: Kachel 1+2 gebaut"); TileRow(t1, t2); Crumb.Mark("Home: Kachelreihe 1 eingefügt");
         var t3 = Tile("Tempo", _wan?.RateDown != null ? Rate(_wan.RateDown * 8) : "–", _wan?.RateUp != null ? "↑ " + Rate(_wan.RateUp * 8) : "", Accent, null);
         var t4 = Tile("Smart Home", _smart.Count(d => d.IsPresent).ToString(), bad == 0 ? "keine Probleme" : bad + " mit Problem", bad == 0 ? Good : Warn, null);
-        TileRow(t3, t4);
+        TileRow(t3, t4); Crumb.Mark("Home: Kachelreihe 2 eingefügt");
 
         if (th.Count > 0)
         {
             var h = NewCard(); h.AddView(Tv("Heizung", 15, Ink, true));
             var ist = th.Where(d => d.TIst.HasValue).Select(d => d.TIst!.Value).ToList(); var soll = th.Where(d => d.TSoll.HasValue && d.TSoll < 100).Select(d => d.TSoll!.Value).ToList();
             var ring = new RingView(this); ring.Set(ist.Count > 0 ? ist.Average() : null, soll.Count > 0 ? soll.Average() : null, Ink, Muted, Hot, Line);
-            h.AddView(ring, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(190)));
+            Crumb.Mark("Home: Ring"); h.AddView(ring, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(190)));
             h.AddView(Tv(th.Count == 1 ? th[0].DisplayName : th.Count + " Heizkörperregler (Durchschnitt)", 12, Muted, false));
         }
+        Crumb.Mark("Home: fertig");
         var off = _net.Where(d => !d.IsOnline).ToList();
         if (off.Count > 0) { var n = NewCard(); n.AddView(Tv("Offline", 13, Muted, false)); n.AddView(Tv(string.Join(", ", off.Take(6).Select(d => d.DisplayName)) + (off.Count > 6 ? " …" : ""), 14, Ink, false)); }
     }

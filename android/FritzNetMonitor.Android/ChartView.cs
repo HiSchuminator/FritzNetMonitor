@@ -52,12 +52,13 @@ public class ChartView : View
 /// <summary>Kleine Verlaufskurve ohne Achsen (für Kacheln) mit getönter Fläche.</summary>
 public class SparkView : View
 {
-    List<double> _v = new(); Color _c;
+    List<double> _v = new(); Color _c; static bool _once;
     public SparkView(Context c) : base(c) { }
     public void Set(List<double> v, Color c) { _v = v; _c = c; Invalidate(); }
     protected override void OnDraw(Canvas? cv)
     {
         base.OnDraw(cv); if (cv == null || _v.Count < 2) return;
+        if (!_once) { _once = true; Crumb.Mark("zeichne Kurve"); }
         float d = Resources!.DisplayMetrics!.Density; double min = _v.Min(), max = _v.Max(); if (max - min < 1e-9) { min -= 1; max += 1; }
         float W = Width, H = Height, pad = 3 * d;
         float X(int i) => W * i / (_v.Count - 1); float Y(double y) => H - pad - (H - 2 * pad) * (float)((y - min) / (max - min));
@@ -73,12 +74,13 @@ public class SparkView : View
 /// <summary>Thermostat-Ring: Ist-Temperatur als Bogen und in der Mitte, Soll als Markierung.</summary>
 public class RingView : View
 {
-    double? _ist, _soll; Color _ink, _muted, _arc, _track;
+    static bool _once; double? _ist, _soll; Color _ink, _muted, _arc, _track;
     public RingView(Context c) : base(c) { }
     public void Set(double? ist, double? soll, Color ink, Color muted, Color arc, Color track) { _ist = ist; _soll = soll; _ink = ink; _muted = muted; _arc = arc; _track = track; Invalidate(); }
     protected override void OnDraw(Canvas? cv)
     {
         base.OnDraw(cv); if (cv == null) return;
+        if (!_once) { _once = true; Crumb.Mark("zeichne Ring"); }
         float d = Resources!.DisplayMetrics!.Density; float size = Math.Min(Width, Height) - 16 * d, cx = Width / 2f, cy = Height / 2f, r = size / 2f - 8 * d;
         var rect = new RectF(cx - r, cy - r, cx + r, cy + r);
         double Frac(double v) => Math.Max(0, Math.Min(1, (v - 8) / 20.0));
