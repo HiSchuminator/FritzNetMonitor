@@ -179,7 +179,7 @@ public partial class MainWindow
     async Task Safe(Func<Task> act)
     {
         try { await act(); }
-        catch (Exception ex) { MessageBox.Show(this, "Aktion fehlgeschlagen: " + ex.Message, "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) { AppEnv.Log("Aktion fehlgeschlagen: " + ex.GetType().Name + ": " + ex.Message + " | " + (ex.StackTrace ?? "").Replace("\r", " ").Replace("\n", " ")); MessageBox.Show(this, "Aktion fehlgeschlagen: " + ex.Message, "Fehler", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 
     void BuildActions(DetailInfo info)

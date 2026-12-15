@@ -119,6 +119,7 @@ public class PowerView : ScrollViewer
         var head = new DockPanel { Margin = new Thickness(2, 0, 0, 10) };
         var pr = new StackPanel { Orientation = Orientation.Horizontal };
         pr.Children.Add(new TextBlock { Text = "Strompreis (€/kWh): ", VerticalAlignment = VerticalAlignment.Center, Foreground = Muted });
+        (_price.Parent as System.Windows.Controls.Panel)?.Children.Remove(_price);   // sonst: „bereits logisches Kind eines anderen Elements“ beim zweiten Aufbau
         pr.Children.Add(_price);
         DockPanel.SetDock(pr, Dock.Right); head.Children.Add(pr);
         head.Children.Add(new TextBlock { Text = "Stromverbrauch der Steckdosen", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
