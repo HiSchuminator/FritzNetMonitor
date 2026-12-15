@@ -12,7 +12,7 @@ public partial class MainWindow
 {
     readonly HashSet<string> _camDown = new();
     readonly Dictionary<string, int> _camFails = new();
-    DispatcherTimer? _camHealthTimer; LogWindow? _logWin;
+    DispatcherTimer? _camHealthTimer;
 
     static string NormMac(string? m) => new string((m ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
 
@@ -114,12 +114,6 @@ public partial class MainWindow
         Sync(); t.Start(); w.Show();
     }
 
-    void Log_Click(object sender, RoutedEventArgs e)
-    {
-        if (_logWin != null) { _logWin.Activate(); return; }
-        _logWin = new LogWindow(this, DiagnoseAsync); _logWin.Closed += (_, _) => _logWin = null; _logWin.Show();
-    }
-
     /// <summary>Prüft FRITZ!Box, Internet, Smart Home und alle Kameras und nennt bei Problemen die wahrscheinliche Ursache.</summary>
     async Task<string> DiagnoseAsync()
     {
@@ -147,6 +141,20 @@ public partial class MainWindow
                 else { if (off.Count > 0) No($"Smart Home: {off.Count} Gerät(e) nicht erreichbar: {string.Join(", ", off.Take(4).Select(x => x.DisplayName))}", "Batterie, Funkreichweite oder Strom prüfen."); if (low.Count > 0) No($"Smart Home: Batterie schwach bei {string.Join(", ", low.Take(4).Select(x => x.DisplayName))}", "Batterie wechseln."); }
             }
             catch (Exception ex) { No("Smart Home nicht abrufbar: " + ex.Message); }
+        }
+
+        // Was braucht Internet, was nicht
+        {
+            var st = AppSettingsStore.Current; bool net = AppEnv.InternetUp;
+            sb.AppendLine(); sb.AppendLine("Internet und Heimnetz:");
+            sb.AppendLine(net ? "  Internet ist da: alle Funktionen sind nutzbar." : $"  Kein Internet (seit {AppEnv.InternetDownSince:HH:mm}). Alles im Heimnetz funktioniert weiter: Box, Smart Home, Kameras, Heizung, Strom, Protokoll, diese Prüfung.");
+            if (!net) sb.AppendLine("  Pausiert bis das Internet zurück ist: Update-Suche, Geschwindigkeitstest, GitHub-Sicherung, Herstellernamen der Geräte.");
+            if (st.PhoneAlerts) sb.AppendLine(PhoneAlert.IsLanServer(st.NtfyServer) ? "  Handy-Warnungen: ntfy-Server im Heimnetz – funktionieren auch ohne Internet." : net ? "  Handy-Warnungen: laufen über das Internet; bei einem Ausfall werden sie gesammelt und danach nachgesendet. Ein ntfy-Server im Heimnetz würde auch dann sofort senden." : "  Handy-Warnungen: werden gesammelt und nach der Rückkehr des Internets nachgesendet.");
+            if (st.OllamaModel.Length > 0)
+            {
+                try { using var cts = new CancellationTokenSource(3000); var ms = await Ollama.ModelsAsync(); if (ms.Any(m => m.Name == st.OllamaModel)) Ok($"Lokale KI bereit ({st.OllamaModel}) – arbeitet ohne Internet."); else No($"Das KI-Modell „{st.OllamaModel}“ ist in Ollama nicht installiert.", "Unter „Analyse → KI-Auswertung“ ein vorhandenes Modell wählen."); }
+                catch { No("Die lokale KI (Ollama) ist nicht erreichbar.", "Ollama starten (" + Ollama.BaseUrl + "). Ein einmal geladenes Modell braucht kein Internet."); }
+            }
         }
 
         var cams = AppSettingsStore.Current.Cameras.ToList();
@@ -210,6 +218,23 @@ public partial class MainWindow
             }
             if (round == 2 && _cam != null) { _cam.GridMode = true; R("Kamera-Raster", UpdateCameras); _cam.GridMode = false; R("Kamera-Kacheln", UpdateCameras); }
         }
+        try
+        {
+            var w = new Window { Content = new SettingsCheckView(RunSettingsCheck, null), Width = 860, Height = 700, Left = -3000, Top = 0, ShowInTaskbar = false }; w.Show(); await Task.Delay(800); w.UpdateLayout();
+            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap((int)w.ActualWidth, (int)w.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32); rtb.Render((System.Windows.Media.Visual)w.Content);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder(); enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+            using (var fs = System.IO.File.Create(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "setcheck.png"))) enc.Save(fs);
+            sb.AppendLine("Einstellungen prüfen: Fenster ok (" + RunSettingsCheck().Count + " Prüfpunkte)"); w.Close();
+        }
+        catch (Exception ex) { bad++; sb.AppendLine("FAIL Einstellungen prüfen: " + ex.Message); }
+        try
+        {
+            var lw = new Window { Content = new DiagView(DiagnoseAsync), Left = -3000, Top = 0, ShowInTaskbar = false, Width = 1000, Height = 360 }; lw.Show(); await Task.Delay(800); lw.UpdateLayout();
+            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap((int)lw.ActualWidth, (int)lw.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32); rtb.Render((System.Windows.Media.Visual)lw.Content);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder(); enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+            using (var fs = System.IO.File.Create(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "logwin.png"))) enc.Save(fs); lw.Close();
+        }
+        catch (Exception ex) { bad++; sb.AppendLine("FAIL Protokollfenster: " + ex.Message); }
         try { var s = await DiagnoseAsync(); sb.AppendLine("Diagnose (Demo): " + s.Split('\n').Length + " Zeilen"); } catch (Exception ex) { bad++; sb.AppendLine("FAIL Diagnose: " + ex.Message); }
         sb.Insert(0, $"{tabs.Length} Seiten, 4 Durchläufe: {(bad == 0 ? "ALLES OK" : bad + " Fehler")}\n");
         System.IO.File.WriteAllText(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "render-test.txt"), sb.ToString());

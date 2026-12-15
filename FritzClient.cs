@@ -475,6 +475,7 @@ public class FritzClient : IDisposable
                 int.TryParse(G(e, "NewInternalPort"), out var ip);
                 var desc = G(e, "NewPortMappingDescription"); if (desc.Length == 0) desc = "Freigabe";
                 s.Mappings.Add(($"{desc} ({G(e, "NewProtocol")} {G(e, "NewExternalPort")} → {G(e, "NewInternalClient")}:{G(e, "NewInternalPort")})", ip));
+                s.MapsEx.Add((desc, G(e, "NewProtocol"), G(e, "NewExternalPort"), G(e, "NewInternalClient"), ip));
             }
         }
         catch (Exception ex) { AppEnv.Log("Sicherheit/Portfreigaben: " + ex.Message); }

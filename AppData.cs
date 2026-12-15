@@ -8,6 +8,18 @@ public static class AppEnv
     /// <summary>Demo-Modus: nichts auf die Festplatte schreiben.</summary>
     public static bool Demo;
 
+    /// <summary>Hat die FRITZ!Box Internet? (Auskunft der Box, ohne eigene Internetzugriffe.) Alle Internet-Funktionen der App fragen das ab und pausieren, statt zu warten.</summary>
+    public static volatile bool InternetUp = true;
+    public static DateTime InternetDownSince;
+    public static event Action<bool>? InternetChanged;
+    public static void SetInternet(bool up)
+    {
+        if (up == InternetUp) return;
+        InternetUp = up; if (!up) InternetDownSince = DateTime.Now;
+        Log(up ? "Internet wieder verfügbar – Internetfunktionen laufen wieder" : "Kein Internet laut FRITZ!Box – Internetfunktionen (Updates, Handy-Warnungen, Geschwindigkeitstest, Sicherung) pausieren");
+        try { InternetChanged?.Invoke(up); } catch { }
+    }
+
     /// <summary>Kleine Diagnosedatei (nur Fehlertexte, keine Kennwörter).</summary>
     static readonly object LogLock = new();
     public static void Log(string msg)
@@ -156,6 +168,9 @@ public class AppSettings
     public DateTime PlanCloudAskedAt { get; set; }
     public int CamIntervalSec { get; set; } = 30;          // Standbilder der Kameras: Abstand in Sekunden (0 = nur auf Klick)
     public bool CamGrid { get; set; }                      // Kameraseite als Raster statt als Kacheln
+    public Dictionary<string, string> CheckAcks { get; set; } = new();   // „Einstellungen prüfen“: als gewollt markiert (Prüfpunkt → Stand); ändert sich der Stand, kommt die Warnung wieder
+    public List<string> CheckSeen { get; set; } = new();                 // bereits gemeldete Warnungen (Prüfpunkt|Stand), damit nur Neues gemeldet wird
+    public List<string> PlanHide { get; set; } = new();     // Raumplan: ausgeblendete Gerätetypen
     public bool TileView { get; set; } = true;             // Geräte und Smart Home als Kacheln (false = Tabelle)
     public bool AutoBackup { get; set; }
     public string AutoBackupDir { get; set; } = "";      // leer = Dokumente\FritzNetMonitor-Sicherung

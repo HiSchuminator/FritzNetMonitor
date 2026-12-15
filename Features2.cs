@@ -33,7 +33,7 @@ public static class Extras
         if (s.UpgradeAvailable == true)
             f.Add(new(1, "Updates", $"Für die FRITZ!Box ist ein Update verfügbar (installiert {s.Firmware}{(s.NewVersion.Length > 0 ? ", neu " + s.NewVersion : "")}). Installation in der FRITZ!Box unter System → Update. Updates schließen Sicherheitslücken."));
         if (s.RemoteAccess == true)
-            f.Add(new(1, "Sicherheit", $"Der Fernzugriff auf die FRITZ!Box aus dem Internet ist aktiv{(s.RemotePort.Length > 0 ? " (Port " + s.RemotePort + ")" : "")}. Nur aktiv lassen, wenn Sie ihn nutzen – sonst in der FRITZ!Box unter System → FRITZ!Box-Benutzer → Anmeldung im Heimnetz/Internetzugriff ausschalten."));
+            f.Add(new(1, "Sicherheit", $"Der Fernzugriff auf die FRITZ!Box aus dem Internet ist aktiv{(s.RemotePort.Length > 0 ? " (Port " + s.RemotePort + ")" : "")}. Anmelden können sich von außen nur Benutzer mit der Berechtigung „Zugang auch aus dem Internet erlaubt“ (System → FRITZ!Box-Benutzer). Nur aktiv lassen, wenn Sie ihn nutzen – sonst in der FRITZ!Box unter Internet → Freigaben → FRITZ!Box-Dienste ausschalten."));
         if (s.Mappings.Count > 0)
         {
             bool risky = s.Mappings.Any(m => RiskyPorts.Contains(m.Port));
@@ -271,7 +271,7 @@ public partial class MainWindow
     async Task RefreshSecurityAsync()
     {
         if (_client == null || (Extras.Security != null && DateTime.Now - _secAt < TimeSpan.FromHours(2))) return;
-        try { Extras.Security = await _client.GetSecurityAsync(); _secAt = DateTime.Now; }
+        try { Extras.Security = await _client.GetSecurityAsync(); _secAt = DateTime.Now; NotifySettingChanges(); }
         catch (Exception ex) { AppEnv.Log("Sicherheitsabfrage: " + ex.Message); }
     }
 

@@ -40,6 +40,7 @@ public static class SpeedTest
 
     public static async Task<SpeedResult> RunAsync(Action<string> progress)
     {
+        if (!AppEnv.InternetUp) throw new Exception("Kein Internet laut FRITZ!Box – der Geschwindigkeitstest braucht eine Internetverbindung.");
         var r = new SpeedResult { T = DateTime.Now };
         progress("Latenz …");
         var pings = new List<double>();

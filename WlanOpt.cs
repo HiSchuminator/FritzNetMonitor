@@ -8,7 +8,7 @@ namespace FritzNetMonitor;
 /// Reine Regelauswertung (Richtwerte); ändert nichts an der FRITZ!Box.</summary>
 public static class WlanOpt
 {
-    public record Tip(int Sev, string Title, string Text, List<string> Devices);   // Sev 0 = ok, 1 = Hinweis, 2 = Handlungsbedarf
+    public record Tip(int Sev, string Title, string Text, List<string> Devices, List<NetDevice>? Items = null);   // Sev 0 = ok, 1 = Hinweis, 2 = Handlungsbedarf
 
     public static List<Tip> Analyze(WlanEnv? env, IEnumerable<NetDevice> devices)
     {
@@ -21,12 +21,12 @@ public static class WlanOpt
         if (weak.Count > 0)
             res.Add(new(2, $"{weak.Count} Gerät(e) mit schwachem Signal",
                 "Unter 40 % Signal sind Abbrüche und niedrige Geschwindigkeit wahrscheinlich. Abhilfe: Gerät näher an die FRITZ!Box oder einen Repeater stellen, oder einen Mesh-Repeater/Powerline-Adapter mit WLAN dort platzieren, wo die schwachen Geräte stehen.",
-                weak.Take(8).Select(N).ToList()));
+                weak.Take(8).Select(N).ToList(), weak.Take(12).ToList()));
         var mid = wl.Where(d => d.Signal is >= 40 and < 55).ToList();
         if (mid.Count >= 3)
             res.Add(new(1, $"{mid.Count} Geräte mit mittlerem Signal (40–54 %)",
                 "Das funktioniert meist, hat aber wenig Reserve. Prüfen Sie, ob ein Repeater in der Mitte zwischen FRITZ!Box und diesen Geräten sinnvoll wäre.",
-                mid.Take(8).Select(N).ToList()));
+                mid.Take(8).Select(N).ToList(), mid.Take(12).ToList()));
 
         var g24 = wl.Where(d => d.Band.StartsWith("2")).ToList(); var g5 = wl.Where(d => d.Band.StartsWith("5")).ToList();
         // Geräte, die auf 2,4 GHz hängen, obwohl 5 GHz im Haus verfügbar ist und das Signal dort schwach ist: nur Hinweis
@@ -52,6 +52,40 @@ public static class WlanOpt
 
 public partial class MainWindow
 {
+    /// <summary>Betroffene Geräte als Zeilen: Name (bei Kameras mit Bezeichnung), Raum und Anschluss, Signalbalken mit Prozent, Band.</summary>
+    UIElement WlanDeviceRows(List<NetDevice> items)
+    {
+        var box = new StackPanel { Margin = new Thickness(0, 6, 0, 2) };
+        foreach (var d in items)
+        {
+            string mac = new string((d.Mac ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+            var cam = AppSettingsStore.Current.Cameras.FirstOrDefault(c => (d.Ip.Length > 0 && c.Ip == d.Ip) || (c.Mac.Length > 0 && c.Mac == mac));
+            string name = d.DisplayName + (cam != null && cam.Name.Length > 0 && !d.DisplayName.Contains(cam.Name, StringComparison.OrdinalIgnoreCase) ? $" ({cam.Name})" : "");
+            var sub = string.Join(" · ", new[] { d.Room, cam != null ? "Kamera" : "", d.Uplink.Length > 0 ? "über " + d.Uplink : "direkt an der Box", d.Ip }.Where(x => x.Length > 0));
+            int sig = d.Signal ?? 0; var col = sig >= 55 ? Ui.Green : sig >= 40 ? Ui.Amber : Ui.Red;
+            var row = new Grid { Margin = new Thickness(0, 3, 0, 3) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(80) });
+            var left = new StackPanel();
+            left.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            left.Children.Add(new TextBlock { Text = sub, Foreground = (Brush)FindResource("Muted"), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis });
+            row.Children.Add(left);
+            var bar = new Grid { Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = $"WLAN-Signal {sig} % ({d.SignalQuality}). Unter 40 % sind Abbrüche wahrscheinlich." };
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(42) });
+            var track = new Border { Height = 8, CornerRadius = new CornerRadius(4), Background = Ui.Tint(Ui.Gray, 0.2), VerticalAlignment = VerticalAlignment.Center };
+            var fillHost = new Grid { VerticalAlignment = VerticalAlignment.Center }; fillHost.Children.Add(track);
+            var fill = new Border { Height = 8, CornerRadius = new CornerRadius(4), Background = col, HorizontalAlignment = HorizontalAlignment.Left }; fillHost.SizeChanged += (_, e) => fill.Width = Math.Max(4, e.NewSize.Width * Math.Clamp(sig, 0, 100) / 100.0); fillHost.Children.Add(fill);
+            bar.Children.Add(fillHost);
+            var pct = new TextBlock { Text = sig + " %", FontWeight = FontWeights.SemiBold, Foreground = col, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(pct, 1); bar.Children.Add(pct);
+            Grid.SetColumn(bar, 1); row.Children.Add(bar);
+            var band = Ui.Pill(d.Band.Length > 0 ? d.Band : "WLAN", d.Band.StartsWith("2") ? Ui.Amber : Ui.Blue); band.HorizontalAlignment = HorizontalAlignment.Left; band.VerticalAlignment = VerticalAlignment.Center; band.ToolTip = d.Band.StartsWith("2") ? "2,4 GHz: größere Reichweite, aber langsamer und störanfälliger." : "5 GHz: schneller, aber kürzere Reichweite.";
+            Grid.SetColumn(band, 2); row.Children.Add(band);
+            box.Children.Add(row);
+        }
+        return box;
+    }
+
     void AddWlanOptCard()
     {
         var tips = WlanOpt.Analyze(_wlanEnv, _netAll); if (tips.Count == 0) return;
@@ -68,7 +102,8 @@ public partial class MainWindow
             var s = new StackPanel(); Grid.SetColumn(s, 1); g.Children.Add(s);
             s.Children.Add(new TextBlock { Text = t.Title, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
             s.Children.Add(new TextBlock { Text = t.Text, TextWrapping = TextWrapping.Wrap });
-            if (t.Devices.Count > 0) s.Children.Add(new TextBlock { Text = string.Join(" · ", t.Devices), Foreground = (Brush)FindResource("Muted"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+            if (t.Items is { Count: > 0 }) s.Children.Add(WlanDeviceRows(t.Items));
+            else if (t.Devices.Count > 0) s.Children.Add(new TextBlock { Text = string.Join(" · ", t.Devices), Foreground = (Brush)FindResource("Muted"), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
             p.Children.Add(g);
         }
         p.Children.Add(new TextBlock { Text = "Richtwerte, keine Garantie. Die App ändert nichts an Ihrer FRITZ!Box; Einstellungen nehmen Sie dort selbst vor.", FontSize = 11.5, Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap });

@@ -207,7 +207,7 @@ public static class PlanCloud
     public static async Task AskIfChangedAsync(Window owner)
     {
         var s = AppSettingsStore.Current;
-        if (AppEnv.Demo || s.PlanCloudMode == "never" || PlanStore.F.Floors.Count == 0) return;
+        if (AppEnv.Demo || !AppEnv.InternetUp || s.PlanCloudMode == "never" || PlanStore.F.Floors.Count == 0) return;
         if ((DateTime.Now - s.PlanCloudAskedAt).TotalHours < 12) return;
         if (Fingerprint(AppEnv.Dir) == s.PlanCloudLastHash) return;
         s.PlanCloudAskedAt = DateTime.Now; AppSettingsStore.Save();

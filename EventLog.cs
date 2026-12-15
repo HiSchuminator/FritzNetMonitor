@@ -84,7 +84,7 @@ public class LogView : Grid
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        foreach (var s in new[] { "Alle Arten", "Internet", "Gerät", "Smart Home", "Kamera", "Neu" }) _kind.Items.Add(s);
+        foreach (var s in new[] { "Alle Arten", "Internet", "Gerät", "Smart Home", "Kamera", "Sicherheit", "Neu" }) _kind.Items.Add(s);
         foreach (var s in new[] { "24 Stunden", "7 Tage", "30 Tage", "90 Tage" }) _range.Items.Add(s);
         _kind.SelectedIndex = 0; _range.SelectedIndex = 1;
         var bar = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };

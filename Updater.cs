@@ -89,6 +89,7 @@ public static class Updater
     {
         source = source.Trim();
         if (source.Length == 0) return (null, source, "Keine Update-Quelle eingetragen.");
+        if (!AppEnv.InternetUp && (source.StartsWith("github:", StringComparison.OrdinalIgnoreCase) || source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))) return (null, source, "Kein Internet – die Prüfung auf Updates wird später nachgeholt.");
         try
         {
             if (source.StartsWith("github:", StringComparison.OrdinalIgnoreCase))

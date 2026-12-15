@@ -22,7 +22,7 @@ public partial class MainWindow
     static int Quality(long size) => size < 1.6e9 ? 1 : size < 2.6e9 ? 2 : size < 4.2e9 ? 3 : size < 6e9 ? 4 : 5;
     static string Stars(long size) { int q = Quality(size); return new string('★', q) + new string('☆', 5 - q); }
     static string QualityNote(int q) => q switch { 1 => "nur für sehr einfache Einordnung", 2 => "einfache Einordnung, Fehler und Lücken möglich", 3 => "solide Erklärungen", 4 => "gute, nachvollziehbare Analyse", _ => "sehr gute, ausführliche Analyse" };
-    Button? _aiGo, _aiStop, _aiPull;
+    Button? _aiGo, _aiStop, _aiPull; ProgressBar? _aiProg; TextBlock? _aiTime;
     CancellationTokenSource? _pullCts;
     TextBlock? _aiStatus;
     CancellationTokenSource? _aiCts;
@@ -99,6 +99,9 @@ public partial class MainWindow
         _aiGo.Click += (_, _) => RunAi();
         _aiStop.Click += (_, _) => _aiCts?.Cancel();
         bar.Children.Add(_aiGo); bar.Children.Add(_aiPull); bar.Children.Add(_aiStop);
+        _aiProg = new ProgressBar { IsIndeterminate = true, Width = 150, Height = 6, Margin = new Thickness(6, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        _aiTime = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("Muted"), Visibility = Visibility.Collapsed };
+        bar.Children.Add(_aiProg); bar.Children.Add(_aiTime);
         p.Children.Add(bar);
         _aiOut = new TextBox
         {
@@ -145,8 +148,8 @@ public partial class MainWindow
             long bestSize = (long)(best.gb * 1e9);
             bool installedAlready = opts.Any(o => o.Name == best.name);
             bool upgrade = !installedAlready && (usable == null || Quality(bestSize) > Quality(usable.Size));
-            _aiPull!.Content = usable == null ? $"⬇ {best.name} installieren (≈ {best.gb:0.#} GB)" : $"⬇ Optional: {best.name} für bessere Qualität (≈ {best.gb:0.#} GB)";
-            _aiPull.Visibility = upgrade ? Visibility.Visible : Visibility.Collapsed;
+            _aiPull!.Content = usable == null ? $"⬇ {best.name} installieren (≈ {best.gb:0.#} GB)" : (upgrade ? $"⬇ Optional: {best.name} für bessere Qualität (≈ {best.gb:0.#} GB)" : $"⬇ Passendes Modell {best.name} herunterladen und installieren (≈ {best.gb:0.#} GB)");
+            _aiPull.Visibility = !installedAlready ? Visibility.Visible : Visibility.Collapsed;
             var sb = new System.Text.StringBuilder();
             if (opts.Count > 0)
             {
@@ -154,7 +157,8 @@ public partial class MainWindow
                 foreach (var o in opts.OrderByDescending(x => x.Size))
                     sb.AppendLine($"  • {o.Name} – Qualität {Stars(o.Size)} ({QualityNote(Quality(o.Size))}) · {o.Rating.Label}");
             }
-            if (usable != null && !upgrade) sb.AppendLine($"Einschätzung: {(rec ?? usable).Name} reicht für die Problemanalyse aus – eine Installation weiterer Modelle ist nicht nötig.");
+            sb.AppendLine(installedAlready ? $"Passendes Modell für diesen PC: {best.name} (≈ {best.gb:0.#} GB) – bereits installiert." : $"Passendes Modell für diesen PC: {best.name} (≈ {best.gb:0.#} GB) – noch nicht installiert. Der Knopf „Herunterladen und installieren“ lädt es über Ollama und wählt es danach aus.");
+            if (usable != null && !upgrade) sb.AppendLine($"Einschätzung: {(rec ?? usable).Name} reicht für die Problemanalyse aus – das passende Modell oben zu installieren ist optional.");
             else if (usable != null) { var br = Hardware.Rate(bestSize); sb.AppendLine($"Geplante Erweiterung (optional): {best.name} (≈ {best.gb:0.#} GB Download) – Qualität {Stars(bestSize)} ({QualityNote(Quality(bestSize))}) · {br.Label}. Gegenüber {usable.Name}: +{Quality(bestSize) - Quality(usable.Size)} Qualitätsstufe(n), dafür {(br.Tps < usable.Rating.Tps ? "etwa " + (100 - br.Tps / Math.Max(usable.Rating.Tps, 0.1) * 100).ToString("0") + " % langsamer" : "nicht langsamer")}. Das vorhandene Modell funktioniert weiterhin."); }
             else { var br = Hardware.Rate(bestSize); sb.AppendLine($"Kein vorhandenes Modell läuft auf diesem PC brauchbar. Empfohlen: {best.name} (≈ {best.gb:0.#} GB) – Qualität {Stars(bestSize)} ({QualityNote(Quality(bestSize))}) · {br.Label}."); }
             _aiCompare!.Text = sb.ToString().TrimEnd();
@@ -210,16 +214,20 @@ public partial class MainWindow
         var model = sel.Name; bool brief = sel.Rating.Rank <= 1;
         AppSettingsStore.Current.OllamaModel = model; AppSettingsStore.Save();
         var facts = Diagnose.Facts(_wan, _netAll, _zigAll, Diagnose.Rules(_wan, _netAll, _zigAll));
-        _aiOut.Text = ""; _aiOut.Visibility = Visibility.Visible;
+        _aiOut.Visibility = Visibility.Visible;
         _aiGo.IsEnabled = false; _aiStop.Visibility = Visibility.Visible;
         _aiStatus.Text = "Modell " + model + " wird geladen und antwortet … " + (sel.Rating.Rank <= 1 ? " Dieses Modell ist auf diesem PC langsam – ein kleineres wäre schneller." : "");
         _aiCts = new CancellationTokenSource();
         var ct = _aiCts.Token; var q = _aiQ.Text; bool first = true;
+        _aiOut.Text = "⏳ Die KI arbeitet … Beim ersten Mal kann es bis zu einer Minute dauern, weil das Modell erst in den Speicher geladen wird. Die Antwort erscheint hier Wort für Wort.";
+        var t0 = DateTime.Now; _aiProg!.Visibility = Visibility.Visible; _aiTime!.Visibility = Visibility.Visible; _aiTime.Text = "0 s";
+        var tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        tick.Tick += (_, _) => _aiTime.Text = first ? $"wartet auf Antwort … {(DateTime.Now - t0).TotalSeconds:0} s" : $"schreibt … {(DateTime.Now - t0).TotalSeconds:0} s"; tick.Start();
         try
         {
             await Task.Run(() => Ollama.ChatAsync(model, facts, q, t => Dispatcher.BeginInvoke(() =>
             {
-                if (first) { first = false; _aiStatus.Text = "Antwort von " + model + " …"; }
+                if (first) { first = false; _aiStatus.Text = "Antwort von " + model + " …"; _aiOut.Text = ""; }
                 _aiOut.AppendText(t); _aiOut.ScrollToEnd();
             }), ct, brief));
             _aiOut.Text = Regex.Replace(_aiOut.Text, @"\*\*|^#{1,4}\s*", "", RegexOptions.Multiline).Trim();
@@ -227,7 +235,7 @@ public partial class MainWindow
         }
         catch (OperationCanceledException) { _aiStatus.Text = "Abgebrochen."; }
         catch (Exception ex) { _aiStatus.Text = "Fehler: " + ex.Message; }
-        finally { _aiGo.IsEnabled = true; _aiStop.Visibility = Visibility.Collapsed; _aiCts = null; }
+        finally { tick.Stop(); _aiProg.Visibility = Visibility.Collapsed; _aiTime.Visibility = Visibility.Collapsed; _aiGo.IsEnabled = true; _aiStop.Visibility = Visibility.Collapsed; _aiCts = null; }
     }
 
     // ---------- Powerline: wer hängt an welchem Adapter? ----------

@@ -37,10 +37,46 @@ public static class PhoneAlert
         _lastKey = key; _lastAt = now; Sent.Add(now); return true;
     }
 
+    /// <summary>Server im Heimnetz (private Adresse, .local, fritz.box oder Name ohne Punkt)? Dann braucht das Senden kein Internet.</summary>
+    public static bool IsLanServer(string server)
+    {
+        if (!Uri.TryCreate(server, UriKind.Absolute, out var u)) return false;
+        var h = u.Host.ToLowerInvariant();
+        if (h == "localhost" || h.EndsWith(".local") || h.EndsWith(".fritz.box") || h == "fritz.box" || !h.Contains('.')) return true;
+        if (System.Net.IPAddress.TryParse(h, out var ip) && ip.GetAddressBytes() is { Length: 4 } b) return b[0] == 10 || b[0] == 127 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254);
+        return false;
+    }
+
+    static readonly List<(DateTime T, string Title, string Text, bool Warn)> Pending = new();
+    static bool _flushHooked;
+
+    /// <summary>Bei Internetausfall werden Warnungen an einen Internet-Server zurückgehalten und nach der Rückkehr zusammengefasst gesendet (der Hinweis auf den Ausfall selbst kann sonst nie ankommen).</summary>
+    static void Hook()
+    {
+        if (_flushHooked) return; _flushHooked = true;
+        AppEnv.InternetChanged += up => { if (up) _ = FlushAsync(); };
+    }
+
+    static async Task FlushAsync()
+    {
+        List<(DateTime T, string Title, string Text, bool Warn)> list;
+        lock (Pending) { list = Pending.ToList(); Pending.Clear(); }
+        var s = AppSettingsStore.Current; if (list.Count == 0 || !s.PhoneAlerts || !Valid(s.NtfyServer, s.NtfyTopic)) return;
+        await Task.Delay(3000);
+        var text = (list.Count == 1 ? "" : $"{list.Count} Meldungen aus der Zeit ohne Internet:\n") + string.Join("\n", list.Select(x => $"{x.T:HH:mm} {x.Title}: {x.Text}"));
+        await SendAsync(s.NtfyServer, s.NtfyTopic, "FritzNetMonitor (nachgesendet)", text.Length > 900 ? text[..900] + " …" : text, list.Any(x => x.Warn));
+        AppEnv.Log($"Handy-Warnungen nach Internetausfall nachgesendet: {list.Count}");
+    }
+
     public static void Send(string title, string text, bool warn)
     {
         var s = AppSettingsStore.Current;
         if (!s.PhoneAlerts || AppEnv.Demo || !Valid(s.NtfyServer, s.NtfyTopic) || !RateOk(title + "|" + text, DateTime.Now)) return;
+        if (!AppEnv.InternetUp && !IsLanServer(s.NtfyServer))
+        {
+            Hook(); lock (Pending) { if (Pending.Count < 15) Pending.Add((DateTime.Now, title, text, warn)); }
+            AppEnv.Log("Handy-Warnung zurückgehalten (kein Internet): " + title); return;
+        }
         _ = SendAsync(s.NtfyServer, s.NtfyTopic, title, text, warn);
     }
 

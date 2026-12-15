@@ -53,6 +53,7 @@ public static class DeviceId
     }
 
     /// <summary>Herstellername zur MAC. Gesendet wird nur die Herstellerkennung (erste 3 Bytes), nie die ganze MAC. Ergebnis wird gemerkt.</summary>
+    static DateTime _vendorRetry;
     public static async Task<string> VendorAsync(string mac)
     {
         var oui = Oui(mac);
@@ -63,6 +64,7 @@ public static class DeviceId
             catch { _vendors = new(); }
         }
         if (_vendors.TryGetValue(oui, out var v)) return v;
+        if (!AppEnv.InternetUp || DateTime.Now < _vendorRetry) return "";   // offline: gar nicht erst versuchen (sonst Wartezeit je Gerät)
         try
         {
             using var h = new HttpClient { Timeout = TimeSpan.FromSeconds(6) };
@@ -74,7 +76,7 @@ public static class DeviceId
             if (!AppEnv.Demo) File.WriteAllText(VendorFile, JsonSerializer.Serialize(_vendors));
             return v;
         }
-        catch { return ""; }   // offline: kein Herstellername
+        catch { _vendorRetry = DateTime.Now.AddMinutes(10); return ""; }   // offline: kein Herstellername, erst in 10 Minuten wieder versuchen
     }
 
     internal static readonly (string Rx, string Guess)[] NameHints =

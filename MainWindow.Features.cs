@@ -36,7 +36,7 @@ public partial class MainWindow
         catch { }
         try
         {
-            _wan = await _client.GetWanAsync();
+            _wan = await _client.GetWanAsync(); AppEnv.SetInternet(_wan.Connected);
             _wan.Docsis = await _client.GetDocsisAsync();
         }
         catch { }

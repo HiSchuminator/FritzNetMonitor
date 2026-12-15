@@ -87,7 +87,6 @@
                     <Button x:Name="SecurityButton" Content="🔓  Sicherheit" Style="{StaticResource SideBtn}" Click="Security_Click"/>
                     <Button x:Name="SettingsNavButton" Content="⚙  Einstellungen" Style="{StaticResource SideBtn}" Click="Settings_Click" ToolTip="Einstellungen"/>
                     <Button Content="?  Hilfe" Style="{StaticResource SideBtn}" Click="Help_Click" ToolTip="Hilfe (F1)"/>
-                    <Button Content="📋  Protokoll und Diagnose" Style="{StaticResource SideBtn}" Click="Log_Click" ToolTip="Protokoll der App mit Filter und Suche; dazu „Alles prüfen“ für FRITZ!Box, Internet, Smart Home und Kameras"/>
                     <Button Content="⎋  Abmelden" Style="{StaticResource SideBtn}" Click="Logout_Click"/>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -108,6 +107,9 @@
                         <RadioButton x:Name="NavHist" Tag="HistTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D2;"/><TextBlock Text="Verlauf"/></StackPanel></RadioButton>
                         <RadioButton x:Name="NavAna" Tag="AnalysisTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE721;"/><TextBlock Text="Analyse"/></StackPanel></RadioButton>
                         <RadioButton x:Name="NavLog" Tag="LogTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE81C;"/><TextBlock Text="Ereignisse"/></StackPanel></RadioButton>
+                        <TextBlock Text="PRÜFEN" Style="{StaticResource NavHead}"/>
+                        <RadioButton x:Name="NavSetCheck" Tag="SetCheckTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked" ToolTip="Prüft die Einstellungen der FRITZ!Box auf typische Fehler (Updates, Fernzugriff, Portfreigaben, WLAN-Schutz …) und erklärt, was zu tun ist"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE73E;"/><TextBlock Text="Einstellungen prüfen"/></StackPanel></RadioButton>
+                        <RadioButton x:Name="NavDiag" Tag="DiagTab" Style="{StaticResource NavBtn}" Checked="Nav_Checked" ToolTip="Protokoll der App mit Filter und Suche; dazu „Alles prüfen“ für FRITZ!Box, Internet, Smart Home und Kameras"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D9;"/><TextBlock Text="Protokoll &amp; Diagnose"/></StackPanel></RadioButton>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
@@ -138,6 +140,7 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="TitleText" Text="Netzwerkübersicht" FontSize="22" FontWeight="SemiBold"/>
                         <TextBlock x:Name="SubText" Foreground="{DynamicResource Muted}"/>
+                        <TextBlock x:Name="PageHint" Foreground="{DynamicResource Muted}" FontSize="12.5" TextWrapping="Wrap" MaxWidth="900" Margin="0,2,0,0"/>
                     </StackPanel>
                 </StackPanel>
             </DockPanel>
@@ -182,6 +185,12 @@
                 <!-- Einstellungen -->
                 <TabItem x:Name="SettingsTab" Header="Einstellungen">
                     <ContentControl x:Name="SettingsHost" Margin="0,4,0,0"/>
+                </TabItem>
+                <TabItem x:Name="SetCheckTab" Header="Einstellungen prüfen">
+                    <ContentControl x:Name="SetCheckHost" Margin="0,4,0,0"/>
+                </TabItem>
+                <TabItem x:Name="DiagTab" Header="Protokoll und Diagnose">
+                    <Border Style="{StaticResource CardBorder}" Margin="0,4,0,0" Padding="14,10,14,12"><ContentControl x:Name="DiagHost"/></Border>
                 </TabItem>
                 <!-- Kameras -->
                 <TabItem x:Name="CamTab" Header="Kameras">

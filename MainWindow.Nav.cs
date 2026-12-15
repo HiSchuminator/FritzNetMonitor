@@ -42,7 +42,7 @@ public partial class MainWindow
         if (e.OriginalSource != Tabs) return;                    // nur das TabControl selbst, nicht Combos/Listen darin
         var name = (Tabs.SelectedItem as TabItem)?.Name;
         if (name != null && name != "HelpTab" && name != "SettingsTab" && PageTitles.ContainsKey(name) && AppSettingsStore.Current.LastPage != name) { AppSettingsStore.Current.LastPage = name; AppSettingsStore.Save(); }
-        foreach (var rb in new[] { NavHome, NavMap, NavPlan, NavNet, NavZig, NavHeat, NavCam, NavPower, NavInet, NavHist, NavAna, NavLog, NavDrive })
+        foreach (var rb in new[] { NavHome, NavMap, NavPlan, NavNet, NavZig, NavHeat, NavCam, NavPower, NavInet, NavHist, NavAna, NavLog, NavDrive, NavSetCheck, NavDiag })
         {
             bool on = (string?)rb.Tag == name;
             if (rb.IsChecked != on) rb.IsChecked = on;
@@ -52,6 +52,7 @@ public partial class MainWindow
         if (name == "PlanTab") _plan?.Redraw();
         if (name == "HelpTab") EnsureHelp();
         if (name == "SettingsTab") EnsureSettings().Rebuild();
+        if (name == "SetCheckTab") _ = _setCheck?.ReloadAsync();
         SetPageTitle(name);
     }
 
@@ -62,7 +63,7 @@ public partial class MainWindow
         _log = new LogView { OwnerWindow = this }; LogHost.Content = _log;
         _power = new PowerView(); PowerHost.Content = _power;
         InitHeat();
-        InitCameras();
+        InitCameras(); InitCheckPages();
         _home = new HomeView { Go = SelectTab, Greeting = () => AppEnv.Profile.Length > 0 ? AppEnv.Profile : "FRITZ!Box" }; HomeHost.Content = _home;
     }
 

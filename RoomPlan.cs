@@ -202,6 +202,9 @@ public class PlanView : Grid
         cloud.Click += (_, _) => CloudMenu(cloud);
         bar.Children.Add(cloud);
         bar.Children.Add(Btn("↩ Zurückholen …", RestorePlan, "Gesicherten Stand des Raumplans zurückholen (z. B. nach versehentlichem Löschen)"));
+        var typeBtn = Btn("👁 Anzeigen ▾", () => { }, "Auswählen, welche Gerätetypen auf dem Plan und in der Liste erscheinen: Kameras, Heizkörperregler, Steckdosen …");
+        typeBtn.Click += (_, _) => TypeMenu(typeBtn);
+        bar.Children.Add(typeBtn);
         bar.Children.Add(new Border { Width = 12 });
         foreach (var c in new[] { _cLines, _cCircles, _cNames, _cHeat }) { c.Checked += (_, _) => Redraw(); c.Unchecked += (_, _) => Redraw(); bar.Children.Add(c); }
         bar.Children.Add(Btn("📏 Maßstab", () => StartMode(Mode.Scale, "Maßstab: zwei Punkte auf dem Plan anklicken, deren Abstand Sie kennen (z. B. eine Wandlänge)."), "Maßstab setzen"));
@@ -483,13 +486,45 @@ public class PlanView : Grid
     }
 
     /// <summary>Listenname; bei eingerichteten Kameras (Tapo C200/C230 …) zur Unterscheidung mit der eigenen Bezeichnung, z. B. „C200 (Springer)“.</summary>
-    string ListLabel(string k)
+    string ListLabel(string k) => WithCam(k, KeyName(k));
+
+    string WithCam(string k, string name)
     {
-        var name = KeyName(k); var d = _net.FirstOrDefault(x => x.Key == k);
+        var d = _net.FirstOrDefault(x => x.Key == k);
         if (d == null) return name;
         string mac = new string((d.Mac ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
         var cam = AppSettingsStore.Current.Cameras.FirstOrDefault(c => (d.Ip.Length > 0 && c.Ip == d.Ip) || (c.Mac.Length > 0 && c.Mac == mac));
         return cam != null && cam.Name.Length > 0 && !name.Contains(cam.Name, StringComparison.OrdinalIgnoreCase) ? $"{name} ({cam.Name})" : name;
+    }
+
+    static readonly string[] Types = { "Kameras", "Heizkörperregler", "Steckdosen und Schalter", "Sensoren und weitere Smart-Home-Geräte", "Netzwerk-Technik (Repeater, Powerline)", "Handys und Computer" };
+
+    /// <summary>Gerätetyp für die Anzeige-Auswahl; die FRITZ!Box selbst ist immer sichtbar (leer).</summary>
+    string TypeOf(string key)
+    {
+        var d = _net.FirstOrDefault(x => x.Key == key); var s = _smart.FirstOrDefault(x => x.Key == key);
+        if (s != null) return s.HasThermostat ? Types[1] : s.HasSwitch ? Types[2] : Types[3];
+        if (d == null) return Types[5];
+        string mac = new string((d.Mac ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        if (AppSettingsStore.Current.Cameras.Any(c => (d.Ip.Length > 0 && c.Ip == d.Ip) || (c.Mac.Length > 0 && c.Mac == mac)) || Onvif.LooksLikeCamera(d) || System.Text.RegularExpressions.Regex.IsMatch(d.DisplayName, @"^C\d{3}[A-Z]?$")) return Types[0];
+        var kind = NodeFor(key).Kind;
+        if (kind == NodeKind.Box) return "";
+        if (kind is NodeKind.Repeater or NodeKind.Powerline) return Types[4];
+        return Types[5];
+    }
+
+    bool Hidden(string key) { var t = TypeOf(key); return t.Length > 0 && AppSettingsStore.Current.PlanHide.Contains(t); }
+
+    void TypeMenu(Button anchor)
+    {
+        var cm = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var t in Types)
+        {
+            var tt = t; var mi = new MenuItem { Header = tt, IsCheckable = true, IsChecked = !AppSettingsStore.Current.PlanHide.Contains(tt), StaysOpenOnClick = true };
+            mi.Click += (_, _) => { var h = AppSettingsStore.Current.PlanHide; if (mi.IsChecked) h.Remove(tt); else if (!h.Contains(tt)) h.Add(tt); AppSettingsStore.Save(); RebuildList(); Redraw(); };
+            cm.Items.Add(mi);
+        }
+        cm.IsOpen = true;
     }
 
     void RebuildList()
@@ -497,7 +532,7 @@ public class PlanView : Grid
         _unplaced.Items.Clear();
         var f = Floor;
         var keys = _net.Where(d => d.IsOnline && d.Key.Length > 0).Select(d => d.Key).Concat(_smart.Select(s => s.Key)).Distinct();
-        foreach (var k in keys.Where(k => f == null || !f.Pos.ContainsKey(k)).OrderBy(KeyName, StringComparer.OrdinalIgnoreCase))
+        foreach (var k in keys.Where(k => (f == null || !f.Pos.ContainsKey(k)) && !Hidden(k)).OrderBy(KeyName, StringComparer.OrdinalIgnoreCase))
             _unplaced.Items.Add(new ListBoxItem { Content = ListLabel(k), Tag = k, Padding = new Thickness(6, 3, 6, 3) });
     }
 
@@ -515,9 +550,10 @@ public class PlanView : Grid
         foreach (var (key, pos) in f.Pos.ToList())
         {
             if (!_net.Any(d => d.Key == key) && !_smart.Any(s => s.Key == key)) continue;   // Gerät nicht mehr bekannt
+            if (Hidden(key)) continue;
             var node = NodeFor(key);
             var online = node.Net?.IsOnline ?? node.Smart?.IsPresent ?? true;
-            var g = new Grid { Opacity = online ? 1 : 0.5, Cursor = Cursors.Hand, ToolTip = node.Name + (online ? "" : " (offline)") };
+            var g = new Grid { Opacity = online ? 1 : 0.5, Cursor = Cursors.Hand, ToolTip = WithCam(key, node.Name) + (online ? "" : " (offline)") };
             g.Children.Add(new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = node.Kind == NodeKind.Box ? B("#2563EB") : Brushes.White, BorderBrush = node.IsNew ? B("#F97316") : B("#CBD5E1"), BorderThickness = new Thickness(node.IsNew ? 2 : 1),
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 6, ShadowDepth = 1, Opacity = 0.25 } });
             var ic = IconSet.Badge(node, 26); ic.HorizontalAlignment = HorizontalAlignment.Center; ic.VerticalAlignment = VerticalAlignment.Center;
@@ -525,7 +561,7 @@ public class PlanView : Grid
             if (_cNames.IsChecked == true)
                 g.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(215, 255, 255, 255)), CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 0, 4, 0), Margin = new Thickness(0, 40, 0, 0),
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
-                    Child = new TextBlock { Text = node.Name, FontSize = 10.5, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis } });
+                    Child = new TextBlock { Text = WithCam(key, node.Name), FontSize = 10.5, MaxWidth = 130, TextTrimming = TextTrimming.CharacterEllipsis } });
             g.Width = 130; g.Height = 56; g.HorizontalAlignment = HorizontalAlignment.Left; g.VerticalAlignment = VerticalAlignment.Top;
             if (g.Children[0] is FrameworkElement circle) { circle.HorizontalAlignment = HorizontalAlignment.Center; circle.VerticalAlignment = VerticalAlignment.Top; }
             ic.VerticalAlignment = VerticalAlignment.Top; ic.Margin = new Thickness(0, 4, 0, 0);
@@ -618,7 +654,7 @@ public class PlanView : Grid
             foreach (var (key, pos) in f.Pos)
             {
                 var d = _net.FirstOrDefault(x => x.Key == key);
-                if (d?.Signal is not int sig || !d.IsOnline) continue;
+                if (d?.Signal is not int sig || !d.IsOnline || Hidden(key)) continue;
                 var c = Px(pos); double r = 30;
                 var col = sig >= 70 ? "#16A34A" : sig >= 40 ? "#EAB308" : "#DC2626";
                 var el = new Ellipse
@@ -638,7 +674,7 @@ public class PlanView : Grid
             foreach (var ch in parent.Children)
             {
                 string? ck = ch.Net?.Key ?? ch.Smart?.Key;
-                if (pk != null && ck != null && f.Pos.TryGetValue(pk, out var a) && f.Pos.TryGetValue(ck, out var b))
+                if (pk != null && ck != null && !Hidden(pk) && !Hidden(ck) && f.Pos.TryGetValue(pk, out var a) && f.Pos.TryGetValue(ck, out var b))
                 {
                     var (brush, dash, w) = ConnTypes.Style(string.IsNullOrEmpty(ch.Conn) ? "Sonstige" : ch.Conn);
                     var pa = Px(a); var pb = Px(b);

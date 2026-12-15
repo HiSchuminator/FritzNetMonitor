@@ -158,6 +158,30 @@ public static class RuleTests
         T("Sicherheit: harmlose Freigabe Hinweis, Fernzugriff und Update gemeldet", sf.Any(f => f.Sev == 1 && f.Text.Contains("Portfreigabe")) && sf.Any(f => f.Text.Contains("Fernzugriff")) && sf.Any(f => f.Area == "Updates"));
         Extras.Security = new SecurityInfo { Firmware = "8.0", WeakWlan = { "Alt" } };
         T("Sicherheit: schwache WLAN-Verschlüsselung → Warnung", Extras.SecurityFindings().Any(f => f.Sev == 2 && f.Text.Contains("Alt")));
+        {
+            var ck = new SecurityInfo { Firmware = "8.0", UpgradeAvailable = false, RemoteAccess = false, Upnp = false, AutoUpdate = "update", Wlans = { "Heim (WPA2)" } };
+            var none = new List<NetDevice>(); var nocam = new List<CamEntry>();
+            T("Einstellungen prüfen: sauberer Zustand → alles grün", SettingsCheck.Run(ck, none, nocam).All(c => c.Sev == 0));
+            var bad = new SecurityInfo { Firmware = "8.0", UpgradeAvailable = true, NewVersion = "8.1", RemoteAccess = true, Upnp = true, AutoUpdate = "off", WeakWlan = { "Alt" }, Wlans = { "Alt (offen)" }, MapsEx = { ("RDP", "TCP", "3389", "192.168.178.21", 3389) }, Mappings = { ("RDP", 3389) } };
+            var br = SettingsCheck.Run(bad, none, nocam);
+            T("Einstellungen prüfen: Update, Fernzugriff, UPnP, Auto-Update aus, schwaches WLAN erkannt", new[] { "fw", "remote", "upnp", "autoupd", "wlan" }.All(id => br.Any(c => c.Id == id && c.Sev >= 1)));
+            T("Einstellungen prüfen: Freigabe auf Remotedesktop → Warnung, Ziel unbekannt genannt", br.Any(c => c.Id == "ports" && c.Sev == 2 && c.Text.Contains("Remotedesktop") && c.Text.Contains("unbekannt")));
+            var cam = new List<CamEntry> { new() { Id = "x", Ip = "192.168.178.35", Name = "Flur" } };
+            var kb = new SecurityInfo { Firmware = "8.0", MapsEx = { ("Cam", "TCP", "8080", "192.168.178.35", 8080) }, Mappings = { ("Cam", 8080) } };
+            T("Einstellungen prüfen: Freigabe auf eine Kamera → Warnung", SettingsCheck.Run(kb, new List<NetDevice> { new() { Name = "C200C", Ip = "192.168.178.35", IsOnline = true } }, cam).Any(c => c.Id == "ports" && c.Sev == 2 && c.Text.Contains("Kamera")));
+            var pc = br.First(c => c.Id == "ports");
+            AppSettingsStore.Current.CheckAcks["ports"] = pc.Sig;
+            T("Einstellungen prüfen: als gewollt markiert gilt für genau diesen Stand", SettingsCheck.IsAcked(pc) && !SettingsCheck.IsAcked(pc with { Sig = pc.Sig + "x" }));
+            AppSettingsStore.Current.CheckAcks.Clear();
+            AppSettingsStore.Current.CheckSeen.Clear();
+            var w1 = SettingsCheck.NewWarnings(br); var w2 = SettingsCheck.NewWarnings(br);
+            bad.MapsEx.Add(("Neu", "TCP", "22", "192.168.178.9", 22)); var w3 = SettingsCheck.NewWarnings(SettingsCheck.Run(bad, none, nocam));
+            T("Einstellungen prüfen: erster Lauf meldet nichts, später nur Neues", w1.Count == 0 && w2.Count == 0 && w3.Any(c => c.Id == "ports"));
+            AppSettingsStore.Current.CheckSeen.Clear();
+        }
+        T("Offline: Server im Heimnetz erkannt, ntfy.sh nicht", PhoneAlert.IsLanServer("http://192.168.178.20:8080") && PhoneAlert.IsLanServer("http://nas") && PhoneAlert.IsLanServer("http://nas.local") && !PhoneAlert.IsLanServer("https://ntfy.sh") && !PhoneAlert.IsLanServer("http://8.8.8.8"));
+        { var up0 = AppEnv.InternetUp; int ch = 0; Action<bool> h = _ => ch++; AppEnv.InternetChanged += h; AppEnv.SetInternet(false); AppEnv.SetInternet(false); AppEnv.SetInternet(true); AppEnv.InternetChanged -= h; AppEnv.InternetUp = up0;
+          T("Offline: Wechsel Internet aus/an wird genau einmal je Wechsel gemeldet", ch == 2); }
         Extras.Security = null;
         var du = Extras.DeviceUpdateFindings(new List<NetDevice> { new() { Name = "Repeater", Mac = "AA:00:00:00:00:10", UpdateAvailable = "1" }, new() { Name = "NAS", Mac = "AA:00:00:00:00:11", UpdateAvailable = "0" } });
         T("Updates: nur Geräte mit Update-Flag", du.Count == 1 && du[0].Text.Contains("Repeater") && !du[0].Text.Contains("NAS"));
