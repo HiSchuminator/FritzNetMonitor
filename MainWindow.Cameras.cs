@@ -49,7 +49,7 @@ public partial class MainWindow
     {
         var s = AppSettingsStore.Current;
         if (s.Cameras.Any(x => x.Id == c.Id)) { MessageBox.Show(this, "Diese Kamera ist schon eingerichtet."); return false; }
-        s.Cameras.Add(c); AppSettingsStore.Save(); UpdateCameras();
+        s.Cameras.Add(c); AppSettingsStore.Save(); UpdateCameras(); AppEnv.Log($"Kamera hinzugefügt: {c.Name} ({c.Ip}), Benutzer {(c.User.Length > 0 ? "gesetzt" : "leer")}, Dienst {(c.Service.Length > 0 ? Onvif.StripCreds(c.Service) : "Standard")}");
         if (askCreds) EditCamCreds(c, true);
         return true;
     }
@@ -62,7 +62,8 @@ public partial class MainWindow
         var fresh = found.Where(f => !have.Contains(f.Ip)).ToList();
         _cam.Info = found.Count == 0 ? "Keine ONVIF-Kamera gefunden. Bei Tapo: in der Tapo-App prüfen, dass die Kamera im selben Netz ist; sonst per IP-Adresse hinzufügen." : $"{found.Count} Gerät(e) gefunden, {fresh.Count} davon noch nicht eingerichtet.";
         _cam.Update();
-        if (fresh.Count == 0) return;
+        AppEnv.Log("Kamera-Suche: gefunden " + (found.Count == 0 ? "nichts" : string.Join(", ", found.Select(f => f.Ip + (f.Hardware.Length > 0 ? " (" + f.Hardware + ")" : "")))) + "; schon eingerichtet: " + (found.Count - fresh.Count));
+        if (fresh.Count == 0) { MessageBox.Show(this, found.Count == 0 ? "Es wurde keine Kamera im Netz gefunden.\n\nPrüfen Sie in der Tapo-App, ob die Kamera im selben Netz ist und ONVIF aktiv ist, oder fügen Sie sie per IP-Adresse hinzu." : $"Gefunden wurde nur: {string.Join(", ", found.Select(f => f.Ip))}\n\nDiese Kamera ist bereits eingerichtet. Weitere Kameras antworten nicht auf die Suche – fügen Sie sie per IP-Adresse hinzu (Tapo-App → Kamera → Einstellungen → Geräteinfo).", "Kameras suchen"); return; }
         var items = fresh.Select(f => (f.Ip, $"{(f.Name.Length > 0 ? f.Name : "Kamera")} – {f.Ip}{(f.Hardware.Length > 0 ? " (" + f.Hardware + ")" : "")}")).ToList();
         var sel = PickDialog.Multi(this, "Kameras hinzufügen", "Welche gefundenen Geräte sollen eingerichtet werden? Danach werden die Zugangsdaten des Kamerakontos abgefragt.", items, new HashSet<string>(fresh.Select(f => f.Ip)));
         if (sel == null) return;
@@ -117,7 +118,7 @@ public partial class MainWindow
     void RemoveCamera(CamEntry c)
     {
         if (!Confirm($"Kamera „{c.DisplayName}“ aus der App entfernen? Die Kamera selbst wird nicht verändert; das gespeicherte Kennwort wird gelöscht.")) return;
-        AppSettingsStore.Current.Cameras.Remove(c); if (!AppEnv.Demo) SecretStore.Delete(c.PwTarget);
+        AppEnv.Log($"Kamera entfernt: {c.Name} ({c.Ip})"); AppSettingsStore.Current.Cameras.Remove(c); if (!AppEnv.Demo) SecretStore.Delete(c.PwTarget);
         _cam!.Images.Remove(c.Id); _cam.Status.Remove(c.Id); _camInfo.Remove(c.Id); AppSettingsStore.Save(); UpdateCameras();
     }
 
@@ -153,10 +154,11 @@ public partial class MainWindow
             await TapoApi.SetPrivacyAsync(c.Ip, c.User, pw, on);
             var now = await TapoApi.GetPrivacyAsync(c.Ip, c.User, pw);
             _cam.Status[c.Id] = "Privacy Mode ist jetzt " + (now == true ? "AN (Objektiv abgedeckt)" : now == false ? "AUS" : on ? "eingeschaltet" : "ausgeschaltet") + " – " + DateTime.Now.ToString("HH:mm:ss");
+            AppEnv.Log($"Kamera {c.Name} ({c.Ip}): Privacy Mode {(on ? "ein" : "aus")} gesetzt, Kamera meldet {(now == true ? "AN" : now == false ? "AUS" : "unbekannt")}");
             UpdateCameras();
             if (now != true) { await Task.Delay(1200); await SnapshotAsync(c, false); }
         }
-        catch (Exception ex) { _cam.Status[c.Id] = "Privacy Mode nicht umschaltbar: " + ex.Message; UpdateCameras(); }
+        catch (Exception ex) { AppEnv.Log($"Kamera {c.Name} ({c.Ip}): Privacy Mode {(on ? "ein" : "aus")} fehlgeschlagen: {ex.GetType().Name}: {ex.Message}"); _cam.Status[c.Id] = "Privacy Mode nicht umschaltbar: " + ex.Message; UpdateCameras(); }
     }
 
     async Task PtzAsync(CamEntry c, double pan, double tilt)
@@ -174,7 +176,7 @@ public partial class MainWindow
             await Task.Delay(500);
             await SnapshotAsync(c, false);
         }
-        catch (Exception ex) { _cam.Status[c.Id] = "Schwenken nicht möglich: " + ex.Message; UpdateCameras(); }
+        catch (Exception ex) { AppEnv.Log($"Kamera {c.Name} ({c.Ip}): Schwenken fehlgeschlagen: {ex.GetType().Name}: {ex.Message}"); _cam.Status[c.Id] = "Schwenken nicht möglich: " + ex.Message; UpdateCameras(); }
     }
 
     /// <summary>Lädt ein Standbild: erst über die ONVIF-Adresse der Kamera, sonst (falls ffmpeg vorhanden) aus dem RTSP-Stream.</summary>
@@ -198,9 +200,9 @@ public partial class MainWindow
             }
             if (jpg == null) throw new Exception("Die Kamera liefert weder Standbild noch Videostrom-Adresse.");
             var bmp = new BitmapImage(); using (var ms = new MemoryStream(jpg)) { bmp.BeginInit(); bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.StreamSource = ms; bmp.EndInit(); }
-            bmp.Freeze(); _cam.Images[c.Id] = bmp; _cam.Status[c.Id] = $"Standbild vom {DateTime.Now:dd.MM.yyyy HH:mm:ss} (über {how})";
+            bmp.Freeze(); _cam.Images[c.Id] = bmp; AppEnv.Log($"Kamera {c.Name} ({c.Ip}): Standbild ok ({jpg.Length / 1024} KB, über {how})"); _cam.Status[c.Id] = $"Standbild vom {DateTime.Now:dd.MM.yyyy HH:mm:ss} (über {how})";
         }
-        catch (Exception ex) { _cam.Status[c.Id] = "Fehler: " + ex.Message; _camInfo.Remove(c.Id); }
+        catch (Exception ex) { AppEnv.Log($"Kamera {c.Name} ({c.Ip}): Standbild fehlgeschlagen: {ex.GetType().Name}: {ex.Message}"); _cam.Status[c.Id] = "Fehler: " + ex.Message; _camInfo.Remove(c.Id); }
         finally { _camBusy.Remove(c.Id); UpdateCameras(); UpdateHome(); }
     }
 }

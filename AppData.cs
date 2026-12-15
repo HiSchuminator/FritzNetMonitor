@@ -18,9 +18,13 @@ public static class AppEnv
             var f = System.IO.Path.Combine(Dir, "debug.log");
             lock (LogLock)
             {
-                var fi = new System.IO.FileInfo(f);
-                if (fi.Exists && fi.Length > 500_000) { var all = System.IO.File.ReadAllLines(f); System.IO.File.WriteAllLines(f, all.Skip(all.Length / 2)); }
-                System.IO.File.AppendAllText(f, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {msg.Replace('\n', ' ')}\n");
+                var line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {msg.Replace('\n', ' ')}";
+                var old = System.IO.File.Exists(f) ? System.IO.File.ReadAllLines(f).Where(l => l.Length > 0).ToList() : new List<string>();
+                // Älteres Protokoll (neueste Zeile unten) einmalig umdrehen: neueste Einträge stehen oben
+                if (old.Count > 1 && string.CompareOrdinal(old[0].Length >= 19 ? old[0][..19] : "", old[^1].Length >= 19 ? old[^1][..19] : "") < 0) old.Reverse();
+                if (old.Count > 5000) old = old.Take(2500).ToList();
+                old.Insert(0, line);
+                var tmp = f + ".tmp"; System.IO.File.WriteAllLines(tmp, old); System.IO.File.Move(tmp, f, true);
             }
         }
         catch { }

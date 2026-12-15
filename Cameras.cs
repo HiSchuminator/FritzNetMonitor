@@ -30,6 +30,10 @@ public record OnvifFound(string Ip, string Service, string Name, string Hardware
 /// <summary>ONVIF-Grundfunktionen: Suche im Heimnetz (WS-Discovery), Profile, Standbild- und Stream-Adresse. Funktioniert herstellerübergreifend (Tapo, Reolink, Hikvision, Dahua …).</summary>
 public static class Onvif
 {
+    /// <summary>Kamera-Protokoll (debug.log). Nie Kennwörter oder Zugangsdaten in der Adresse eintragen.</summary>
+    public static void L(string msg) => AppEnv.Log("Kamera: " + msg);
+    static string Act(string body) { var m = System.Text.RegularExpressions.Regex.Match(body, @"<(?:\w+:)?(\w+)"); return m.Success ? m.Groups[1].Value : "?"; }
+
     const string NsDev = "http://www.onvif.org/ver10/device/wsdl", NsMedia = "http://www.onvif.org/ver10/media/wsdl", NsSch = "http://www.onvif.org/ver10/schema";
 
     // ---------- Suche ----------
@@ -75,9 +79,11 @@ public static class Onvif
                     if (f != null) lock (found) found[f.Ip] = f;
                 }
             }
-            catch { }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { L($"Suche über {local}: {ex.Message}"); }
         });
         await Task.WhenAll(tasks);
+        L($"Suche im Netz: {found.Count} Kamera(s) gefunden über {ifs.Count} Netzwerkadapter");
         return found.Values.OrderBy(f => f.Ip, StringComparer.Ordinal).ToList();
     }
 
@@ -106,13 +112,17 @@ public static class Onvif
         string? hdr = null;
         if (!string.IsNullOrEmpty(user)) hdr = SecurityHeader(user, pw ?? "", DateTime.UtcNow + (skew ?? TimeSpan.Zero), RandomNumberGenerator.GetBytes(16));
         using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = new StringContent(Envelope(body, hdr), Encoding.UTF8, "application/soap+xml") };
-        using var resp = await Http.SendAsync(req);
+        HttpResponseMessage resp;
+        try { resp = await Http.SendAsync(req); }
+        catch (Exception ex) { L($"{Act(body)} an {StripCreds(url)}: keine Verbindung ({ex.GetType().Name}: {(ex.InnerException ?? ex).Message})"); throw; }
+        using var _r = resp;
         var text = await resp.Content.ReadAsStringAsync();
-        XDocument doc; try { doc = XDocument.Parse(text); } catch { throw new Exception("Unerwartete Antwort der Kamera (HTTP " + (int)resp.StatusCode + ")"); }
+        XDocument doc; try { doc = XDocument.Parse(text); } catch { L($"{Act(body)} an {StripCreds(url)}: keine gültige XML-Antwort (HTTP {(int)resp.StatusCode}, {text.Length} Zeichen)"); throw new Exception("Unerwartete Antwort der Kamera (HTTP " + (int)resp.StatusCode + ")"); }
         var fault = doc.Descendants().FirstOrDefault(e => e.Name.LocalName == "Fault");
         if (fault != null)
         {
             var reason = fault.Descendants().FirstOrDefault(e => e.Name.LocalName == "Text")?.Value ?? "Fehler";
+            L($"{Act(body)} an {StripCreds(url)}: Fehlermeldung der Kamera „{reason}“");
             throw new Exception(reason.Contains("Authorized", StringComparison.OrdinalIgnoreCase) || reason.Contains("Sender not", StringComparison.OrdinalIgnoreCase) ? "Anmeldung abgelehnt – Benutzername/Kennwort des Kamerakontos prüfen" : reason);
         }
         return doc;
@@ -131,7 +141,7 @@ public static class Onvif
             var cam = new DateTime(G("Year"), G("Month"), G("Day"), G("Hour"), G("Minute"), G("Second"), DateTimeKind.Utc);
             return cam - DateTime.UtcNow;
         }
-        catch { return TimeSpan.Zero; }
+        catch (Exception ex) { L("Zeitabfrage fehlgeschlagen, rechne ohne Zeitunterschied: " + ex.Message); return TimeSpan.Zero; }
     }
 
     public record CamInfo(string Manufacturer, string Model, string Firmware, string SnapshotUrl, string StreamUrl, string Profile);
@@ -143,21 +153,22 @@ public static class Onvif
         string man = "", mod = "", fw = "";
         try { var di = await Soap(service, $"<GetDeviceInformation xmlns=\"{NsDev}\"/>", user, pw, skew); man = V(di, "Manufacturer"); mod = V(di, "Model"); fw = V(di, "FirmwareVersion"); }
         catch (Exception ex) when (ex.Message.StartsWith("Anmeldung")) { throw; }
-        catch { }
+        catch (Exception ex) { L("GetDeviceInformation fehlgeschlagen: " + ex.Message); }
         var cap = await Soap(service, $"<GetCapabilities xmlns=\"{NsDev}\"><Category>Media</Category></GetCapabilities>", user, pw, skew);
         var media = cap.Descendants().Where(e => e.Name.LocalName == "Media").Select(m => m.Elements().FirstOrDefault(x => x.Name.LocalName == "XAddr")?.Value).FirstOrDefault(x => !string.IsNullOrEmpty(x)) ?? "";
-        if (media.Length == 0) throw new Exception("Die Kamera meldet keinen Medien-Dienst (ONVIF).");
+        if (media.Length == 0) { L("Kein Medien-Dienst (XAddr) in GetCapabilities"); throw new Exception("Die Kamera meldet keinen Medien-Dienst (ONVIF)."); }
         var prof = await Soap(media, $"<GetProfiles xmlns=\"{NsMedia}\"/>", user, pw, skew);
         var profiles = prof.Descendants().Where(e => e.Name.LocalName == "Profiles").Select(p => (Token: (string?)p.Attribute("token") ?? "", W: int.TryParse(p.Descendants().FirstOrDefault(x => x.Name.LocalName == "Width")?.Value, out var w) ? w : 0)).Where(p => p.Token.Length > 0).OrderBy(p => p.W == 0 ? 99999 : p.W).ToList();
-        if (profiles.Count == 0) throw new Exception("Die Kamera meldet kein Videoprofil.");
+        if (profiles.Count == 0) { L("Keine Videoprofile gemeldet"); throw new Exception("Die Kamera meldet kein Videoprofil."); }
         string snap = "", stream = "";
         foreach (var p in profiles)
         {
             if (snap.Length == 0)
-                try { var s = await Soap(media, $"<GetSnapshotUri xmlns=\"{NsMedia}\"><ProfileToken>{p.Token}</ProfileToken></GetSnapshotUri>", user, pw, skew); snap = V(s, "Uri"); } catch { }
+                try { var s = await Soap(media, $"<GetSnapshotUri xmlns=\"{NsMedia}\"><ProfileToken>{p.Token}</ProfileToken></GetSnapshotUri>", user, pw, skew); snap = V(s, "Uri"); } catch (Exception ex) { L($"GetSnapshotUri (Profil {p.Token}) fehlgeschlagen: {ex.Message}"); }
             if (stream.Length == 0)
                 try { var s = await Soap(media, $"<GetStreamUri xmlns=\"{NsMedia}\"><StreamSetup><Stream xmlns=\"{NsSch}\">RTP-Unicast</Stream><Transport xmlns=\"{NsSch}\"><Protocol>RTSP</Protocol></Transport></StreamSetup><ProfileToken>{p.Token}</ProfileToken></GetStreamUri>", user, pw, skew); stream = V(s, "Uri"); } catch { }
         }
+        L($"Verbunden: {man} {mod}, Firmware {fw}, {profiles.Count} Profil(e), Standbild-Adresse {(snap.Length > 0 ? "ja" : "nein")}, Stream-Adresse {(stream.Length > 0 ? "ja" : "nein")}, Zeitunterschied {skew.TotalSeconds:0} s");
         return new CamInfo(man, mod, fw, snap, stream, profiles[0].Token);
     }
 
@@ -205,8 +216,10 @@ public static class Onvif
     public static async Task<byte[]> SnapshotHttpAsync(string url, string user, string pw)
     {
         using var h = new HttpClient(new SocketsHttpHandler { Credentials = new NetworkCredential(user, pw), ConnectTimeout = TimeSpan.FromSeconds(5) }) { Timeout = TimeSpan.FromSeconds(12) };
-        var b = await h.GetByteArrayAsync(url);
-        if (!IsJpeg(b)) throw new Exception("Die Kamera hat kein Bild geliefert.");
+        byte[] b;
+        try { b = await h.GetByteArrayAsync(url); }
+        catch (Exception ex) { L($"Standbild von {StripCreds(url)} fehlgeschlagen: {ex.GetType().Name}: {(ex.InnerException ?? ex).Message}"); throw; }
+        if (!IsJpeg(b)) { L($"Standbild von {StripCreds(url)}: {b.Length} Byte, aber kein JPEG"); throw new Exception("Die Kamera hat kein Bild geliefert."); }
         return b;
     }
 
@@ -221,17 +234,17 @@ public static class Onvif
     /// <summary>Zieht ein einzelnes Bild aus dem RTSP-Stream (nur wenn ffmpeg auf dem Rechner vorhanden ist). Die Zugangsdaten stehen dabei in der Aufrufzeile des Programms.</summary>
     public static async Task<byte[]> SnapshotRtspAsync(string rtsp, string user, string pw)
     {
-        var ff = FindFfmpeg() ?? throw new Exception("NOFFMPEG");
+        var ff = FindFfmpeg(); if (ff == null) { L("ffmpeg nicht gefunden – kein Standbild aus dem Videostrom möglich"); throw new Exception("NOFFMPEG"); }
         var u = new UriBuilder(rtsp) { UserName = Uri.EscapeDataString(user), Password = Uri.EscapeDataString(pw) }.Uri.AbsoluteUri;
         var tmp = Path.Combine(Path.GetTempPath(), "fnm-cam-" + Guid.NewGuid().ToString("N") + ".jpg");
         try
         {
             var psi = new ProcessStartInfo(ff) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true };
             foreach (var a in new[] { "-y", "-loglevel", "error", "-rtsp_transport", "tcp", "-i", u, "-frames:v", "1", "-q:v", "3", tmp }) psi.ArgumentList.Add(a);
-            using var p = Process.Start(psi)!;
+            using var p = Process.Start(psi)!; var errTask = p.StandardError.ReadToEndAsync();
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            try { await p.WaitForExitAsync(cts.Token); } catch (OperationCanceledException) { try { p.Kill(true); } catch { } throw new Exception("Zeitüberschreitung beim Lesen des Streams."); }
-            if (!File.Exists(tmp)) throw new Exception("ffmpeg konnte kein Bild lesen (Kennwort/Adresse prüfen).");
+            try { await p.WaitForExitAsync(cts.Token); } catch (OperationCanceledException) { try { p.Kill(true); } catch { } L($"Videostrom {StripCreds(rtsp)}: Zeitüberschreitung nach 20 s"); throw new Exception("Zeitüberschreitung beim Lesen des Streams."); }
+            if (!File.Exists(tmp)) { var err = (await errTask).Replace(pw, "***").Replace(Uri.EscapeDataString(pw), "***").Replace("\r", " ").Replace("\n", " "); L($"ffmpeg ohne Bild (Exitcode {p.ExitCode}) für {StripCreds(rtsp)}: {(err.Length > 300 ? err[..300] : err)}"); throw new Exception("ffmpeg konnte kein Bild lesen (Kennwort/Adresse prüfen)."); }
             return await File.ReadAllBytesAsync(tmp);
         }
         finally { try { File.Delete(tmp); } catch { } }
