@@ -9,10 +9,21 @@ public static class AppEnv
     public static bool Demo;
 
     /// <summary>Kleine Diagnosedatei (nur Fehlertexte, keine Kennwörter).</summary>
+    static readonly object LogLock = new();
     public static void Log(string msg)
     {
         if (Demo) return;
-        try { System.IO.File.AppendAllText(System.IO.Path.Combine(Dir, "debug.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {msg}\n"); } catch { }
+        try
+        {
+            var f = System.IO.Path.Combine(Dir, "debug.log");
+            lock (LogLock)
+            {
+                var fi = new System.IO.FileInfo(f);
+                if (fi.Exists && fi.Length > 500_000) { var all = System.IO.File.ReadAllLines(f); System.IO.File.WriteAllLines(f, all.Skip(all.Length / 2)); }
+                System.IO.File.AppendAllText(f, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {msg.Replace('\n', ' ')}\n");
+            }
+        }
+        catch { }
     }
 
     /// <summary>Profilname (--profile NAME) für eine weitere FRITZ!Box; leer = Standardprofil.</summary>

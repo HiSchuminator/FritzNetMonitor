@@ -87,6 +87,7 @@
                     <Button x:Name="SecurityButton" Content="🔓  Sicherheit" Style="{StaticResource SideBtn}" Click="Security_Click"/>
                     <Button x:Name="SettingsNavButton" Content="⚙  Einstellungen" Style="{StaticResource SideBtn}" Click="Settings_Click" ToolTip="Einstellungen"/>
                     <Button Content="?  Hilfe" Style="{StaticResource SideBtn}" Click="Help_Click" ToolTip="Hilfe (F1)"/>
+                    <Button Content="📋  Protokoll" Style="{StaticResource SideBtn}" Click="Log_Click" ToolTip="Protokoll der App öffnen (Starts, Fehler, Aktionen) – zum Auswerten oder Weitergeben"/>
                     <Button Content="⎋  Abmelden" Style="{StaticResource SideBtn}" Click="Logout_Click"/>
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">

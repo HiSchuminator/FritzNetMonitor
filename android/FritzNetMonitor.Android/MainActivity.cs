@@ -39,6 +39,7 @@ public partial class MainActivity : Activity
     {
         base.OnCreate(b);
         var prevTrace = Crumb.Init(this); Crumb.Mark("OnCreate");
+        AppEnv.LogPath = System.IO.Path.Combine(FilesDir!.AbsolutePath, "app.log"); AppEnv.Log("Start v" + AppVersion() + " · Android " + global::Android.OS.Build.VERSION.Release + " · " + global::Android.OS.Build.Model);
         new Handler(Looper.MainLooper!).PostDelayed(() => Crumb.Mark("STABLE"), 7000);
         // Fehlerprotokoll: unbehandelte Fehler landen in einer Datei und werden beim nächsten Start angezeigt (zum Weitergeben)
         AppDomain.CurrentDomain.UnhandledException += (_, e) => SaveCrash(e.ExceptionObject as Exception);
@@ -157,17 +158,18 @@ public partial class MainActivity : Activity
             try { _smart = await _client.GetSmartDevicesAsync(); } catch (Exception ex) { _smart = new(); AppEnv.Log("Smart Home: " + ex.Message); }
             try { _wan = await _client.GetWanAsync(); } catch (Exception ex) { _wan = null; AppEnv.Log("WAN: " + ex.Message); }
             try { Hist.Record(this, _net, _smart, _wan); } catch (Exception ex) { AppEnv.Log("Verlauf: " + ex.Message); }
+            AppEnv.Log($"Geladen: {_net.Count} Geräte ({_net.Count(d => d.IsOnline)} online), {_smart.Count} Smart-Home-Geräte, Internet {(_wan?.Connected == true ? "ok" : "?")}");
             Crumb.Mark("Daten geladen"); _loaded = DateTime.Now; _status.Text = "Stand: " + _loaded.ToString("HH:mm:ss");
         }
-        catch (Exception ex) { _status.Text = "Keine Verbindung: " + ex.Message; }
+        catch (Exception ex) { _status.Text = "Keine Verbindung: " + ex.Message; AppEnv.Log("Laden fehlgeschlagen: " + ex.GetType().Name + ": " + ex.Message); }
         finally { _busy = false; }
         Render();
     }
 
     async Task Act(string ok, Func<FritzClient, Task> a)
     {
-        try { await a(_client!); Toast(ok); await Task.Delay(1500); await LoadAsync(); }
-        catch (Exception ex) { Toast("Fehlgeschlagen: " + ex.Message); }
+        try { await a(_client!); AppEnv.Log("Aktion ok: " + ok); Toast(ok); await Task.Delay(1500); await LoadAsync(); }
+        catch (Exception ex) { AppEnv.Log("Aktion fehlgeschlagen: " + ex.GetType().Name + ": " + ex.Message); Toast("Fehlgeschlagen: " + ex.Message); }
     }
 
     // ---------- Seiten ----------
@@ -177,6 +179,7 @@ public partial class MainActivity : Activity
         try { UpdateNavBadges(); } catch (Exception ex) { AppEnv.Log("Badges: " + ex.Message); }
         for (int i = 0; i < _nav.ChildCount; i++) { var t = (TextView)_nav.GetChildAt(i)!; bool on = (string?)t.Tag == _page; t.SetTextColor(on ? Accent : Muted); t.SetTypeface(on ? Typeface.DefaultBold : Typeface.Default, on ? TypefaceStyle.Bold : TypefaceStyle.Normal); }
         Crumb.Mark("Render " + _page); _content.RemoveAllViews();
+        if (_page == "log") { try { LogPage(); } catch (Exception ex) { NewCard().AddView(Tv("Protokoll nicht lesbar: " + ex.Message, 13, Bad, false)); } return; }
         if (_page == "help") { try { HelpPage(); } catch (Exception ex) { SaveCrash(ex); NewCard().AddView(Tv("Die Hilfe konnte nicht angezeigt werden: " + ex.Message, 13, Bad, false)); } return; }
         if (_client == null) { var c = NewCard(); c.AddView(Tv("Noch nicht verbunden. Tippen Sie auf ⚙, um die FRITZ!Box einzutragen.", 14, Ink, false)); return; }
         try { switch (_page) { case "devices": Devices2(); break; case "heat": Heat(); break; case "plugs": Plugs2(); break; case "history": HistoryPage(); break; default: Home(); break; } }
@@ -342,6 +345,7 @@ public partial class MainActivity : Activity
         void Section(string head, string body) { var c = NewCard(); c.AddView(Tv(head, 16, Ink, true)); var b = Tv(body, 13, Ink, false); b.SetPadding(0, Dp(4), 0, 0); b.SetLineSpacing(0, 1.15f); c.AddView(b); }
         var top = NewCard(); top.AddView(Tv("Hilfe", 20, Ink, true));
         top.AddView(Tv("Die App zeigt auf dem Handy, was Ihre FRITZ!Box im Heimnetz sieht, und steuert Heizkörperregler und Steckdosen. Sie spricht nur mit Ihrer FRITZ!Box – ohne Cloud und ohne Konto bei uns. Das Handy muss dafür im Heimnetz (WLAN) sein.", 13, Muted, false));
+        var lg = Btn("📋 Protokoll anzeigen / teilen", () => { _page = "log"; Render(); }); top.AddView(lg);
         var back = Btn("Zurück zur Übersicht", () => { _page = "home"; Render(); }); var bl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent); bl.TopMargin = Dp(8); top.AddView(back, bl);
         Section("Verbinden", "Tippen Sie auf ⚙ und tragen Sie die Adresse der FRITZ!Box (meist „fritz.box“), den Benutzernamen und das Kennwort ein. Lassen Sie den Benutzernamen leer, wird er automatisch erkannt. Das Kennwort wird verschlüsselt im Android-Keystore Ihres Handys gespeichert und nur an Ihre FRITZ!Box gesendet.\n\nTipp: Legen Sie in der FRITZ!Box einen eigenen Benutzer mit den Rechten „Smart Home“ und „FRITZ!Box Einstellungen“ an, statt Ihr Hauptkennwort zu verwenden.");
         Section("Übersicht", "Begrüßung und Gesamtzustand, vier Kacheln (Internet, Anschluss, Geräte online, Smart Home) mit Verlaufskurve der letzten 24 Stunden, Heizungsring und Liste der Geräte, die gerade nicht online sind. Mit ⟳ oben laden Sie neu; beim Öffnen der App passiert das automatisch, wenn die Daten älter als eine Minute sind.");

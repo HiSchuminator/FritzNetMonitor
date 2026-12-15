@@ -148,6 +148,18 @@ public partial class MainWindow
         if (anchor.Length > 0) _help.Goto(anchor);
     }
 
+    /// <summary>Protokolldatei (debug.log) im Editor öffnen.</summary>
+    void Log_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var f = Path.Combine(AppEnv.Dir, "debug.log");
+            if (!File.Exists(f)) File.WriteAllText(f, "");
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", "\"" + f + "\"") { UseShellExecute = true });
+        }
+        catch (Exception ex) { MessageBox.Show(this, "Protokoll konnte nicht geöffnet werden: " + ex.Message); }
+    }
+
     /// <summary>Hilfe-Seite aus der Exe in den Temp-Ordner schreiben und im Standardbrowser öffnen.</summary>
     void ShowHelpInBrowser(string anchor = "")
     {

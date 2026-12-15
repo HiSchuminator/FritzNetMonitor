@@ -3,7 +3,24 @@
 /// <summary>Android-Gegenstück zu AppEnv der Windows-App (nur das, was der gemeinsame Client braucht).</summary>
 public static class AppEnv
 {
-    public static void Log(string text) => global::Android.Util.Log.Debug("FritzNetMonitor", text);
+    public static string? LogPath;
+    static readonly object LogLock = new();
+    /// <summary>Protokoll: Logcat und Datei im App-Speicher (nur Meldungen, keine Kennwörter). Wird ab 200 KB auf die letzte Hälfte gekürzt.</summary>
+    public static void Log(string text)
+    {
+        global::Android.Util.Log.Debug("FritzNetMonitor", text);
+        try
+        {
+            if (LogPath == null) return;
+            lock (LogLock)
+            {
+                var fi = new System.IO.FileInfo(LogPath);
+                if (fi.Exists && fi.Length > 200_000) { var all = System.IO.File.ReadAllLines(LogPath); System.IO.File.WriteAllLines(LogPath, all.Skip(all.Length / 2)); }
+                System.IO.File.AppendAllText(LogPath, DateTime.Now.ToString("dd.MM. HH:mm:ss") + " " + text.Replace('\n', ' ') + "\n");
+            }
+        }
+        catch { }
+    }
 }
 
 /// <summary>Kurzfassung von ConnTypes der Windows-App (die dortige Fassung hängt an WPF-Farben): nur die Namen.</summary>

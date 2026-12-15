@@ -1,4 +1,5 @@
 using Android.App;
+using Android.Content;
 using Android.Graphics;
 using Android.Graphics.Drawables;
 using Android.Text;
@@ -171,4 +172,23 @@ public partial class MainActivity
         "off" => "Der Regler ist aus: er hält nur Frostschutz (etwa 8 °C). Zum Heizen ein Soll einstellen oder + drücken.",
         _ => "Der Regler antwortet nicht: Batterie, Funkreichweite zur FRITZ!Box oder Anlernen prüfen."
     };
+}
+
+public partial class MainActivity
+{
+    void LogPage()
+    {
+        var path = AppEnv.LogPath; string text = "";
+        try { if (path != null && System.IO.File.Exists(path)) text = System.IO.File.ReadAllText(path); } catch (Exception ex) { text = "Lesefehler: " + ex.Message; }
+        var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries); var tail = string.Join("\n", lines.Skip(Math.Max(0, lines.Length - 150)));
+        var top = NewCard(); top.AddView(Tv("Protokoll", 20, Ink, true));
+        top.AddView(Tv($"{lines.Length} Zeilen (hier die letzten 150). Enthält Starts, Ladevorgänge, Aktionen und Fehler – keine Kennwörter. „Teilen“ schickt den Text z. B. per Mail oder Messenger, damit er ausgewertet werden kann.", 12, Muted, false));
+        var row = new LinearLayout(this) { Orientation = Orientation.Horizontal };
+        row.AddView(Btn("Teilen", () => { var i = new Intent(Intent.ActionSend); i.SetType("text/plain"); i.PutExtra(Intent.ExtraSubject, "FritzNetMonitor Protokoll"); i.PutExtra(Intent.ExtraText, "FritzNetMonitor " + AppVersion() + "\n" + text); StartActivity(Intent.CreateChooser(i, "Protokoll teilen")); }));
+        row.AddView(Btn("Kopieren", () => { ((Android.Content.ClipboardManager)GetSystemService(ClipboardService)!).PrimaryClip = Android.Content.ClipData.NewPlainText("Protokoll", text); Toast("Kopiert"); }));
+        row.AddView(Btn("Leeren", () => Ask("Protokoll löschen?", () => { try { if (path != null) System.IO.File.Delete(path); } catch { } Render(); })));
+        top.AddView(row);
+        var c = NewCard(); var t = Tv(tail.Length > 0 ? tail : "Noch keine Einträge.", 11, Ink, false); t.SetTypeface(Typeface.Monospace, TypefaceStyle.Normal); t.SetTextIsSelectable(true); c.AddView(t);
+        var back = Btn("Zurück zur Hilfe", () => { _page = "help"; Render(); }); top.AddView(back);
+    }
 }
