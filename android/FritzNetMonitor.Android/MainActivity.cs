@@ -157,6 +157,7 @@ public partial class MainActivity : Activity
             _net = await _client.GetNetworkDevicesAsync();
             try { _smart = await _client.GetSmartDevicesAsync(); } catch (Exception ex) { _smart = new(); AppEnv.Log("Smart Home: " + ex.Message); }
             try { _wan = await _client.GetWanAsync(); } catch (Exception ex) { _wan = null; AppEnv.Log("WAN: " + ex.Message); }
+            try { PowerLog.Record(this, _smart); } catch (Exception ex) { AppEnv.Log("Stromverlauf: " + ex.Message); }
             try { Hist.Record(this, _net, _smart, _wan); } catch (Exception ex) { AppEnv.Log("Verlauf: " + ex.Message); }
             AppEnv.Log($"Geladen: {_net.Count} Geräte ({_net.Count(d => d.IsOnline)} online), {_smart.Count} Smart-Home-Geräte, Internet {(_wan?.Connected == true ? "ok" : "?")}");
             Crumb.Mark("Daten geladen"); _loaded = DateTime.Now; _status.Text = "Stand: " + _loaded.ToString("HH:mm:ss");

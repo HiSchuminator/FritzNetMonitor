@@ -161,6 +161,7 @@ public partial class MainActivity
             }
             WithTip(c, "Steckdosenkachel", "Der Schalter schaltet die Steckdose (mit Rückfrage). Die große Zahl ist die Leistung in Watt, der Balken vergleicht mit der stärksten Steckdose. Blau = an, grau = aus, rot = nicht erreichbar.");
         }
+        PowerMonthCard();
     }
 
     static string HeatExplain(string kind) => kind switch

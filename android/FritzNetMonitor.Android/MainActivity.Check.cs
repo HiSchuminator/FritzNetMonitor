@@ -14,7 +14,7 @@ public partial class MainActivity
         ["home"] = "Überblick: Internet, Geräte, Heizung und Smart Home auf einen Blick. Tippen Sie eine Kachel an, um Details zu sehen.",
         ["devices"] = "Alle Geräte im Heimnetz: online/offline, Verbindung und Adresse. Tippen Sie ein Gerät an für Details und Aktionen (z. B. aufwecken).",
         ["heat"] = "Heizkörperregler: Ist- und Solltemperatur je Raum. Die Solltemperatur können Sie ändern (mit Rückfrage).",
-        ["plugs"] = "Steckdosen mit Leistung in Watt. Mit dem Schalter schalten Sie ein oder aus (mit Rückfrage).",
+        ["plugs"] = "Steckdosen mit Leistung in Watt; unten der Verbrauch je Monat mit Kosten. Mit dem Schalter schalten Sie ein oder aus (mit Rückfrage).",
         ["history"] = "Verlauf der letzten Stunden: Internet, Geräte online, Temperaturen. Damit erkennen Sie Ausfälle und Trends.",
         ["cams"] = "Kameras: Erreichbarkeit und Live-Bild im Heimnetz. Hier fügen Sie Kameras hinzu, bearbeiten oder entfernen sie.",
         ["check"] = "Prüft die Einstellungen Ihrer FRITZ!Box auf typische Fehler (Updates, Fernzugriff, Portfreigaben, WLAN-Schutz) und sagt, was zu tun ist. Die App liest nur und ändert nichts.",
