@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -20,7 +21,10 @@ public class CamView : ScrollViewer
     public Action<CamEntry, double, double>? PtzRequested; public Action<CamEntry>? PtzHomeRequested; public Action<CamEntry, bool>? PrivacyRequested;
     public Action<CamEntry>? SnapshotRequested, CredsRequested, RemoveRequested, CopyRequested;
     public Action<NetDevice>? AddSuspect;
-    public Action<bool>? AutoChanged; public bool Auto;
+    public Action<int>? IntervalChanged; public int Interval = 30;
+    public Action<bool>? GridChanged; public bool GridMode;
+    public Action<CamEntry>? BigRequested; public Func<CamEntry, bool> Down = _ => false;
+    static readonly (int Sec, string Label)[] Intervals = { (0, "nur auf Klick"), (10, "alle 10 Sekunden"), (30, "alle 30 Sekunden"), (60, "jede Minute"), (300, "alle 5 Minuten") };
     public string Info = "";
 
     static Brush Muted => (Brush)Application.Current.FindResource("Muted");
@@ -33,11 +37,11 @@ public class CamView : ScrollViewer
     {
         _p.Children.Clear();
         {
-            var all = Cams(); int on = all.Count(c => Online(c) == true), off = all.Count(c => Online(c) == false);
+            var all = Cams(); int on = all.Count(c => Online(c) == true && !Down(c)), off = all.Count(c => Online(c) == false || Down(c));
             _p.Children.Add(all.Count == 0
                 ? Ui.Hero("📷", "Noch keine Kamera eingerichtet", "Kameras im Heimnetz lassen sich unten suchen oder per IP-Adresse hinzufügen.", Ui.Gray)
                 : Ui.Hero("📷", on == all.Count ? "Alle Kameras erreichbar" : off > 0 ? $"{off} Kamera(s) nicht erreichbar" : "Kamera-Status wird ermittelt", $"{all.Count} eingerichtet · {on} online"
-                    + (all.Count - on - off > 0 ? $" · {all.Count - on - off} unbekannt" : ""), on == all.Count ? Ui.Green : off > 0 ? Ui.Red : Ui.Gray, Auto ? "Standbilder aktualisieren automatisch" : ""));
+                    + (all.Count - on - off > 0 ? $" · {all.Count - on - off} unbekannt" : ""), on == all.Count ? Ui.Green : off > 0 ? Ui.Red : Ui.Gray, Interval > 0 ? "Standbild " + Intervals.OrderBy(i => Math.Abs(i.Sec - Interval)).First().Label : ""));
         }
         var top = new StackPanel();
         top.Children.Add(new TextBlock { Text = "Kameras", FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 0, 0, 4) });
@@ -45,18 +49,45 @@ public class CamView : ScrollViewer
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(Btn("Kameras im Netz suchen …", () => DiscoverRequested?.Invoke(), "Sucht im Heimnetz nach Kameras, die den offenen Standard ONVIF sprechen. Es werden nur Anfragen im eigenen Netz gesendet."));
         row.Children.Add(Btn("Per IP-Adresse hinzufügen …", () => AddManualRequested?.Invoke(), "Fügt eine Kamera von Hand hinzu, wenn die Suche sie nicht findet. Sie brauchen IP-Adresse und das Kamerakonto aus der Kamera-App."));
-        var chk = new CheckBox { Content = "Standbilder automatisch aktualisieren (alle 10 s, nur auf dieser Seite)", IsChecked = Auto, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), ToolTip = "Lädt die Standbilder neu, solange diese Seite offen ist. Das erzeugt etwas Netzwerkverkehr zu den Kameras." };
-        chk.Click += (_, _) => { Auto = chk.IsChecked == true; AutoChanged?.Invoke(Auto); };
-        row.Children.Add(chk); top.Children.Add(row);
+        var lbl = new TextBlock { Text = "Standbilder:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 6, 0), Foreground = Muted };
+        var cb = new ComboBox { Width = 150, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Wie oft die Standbilder neu geladen werden, solange diese Seite offen ist. Bei vielen Kameras einen größeren Abstand wählen: jedes Bild startet ffmpeg und belastet den PC und die Kameras." };
+        foreach (var it in Intervals) cb.Items.Add(it.Label);
+        cb.SelectedIndex = Array.IndexOf(Intervals, Intervals.OrderBy(i => Math.Abs(i.Sec - Interval)).First());
+        cb.SelectionChanged += (_, _) => { if (cb.SelectedIndex >= 0) { Interval = Intervals[cb.SelectedIndex].Sec; IntervalChanged?.Invoke(Interval); } };
+        var vl = new TextBlock { Text = "Ansicht:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 6, 0), Foreground = Muted };
+        var vb = new ComboBox { Width = 110, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Kacheln: jede Kamera mit Bedienelementen. Raster: nur die Bilder nebeneinander; ein Klick öffnet die Großansicht." };
+        vb.Items.Add("Kacheln"); vb.Items.Add("Raster"); vb.SelectedIndex = GridMode ? 1 : 0;
+        vb.SelectionChanged += (_, _) => { bool g = vb.SelectedIndex == 1; if (g != GridMode) { GridMode = g; GridChanged?.Invoke(g); } };
+        row.Children.Add(lbl); row.Children.Add(cb); row.Children.Add(vl); row.Children.Add(vb);
+        top.Children.Add(row);
         if (Info.Length > 0) top.Children.Add(new TextBlock { Text = Info, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         _p.Children.Add(Card(top));
 
         var cams = Cams();
         var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 4) };
+        if (GridMode)
+        {
+            foreach (var c in cams)
+            {
+                var cc = c; bool down = Down(c) || Online(c) == false;
+                var cell = new StackPanel();
+                Border imgB = Images.TryGetValue(c.Id, out var gi)
+                    ? new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Child = new Image { Source = gi, Stretch = Stretch.Uniform, Width = 330 } }
+                    : new Border { CornerRadius = new CornerRadius(10), Background = Ui.Tint(Ui.Gray, 0.15), Width = 330, Height = 186, Child = new TextBlock { Text = down ? "nicht erreichbar" : "Noch kein Standbild", Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+                imgB.Cursor = Cursors.Hand; imgB.ToolTip = "Klick öffnet die Großansicht"; imgB.MouseLeftButtonUp += (_, _) => BigRequested?.Invoke(cc);
+                cell.Children.Add(imgB);
+                var cap = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 6, 0, 0) };
+                cap.Children.Add(new TextBlock { Text = "●  ", Foreground = down ? Ui.Red : Online(c) == true ? Ui.Green : Ui.Gray, VerticalAlignment = VerticalAlignment.Center });
+                cap.Children.Add(new TextBlock { Text = c.DisplayName, FontWeight = FontWeights.SemiBold }); cap.Children.Add(new TextBlock { Text = c.Room.Length > 0 ? "  ·  " + c.Room : "", Foreground = Muted });
+                cell.Children.Add(cap);
+                var gc = Ui.Card(cell, down ? Ui.Red : Online(c) == true ? Ui.Green : Ui.Gray, 10, new Thickness(6)); wrap.Children.Add(gc);
+            }
+        }
+        else
         foreach (var c in cams)
         {
             var sp = new StackPanel();
-            var online = Online(c);
+            var online = Down(c) ? false : Online(c);
             var edge = online == true ? Ui.Green : online == false ? Ui.Red : Ui.Gray;
             var head = new DockPanel { Margin = new Thickness(0, 0, 0, 2) };
             var pill = Ui.Pill(online == true ? "online" : online == false ? "offline" : "unbekannt", edge);
@@ -66,8 +97,9 @@ public class CamView : ScrollViewer
             sp.Children.Add(head);
             var sub = Ui.T(string.Join(" · ", new[] { c.Room, c.Hardware, c.Ip }.Where(x => x.Length > 0)), 12, false, "Muted", false); sub.Margin = new Thickness(0, 0, 0, 8); sp.Children.Add(sub);
             if (Images.TryGetValue(c.Id, out var img))
-                sp.Children.Add(new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 8), ToolTip = "Letztes Standbild. Mit „Standbild“ unten neu laden.", Child = new Image { Source = img, Stretch = Stretch.Uniform } });
+                sp.Children.Add(new Border { CornerRadius = new CornerRadius(10), ClipToBounds = true, Margin = new Thickness(0, 0, 0, 8), ToolTip = "Letztes Standbild. Klick öffnet die Großansicht; „Standbild“ unten lädt neu.", Child = new Image { Source = img, Stretch = Stretch.Uniform } });
             else sp.Children.Add(new Border { CornerRadius = new CornerRadius(10), Background = Ui.Tint(Ui.Gray, 0.15), Height = 150, Margin = new Thickness(0, 0, 0, 8), Child = new TextBlock { Text = "Noch kein Standbild", Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
+            if (sp.Children[sp.Children.Count - 1] is Border ib) { ib.Cursor = Cursors.Hand; var cc = c; ib.MouseLeftButtonUp += (_, _) => BigRequested?.Invoke(cc); }
             if (Status.TryGetValue(c.Id, out var st) && st.Length > 0) sp.Children.Add(new TextBlock { Text = st, Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
             sp.Children.Add(PtzPad(c));
             var r = new WrapPanel();

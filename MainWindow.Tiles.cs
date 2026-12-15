@@ -116,7 +116,7 @@ public partial class MainWindow
         SetBadge(NavHeat, win > 0 ? $"{win} offen" : "", Ui.Amber);
         var cams = AppSettingsStore.Current.Cameras;
         int camOn = cams.Count(c => _netAll.FirstOrDefault(d => d.Ip == c.Ip)?.IsOnline == true);
-        SetBadge(NavCam, cams.Count == 0 ? "" : $"{camOn}/{cams.Count}", camOn == cams.Count ? Ui.Green : Ui.Amber);
+        SetBadge(NavCam, cams.Count == 0 ? "" : _camDown.Count > 0 ? $"{_camDown.Count} ⚠" : $"{camOn}/{cams.Count}", _camDown.Count > 0 ? Ui.Red : camOn == cams.Count ? Ui.Green : Ui.Amber);
         var w = _zigAll.Where(d => d.PowerW != null).Sum(d => d.PowerW!.Value);
         SetBadge(NavPower, _zigAll.Any(d => d.PowerW != null) ? $"{w:0} W" : "", Ui.Blue);
         SetBadge(NavInet, _wan == null ? "" : inetOk ? "●" : "offline", inetOk ? Ui.Green : Ui.Red);

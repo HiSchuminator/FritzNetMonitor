@@ -154,6 +154,8 @@ public class AppSettings
     public string PlanCloudLastHash { get; set; } = "";    // Stand des zuletzt hochgeladenen Plans
     public DateTime PlanCloudLastUpload { get; set; }
     public DateTime PlanCloudAskedAt { get; set; }
+    public int CamIntervalSec { get; set; } = 30;          // Standbilder der Kameras: Abstand in Sekunden (0 = nur auf Klick)
+    public bool CamGrid { get; set; }                      // Kameraseite als Raster statt als Kacheln
     public bool TileView { get; set; } = true;             // Geräte und Smart Home als Kacheln (false = Tabelle)
     public bool AutoBackup { get; set; }
     public string AutoBackupDir { get; set; } = "";      // leer = Dokumente\FritzNetMonitor-Sicherung

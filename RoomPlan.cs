@@ -223,7 +223,7 @@ public class PlanView : Grid
         Children.Add(left);
         _unplaced.SelectionChanged += (_, _) =>
         {
-            if (_unplaced.SelectedItem is ListBoxItem li && li.Tag is string k) { _placeKey = k; StartMode(Mode.Place, "Jetzt auf den Plan klicken, um „" + li.Content + "“ zu platzieren."); }
+            if (_unplaced.SelectedItem is ListBoxItem li && li.Tag is string k) { _placeKey = k; StartMode(Mode.Place, "Jetzt auf den Plan klicken, um „" + KeyName(k) + "“ zu platzieren."); }
         };
 
         // Bühne
@@ -482,13 +482,23 @@ public class PlanView : Grid
         return new MapNode { Name = d?.DisplayName ?? s?.DisplayName ?? key, Net = d, Smart = s, Kind = s != null ? (s.Radio == "DECT" ? NodeKind.Dect : NodeKind.Zigbee) : NodeKind.Client, Model = d?.Model ?? "" };
     }
 
+    /// <summary>Listenname; bei eingerichteten Kameras (Tapo C200/C230 …) zur Unterscheidung mit der eigenen Bezeichnung, z. B. „C200 (Springer)“.</summary>
+    string ListLabel(string k)
+    {
+        var name = KeyName(k); var d = _net.FirstOrDefault(x => x.Key == k);
+        if (d == null) return name;
+        string mac = new string((d.Mac ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
+        var cam = AppSettingsStore.Current.Cameras.FirstOrDefault(c => (d.Ip.Length > 0 && c.Ip == d.Ip) || (c.Mac.Length > 0 && c.Mac == mac));
+        return cam != null && cam.Name.Length > 0 && !name.Contains(cam.Name, StringComparison.OrdinalIgnoreCase) ? $"{name} ({cam.Name})" : name;
+    }
+
     void RebuildList()
     {
         _unplaced.Items.Clear();
         var f = Floor;
         var keys = _net.Where(d => d.IsOnline && d.Key.Length > 0).Select(d => d.Key).Concat(_smart.Select(s => s.Key)).Distinct();
         foreach (var k in keys.Where(k => f == null || !f.Pos.ContainsKey(k)).OrderBy(KeyName, StringComparer.OrdinalIgnoreCase))
-            _unplaced.Items.Add(new ListBoxItem { Content = KeyName(k), Tag = k, Padding = new Thickness(6, 3, 6, 3) });
+            _unplaced.Items.Add(new ListBoxItem { Content = ListLabel(k), Tag = k, Padding = new Thickness(6, 3, 6, 3) });
     }
 
     // ---------- Zeichnen ----------

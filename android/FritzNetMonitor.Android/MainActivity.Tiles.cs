@@ -69,7 +69,7 @@ public partial class MainActivity
         if (_net.Count > 0) badge["devices"] = ($"{_net.Count(d => d.IsOnline)} online", Good);
         if (warn > 0) badge["heat"] = ($"{warn} ⚠", Warn);
         if (_smart.Any(d => d.HasSwitch && d.PowerW != null)) badge["plugs"] = ($"{w:0} W", Accent);
-        var names = new Dictionary<string, string> { ["home"] = "Übersicht", ["devices"] = "Geräte", ["heat"] = "Heizung", ["plugs"] = "Steckdosen", ["history"] = "Verlauf" };
+        var names = new Dictionary<string, string> { ["home"] = "Übersicht", ["devices"] = "Geräte", ["heat"] = "Heizung", ["plugs"] = "Steckdosen", ["history"] = "Verlauf", ["cams"] = "Kameras" };
         for (int i = 0; i < _nav.ChildCount; i++)
         {
             var t = (TextView)_nav.GetChildAt(i)!; var id = (string)t.Tag!; if (!names.TryGetValue(id, out var nm)) continue;

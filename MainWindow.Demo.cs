@@ -27,6 +27,7 @@ public partial class MainWindow
         RenderMap(true);
         UpdatePlan(); LoadDemoPlan(); RenderInet();
         { var a = Environment.GetCommandLineArgs(); int ti = Array.IndexOf(a, "--tab"); if (ti >= 0 && ti + 1 < a.Length) SelectTab(a[ti + 1]); else ApplyStartPage();
+          if (a.Contains("--render-test")) Dispatcher.BeginInvoke(RenderTest, DispatcherPriority.ApplicationIdle);
           int hi = Array.IndexOf(a, "--helpat"); if (hi >= 0 && hi + 1 < a.Length) { var id = a[hi + 1]; Dispatcher.BeginInvoke(() => ShowHelp(id), DispatcherPriority.ApplicationIdle); } }
 
         // Testhilfe: --png <datei> rendert die Karte in eine Bilddatei und beendet die App

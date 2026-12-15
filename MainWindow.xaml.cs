@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _tick.Tick += Tick;
-        InitPlan(); InitViews(); InitTiles(); AppEnv.Log("Start v" + (System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "?") + " · " + Environment.OSVersion.VersionString);
+        InitPlan(); InitViews(); InitTiles(); VersionText.Text = "·  Version " + ((System.Diagnostics.FileVersionInfo.GetVersionInfo(Environment.ProcessPath ?? "").ProductVersion ?? "").Split('+')[0]); AppEnv.Log("Start v" + (System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "?") + " · " + Environment.OSVersion.VersionString);
         GroupRoom.IsChecked = AppSettingsStore.Current.GroupByRoom; ApplyColumnVisibility();
         MapRenderer.NodeClicked += n => ShowDetail(DetailBuilder.FromMap(n, _shareAll));
         MapRenderer.WakeRequested += n => Dispatcher.BeginInvoke(new Action(() => { if (n.Net != null) WakeDevice(n.Net); }));

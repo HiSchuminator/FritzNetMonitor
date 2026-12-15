@@ -20,6 +20,7 @@ public class CamEntry
     public string Service { get; set; } = "";     // ONVIF-Geräteadresse, z. B. http://192.168.178.50:2020/onvif/device_service
     public string User { get; set; } = "";
     public string Room { get; set; } = "";
+    public string Mac { get; set; } = "";         // MAC-Adresse (ohne Trennzeichen), damit die App die Kamera nach einer neuen Adresse wiederfindet
     public string Hardware { get; set; } = "";
     public string DisplayName => Name.Length > 0 ? Name : Ip;
     public string PwTarget => AppEnv.ProfilePrefix + "cam:" + Id;

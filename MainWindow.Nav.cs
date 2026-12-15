@@ -66,7 +66,7 @@ public partial class MainWindow
         _home = new HomeView { Go = SelectTab, Greeting = () => AppEnv.Profile.Length > 0 ? AppEnv.Profile : "FRITZ!Box" }; HomeHost.Content = _home;
     }
 
-    void UpdatePlan() { _plan?.Update(_netAll, _zigAll, _mapRoot); _power?.Update(_zigAll); UpdateHeat(); UpdateCameras(); UpdateHome(); _log?.Refresh(); UpdateNavBadges(); }
+    void UpdatePlan() { try { FollowCameraAddresses(); } catch (Exception ex) { AppEnv.Log("Kameraadresse: " + ex.Message); } _plan?.Update(_netAll, _zigAll, _mapRoot); _power?.Update(_zigAll); UpdateHeat(); UpdateCameras(); UpdateHome(); _log?.Refresh(); UpdateNavBadges(); }
 
     void UpdateHome() => _home?.Update(_wan, _netAll, _zigAll, AppSettingsStore.Current.Cameras, _cam?.Images ?? new(), c => _netAll.FirstOrDefault(d => d.Ip == c.Ip) is { } d ? d.IsOnline : (bool?)null);
 
@@ -146,18 +146,6 @@ public partial class MainWindow
         if (cur != "HelpTab") _tabBeforeHelp = cur;
         Tabs.SelectedItem = HelpTab;
         if (anchor.Length > 0) _help.Goto(anchor);
-    }
-
-    /// <summary>Protokolldatei (debug.log) im Editor öffnen.</summary>
-    void Log_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var f = Path.Combine(AppEnv.Dir, "debug.log");
-            if (!File.Exists(f)) File.WriteAllText(f, "");
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("notepad.exe", "\"" + f + "\"") { UseShellExecute = true });
-        }
-        catch (Exception ex) { MessageBox.Show(this, "Protokoll konnte nicht geöffnet werden: " + ex.Message); }
     }
 
     /// <summary>Hilfe-Seite aus der Exe in den Temp-Ordner schreiben und im Standardbrowser öffnen.</summary>

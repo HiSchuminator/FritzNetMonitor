@@ -79,9 +79,9 @@ public partial class MainActivity : Activity
         var sv = new ScrollView(this); _content = new LinearLayout(this) { Orientation = Orientation.Vertical }; _content.SetPadding(Dp(12), Dp(4), Dp(12), Dp(12));
         sv.AddView(_content); root.AddView(sv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, 0, 1));
         _nav = new LinearLayout(this) { Orientation = Orientation.Horizontal }; _nav.SetBackgroundColor(Card); _nav.SetPadding(Dp(6), Dp(6), Dp(6), Dp(12));
-        foreach (var (id, label) in new[] { ("home", "Übersicht"), ("devices", "Geräte"), ("heat", "Heizung"), ("plugs", "Steckdosen"), ("history", "Verlauf") })
+        foreach (var (id, label) in new[] { ("home", "Übersicht"), ("devices", "Geräte"), ("heat", "Heizung"), ("plugs", "Steckdosen"), ("history", "Verlauf"), ("cams", "Kameras") })
         {
-            var t = Tv(label, 12, Muted, false); t.Gravity = GravityFlags.Center; t.Tag = id; t.SetPadding(0, Dp(10), 0, Dp(10));
+            var t = Tv(label, 11, Muted, false); t.Gravity = GravityFlags.Center; t.Tag = id; t.SetPadding(0, Dp(10), 0, Dp(10));
             t.Click += (_, _) => { _page = id; _heatSel = null; Render(); };
             var nlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1); nlp.SetMargins(Dp(2), 0, Dp(2), 0); _nav.AddView(t, nlp);
         }
@@ -180,6 +180,7 @@ public partial class MainActivity : Activity
         for (int i = 0; i < _nav.ChildCount; i++) { var t = (TextView)_nav.GetChildAt(i)!; bool on = (string?)t.Tag == _page; t.SetTextColor(on ? Accent : Muted); t.SetTypeface(on ? Typeface.DefaultBold : Typeface.Default, on ? TypefaceStyle.Bold : TypefaceStyle.Normal); }
         Crumb.Mark("Render " + _page); _content.RemoveAllViews();
         if (_page == "log") { try { LogPage(); } catch (Exception ex) { NewCard().AddView(Tv("Protokoll nicht lesbar: " + ex.Message, 13, Bad, false)); } return; }
+        if (_page == "cams") { try { CamsPage(); } catch (Exception ex) { SaveCrash(ex); NewCard().AddView(Tv("Die Kameras konnten nicht angezeigt werden: " + ex.Message, 13, Bad, false)); } return; }
         if (_page == "help") { try { HelpPage(); } catch (Exception ex) { SaveCrash(ex); NewCard().AddView(Tv("Die Hilfe konnte nicht angezeigt werden: " + ex.Message, 13, Bad, false)); } return; }
         if (_client == null) { var c = NewCard(); c.AddView(Tv("Noch nicht verbunden. Tippen Sie auf ⚙, um die FRITZ!Box einzutragen.", 14, Ink, false)); return; }
         try { switch (_page) { case "devices": Devices2(); break; case "heat": Heat(); break; case "plugs": Plugs2(); break; case "history": HistoryPage(); break; default: Home(); break; } }

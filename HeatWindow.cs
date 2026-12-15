@@ -55,7 +55,7 @@ public partial class MainWindow
             if (hit == null) continue;
             var text = $"„{d.DisplayName}“: Die Raumtemperatur ist in {hit.Minutes} Minuten von {hit.From:0.#} auf {hit.To:0.#} °C gefallen, obwohl {d.TSoll:0.#} °C eingestellt sind. Vermutlich ist ein Fenster offen. Den Lüften-Modus (15 Minuten) starten, damit der Regler nicht gegenheizt?";
             _windowHints[d.Ain] = (text, now);
-            Tray.Notify("Heizung: Fenster offen?", $"{d.DisplayName}: Temperatur fällt schnell ({hit.From:0.#} → {hit.To:0.#} °C).");
+            Tray.Notify("Heizung: Fenster offen?", $"{d.DisplayName}: Temperatur fällt schnell ({hit.From:0.#} → {hit.To:0.#} °C).", true);
             EventLog.Add("Smart Home", $"{d.DisplayName}: Fenster-offen-Verdacht (−{hit.From - hit.To:0.#} °C in {hit.Minutes} min)", false);
         }
         // Hinweis entfällt, sobald der Regler selbst Fenster offen meldet oder der Regler weg ist

@@ -220,6 +220,42 @@ public class PowerView : ScrollViewer
         }
         chart.Children.Add(new TextBlock { Text = "Berechnet aus den Leistungswerten bei jeder Aktualisierung (alle 5 Minuten). Zeiten, in denen die App nicht lief, fehlen. Der Wert ist eine gute Schätzung, kein geeichter Zähler.", Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
         _p.Children.Add(Wrap(chart));
+        _p.Children.Add(Wrap(MonthChart(rows.Select(r => r.m.Key).ToList(), price)));
+    }
+
+    /// <summary>Verbrauch und Kosten je Kalendermonat (bis zu 12 Monate), laufender Monat mit Hochrechnung.</summary>
+    static UIElement MonthChart(List<string> keys, double price)
+    {
+        var sp = new StackPanel();
+        sp.Children.Add(new TextBlock { Text = "Verbrauch und Kosten je Monat", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
+        var now = DateTime.Now; var first = History.All.Count > 0 ? History.All.Min(s => s.T) : now;
+        var cur = new DateTime(now.Year, now.Month, 1);
+        var months = Enumerable.Range(0, 12).Select(i => cur.AddMonths(-i)).Reverse().Where(m => m.AddMonths(1) > first).ToList();
+        var data = months.Select(m =>
+        {
+            var to = m.AddMonths(1) > now ? now : m.AddMonths(1);
+            double k = keys.Sum(key => Kwh(key, m, to)), h = keys.Sum(key => Cover(key, m, to).hours) / Math.Max(1, keys.Count);
+            double span = (to - m).TotalHours; double cov = span > 0 ? Math.Min(1, h / span) : 0;
+            return (m, k, cov, running: m == cur);
+        }).ToList();
+        double max = Math.Max(0.01, data.Count > 0 ? data.Max(x => x.k) : 0.01);
+        foreach (var (m, k, cov, running) in data)
+        {
+            var g = new Grid { Margin = new Thickness(0, 1, 0, 1) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(90) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
+            g.Children.Add(new TextBlock { Text = m.ToString("MMM yyyy"), Foreground = Muted });
+            var bar = new Border { Height = 12, CornerRadius = new CornerRadius(6), Background = B(running ? "#FBBF24" : "#F59E0B"), HorizontalAlignment = HorizontalAlignment.Left };
+            var host = new Grid(); host.SizeChanged += (_, e) => bar.Width = k <= 0 ? 0 : Math.Max(3, (e.NewSize.Width - 10) * k / max); host.Children.Add(bar);
+            Grid.SetColumn(host, 1); g.Children.Add(host);
+            string note = k <= 0 ? "–" : $"{k:0.0} kWh · {k * price:0.00} €" + (cov < 0.9 ? $" (nur {cov * 100:0} % erfasst)" : "") + (running ? " bisher" : "");
+            var v = new TextBlock { Text = note, Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Right, ToolTip = "Kilowattstunden und Kosten zum Strompreis oben rechts. „Erfasst“ = Anteil des Monats, in dem die App Messwerte aufgezeichnet hat; fehlende Zeiten sind nicht hochgerechnet." };
+            Grid.SetColumn(v, 2); g.Children.Add(v); sp.Children.Add(g);
+        }
+        if (data.Count == 0) sp.Children.Add(new TextBlock { Text = "Noch keine Messdaten.", Foreground = Muted });
+        sp.Children.Add(new TextBlock { Text = "Die Monatswerte wachsen mit der Laufzeit der App: nach einem Jahr sind es zwölf Balken. Zeiten, in denen die App nicht lief, fehlen und sind unter „erfasst“ ausgewiesen.", Foreground = Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+        return sp;
     }
 
     static Border Wrap(UIElement e) => new() { Style = (Style)Application.Current.FindResource("CardBorder"), Padding = new Thickness(14), Margin = new Thickness(0, 0, 0, 12), Child = e };

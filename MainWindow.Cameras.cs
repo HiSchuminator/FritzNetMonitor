@@ -25,10 +25,13 @@ public partial class MainWindow
         _cam.PrivacyRequested = (c, on) => _ = PrivacyAsync(c, on);
         _cam.RemoveRequested = RemoveCamera; _cam.CopyRequested = CopyStreamUrl;
         _cam.AddSuspect = d => AddCamera(new CamEntry { Id = d.Ip, Ip = d.Ip, Name = d.DisplayName, Service = $"http://{d.Ip}:2020/onvif/device_service", Room = d.Room }, true);
-        _cam.AutoChanged = on => { if (on) _camTimer?.Start(); else _camTimer?.Stop(); };
-        _camTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        _cam.Interval = AppSettingsStore.Current.CamIntervalSec; _cam.GridMode = AppSettingsStore.Current.CamGrid || Environment.GetCommandLineArgs().Contains("--cam-grid");
+        _cam.IntervalChanged = s => { AppSettingsStore.Current.CamIntervalSec = s; AppSettingsStore.Save(); ApplyCamInterval(); AppEnv.Log("Kamera: Standbild-Abstand " + (s > 0 ? s + " s" : "nur auf Klick")); };
+        _cam.GridChanged = g => { AppSettingsStore.Current.CamGrid = g; AppSettingsStore.Save(); UpdateCameras(); };
+        _cam.BigRequested = ShowBigCam; _cam.Down = c => _camDown.Contains(c.Id);
+        _camTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Math.Max(5, AppSettingsStore.Current.CamIntervalSec)) };
         _camTimer.Tick += (_, _) => { if (Tabs.SelectedItem == CamTab) foreach (var c in AppSettingsStore.Current.Cameras.ToList()) _ = SnapshotAsync(c, false); };
-        CamHost.Content = _cam; UpdateCameras();
+        CamHost.Content = _cam; ApplyCamInterval(); InitCamTools(); UpdateCameras();
         // Beim Programmstart von jeder eingerichteten Kamera ein aktuelles Standbild holen (die Kameras antworten direkt, ohne FRITZ!Box-Anmeldung)
         if (!AppEnv.Demo) _ = Dispatcher.InvokeAsync(async () => { await Task.Delay(1500); foreach (var c in AppSettingsStore.Current.Cameras.ToList()) _ = SnapshotAsync(c, false); });
     }
@@ -42,7 +45,7 @@ public partial class MainWindow
             _cam.Images["192.168.178.61"] = CamView.DemoImage("Eingang", Color.FromRgb(60, 90, 140)); _cam.Images["192.168.178.62"] = CamView.DemoImage("Garten", Color.FromRgb(50, 110, 70));
             _cam.Status["192.168.178.61"] = "Standbild vom " + DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss"); _cam.Status["192.168.178.62"] = "Standbild vom " + DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss");
         }
-        _cam.Auto = _camTimer?.IsEnabled == true; _cam.Update();
+        _cam.Interval = AppSettingsStore.Current.CamIntervalSec; _cam.Update();
     }
 
     bool AddCamera(CamEntry c, bool askCreds)
@@ -200,7 +203,7 @@ public partial class MainWindow
             }
             if (jpg == null) throw new Exception("Die Kamera liefert weder Standbild noch Videostrom-Adresse.");
             var bmp = new BitmapImage(); using (var ms = new MemoryStream(jpg)) { bmp.BeginInit(); bmp.CacheOption = BitmapCacheOption.OnLoad; bmp.StreamSource = ms; bmp.EndInit(); }
-            bmp.Freeze(); _cam.Images[c.Id] = bmp; AppEnv.Log($"Kamera {c.Name} ({c.Ip}): Standbild ok ({jpg.Length / 1024} KB, über {how})"); _cam.Status[c.Id] = $"Standbild vom {DateTime.Now:dd.MM.yyyy HH:mm:ss} (über {how})";
+            bmp.Freeze(); _cam.Images[c.Id] = bmp; AppEnv.Log($"Kamera {c.Name} ({c.Ip}): Standbild ok ({jpg.Length / 1024} KB, über {how})"); NoteCam(c, true, ""); _cam.Status[c.Id] = $"Standbild vom {DateTime.Now:dd.MM.yyyy HH:mm:ss} (über {how})";
         }
         catch (Exception ex) { AppEnv.Log($"Kamera {c.Name} ({c.Ip}): Standbild fehlgeschlagen: {ex.GetType().Name}: {ex.Message}"); _cam.Status[c.Id] = "Fehler: " + ex.Message; _camInfo.Remove(c.Id); }
         finally { _camBusy.Remove(c.Id); UpdateCameras(); UpdateHome(); }
