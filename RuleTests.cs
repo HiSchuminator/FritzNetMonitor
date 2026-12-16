@@ -379,6 +379,57 @@ public static class RuleTests
         T("WoL: Broadcast des /24-Netzes", Wol.Broadcast24("192.168.178.20") == "192.168.178.255" && Wol.Broadcast24("") == "" && Wol.Broadcast24("fritz.box") == "");
         T("Kamera-Erkennung nach Namen", Onvif.LooksLikeCamera(new NetDevice { Name = "Tapo_C200_1A2B" }) && Onvif.LooksLikeCamera(new NetDevice { Alias = "Kamera Garten" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Wohnzimmer-TV" }) && !Onvif.LooksLikeCamera(new NetDevice { Name = "Camping-Laptop" }));
 
+        T("Mesh: Datenrate aus Verbindungsdetails (schwächere Richtung)", MapRenderer.LinkRate("866 / 433 Mbit/s (Empfang / Senden) · Zustand: ok") == 433 && MapRenderer.LinkRate("Zustand: ok") == null);
+        // ---------- Überwachung (Gerätewächter, Verbindungsqualität, Wochenbericht)
+        {
+            var wdir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "fnm-watch-" + Guid.NewGuid().ToString("N")); System.IO.Directory.CreateDirectory(wdir);
+            try
+            {
+                var dw = new DeviceWatch(wdir); var wt0 = new DateTime(2026, 1, 1, 8, 0, 0);
+                NetDevice D(string mac, string name, bool on) => new() { Mac = mac, Name = name, IsOnline = on };
+                var evAll = new List<WatchEvent>();
+                for (int i = 0; i < 4 * 24 * 4; i++) evAll.AddRange(dw.Update(new[] { D("AA:00:00:00:00:01", "NAS", true), D("AA:00:00:00:00:02", "Handy", i % 2 == 0) }, wt0.AddMinutes(i * 15)));
+                var wnow = wt0.AddDays(4);
+                T("Wächter: Dauerläufer ist erkannt, Handy nicht", dw.IsRegular(dw.Devices["AA0000000001"], wnow) && !dw.IsRegular(dw.Devices["AA0000000002"], wnow));
+                T("Wächter: Handy im Wechsel löst keine Meldung aus", !evAll.Any(e => e.Title.Contains("Handy")));
+                var e1 = dw.Update(new[] { D("AA:00:00:00:00:01", "NAS", false) }, wnow); var e2 = dw.Update(new[] { D("AA:00:00:00:00:01", "NAS", false) }, wnow.AddHours(1));
+                var e3 = dw.Update(new[] { D("AA:00:00:00:00:01", "NAS", false) }, wnow.AddHours(2.5)); var e4 = dw.Update(new[] { D("AA:00:00:00:00:01", "NAS", false) }, wnow.AddHours(3));
+                T("Wächter: NAS fehlt erst nach 2 Stunden, nur einmal", e1.Count == 0 && e2.Count == 0 && e3.Count == 1 && e3[0].Warn && e3[0].Title.Contains("NAS") && e4.Count == 0);
+                var e5 = dw.Update(new[] { D("AA:00:00:00:00:01", "NAS", true) }, wnow.AddHours(4));
+                T("Wächter: Rückkehr wird gemeldet (ohne Warnung)", e5.Count == 1 && !e5[0].Warn && e5[0].Title.Contains("wieder da"));
+                var nd1 = dw.Update(new[] { D("AA:00:00:00:00:01", "NAS", true), D("BB:00:00:00:00:09", "Unbekannt-9", true) }, wnow.AddHours(5)); var nd2 = dw.Update(new[] { D("BB:00:00:00:00:09", "Unbekannt-9", true) }, wnow.AddHours(5.1));
+                T("Neue Geräte: unbekanntes Gerät wird einmal gemeldet", nd1.Count(e => e.Title.StartsWith("Neues Gerät")) == 1 && nd1.First(e => e.Title.StartsWith("Neues Gerät")).Warn && !nd2.Any(e => e.Title.StartsWith("Neues Gerät")));
+                T("Neue Geräte: erster Lauf meldet nichts (alles gilt als bekannt)", !evAll.Any(e => e.Title.StartsWith("Neues Gerät")));
+                var dw2 = new DeviceWatch(wdir); T("Wächter: Zustand bleibt nach Neustart erhalten", dw2.Devices.Count == 3 && dw2.Devices["AA0000000001"].Seen > 300);
+
+                var q = new NetQuality(wdir, "fritz.box"); var wqt = new DateTime(2026, 2, 1, 12, 0, 0); var qe = new List<WatchEvent>();
+                for (int i = 0; i < 300; i++) qe.AddRange(q.Add(new NetQuality.Sample(wqt.AddMinutes(i), 1, 12, 14)));
+                T("Qualität: ruhiger Betrieb ohne Meldung", qe.Count == 0);
+                var d1 = q.Add(new NetQuality.Sample(wqt.AddMinutes(300), 1, null, null)); var d2 = q.Add(new NetQuality.Sample(wqt.AddMinutes(301), 1, null, null)); var d3 = q.Add(new NetQuality.Sample(wqt.AddMinutes(302), 1, null, null));
+                T("Qualität: Aussetzer nach 3 Messungen, Ursache Anbieter", d1.Count == 0 && d2.Count == 0 && d3.Count == 1 && d3[0].Text.Contains("Anbieter"));
+                var d4 = q.Add(new NetQuality.Sample(wqt.AddMinutes(303), 1, 13, 15));
+                T("Qualität: Ende des Aussetzers mit Dauer gemeldet", d4.Count == 1 && !d4[0].Warn && d4[0].Text.Contains("Min"));
+                var s = q.Summarize(wqt, wqt.AddMinutes(400));
+                T("Qualität: Kennzahlen (1 Aussetzer, Antwortzeit ~12 ms)", s.Outages == 1 && s.AvgMs is > 11 and < 14 && s.LossGwPct == 0);
+                var q2 = new NetQuality(wdir, "fritz.box"); q2.Add(new NetQuality.Sample(wqt.AddMinutes(310), null, null, null)); 
+                T("Qualität: lokale Ursache (Box antwortet nicht) wird erkannt", q2.Add(new NetQuality.Sample(wqt.AddMinutes(311), null, null, null)).Count == 0 && q2.Add(new NetQuality.Sample(wqt.AddMinutes(312), null, null, null)).FirstOrDefault()?.Text.Contains("Heimnetz") == true);
+                var q3 = new NetQuality(System.IO.Path.Combine(wdir, "x"), "fritz.box");
+                T("Qualität: Verlauf wird geladen", q.Samples.Count > 300);
+
+                var log = new WatchLog(wdir); log.Add(new[] { new WatchEvent(wqt, "Verbindung", "Internet-Aussetzer", "x", true), new WatchEvent(wqt, "Gerät", "NAS fehlt", "y", true) });
+                var rep = WeeklyReport.Build(wqt.AddDays(3), log, q, dw, new[] { "Strom: 12 kWh" });
+                T("Wochenbericht: enthält Aussetzer, Geräte und Zusatzzeile", rep.Contains("Aussetzer") && rep.Contains("NAS fehlt") && rep.Contains("Strom: 12 kWh"));
+                T("Wochenbericht: Montag 8 Uhr fällig, vorher nicht, nur einmal", WeeklyReport.Due(new DateTime(2026, 2, 9, 8, 1, 0), new DateTime(2026, 2, 2, 8, 0, 0)) && !WeeklyReport.Due(new DateTime(2026, 2, 9, 7, 59, 0), new DateTime(2026, 2, 2, 8, 0, 0)) && !WeeklyReport.Due(new DateTime(2026, 2, 9, 12, 0, 0), new DateTime(2026, 2, 9, 8, 1, 0)) && WeeklyReport.Due(new DateTime(2026, 2, 11, 10, 0, 0), new DateTime(2026, 2, 2, 8, 0, 0)));
+            }
+            finally { try { System.IO.Directory.Delete(wdir, true); } catch { } }
+        }
+
+        {
+            var hs = new[] { new SmartDevice { Name = "Heizung Bad", HasThermostat = true, IsPresent = true, WindowOpen = true, TSoll = 23 }, new SmartDevice { Name = "HZG Kind", HasThermostat = true, IsPresent = true, TSoll = 17 } };
+            var pe = PresenceHints.Away(hs, DateTime.Now, 60);
+            T("Anwesenheit: alle weg + offenes Fenster ergibt Warnung mit Heizungshinweis", pe != null && pe.Warn && pe.Text.Contains("Heizung Bad") && pe.Text.Contains("23"));
+            T("Anwesenheit: alle weg, nichts auffällig ergibt keine Meldung", PresenceHints.Away(new[] { hs[1] }, DateTime.Now, 60) == null);
+        }
         // ---------- WLAN-Optimierung
         NetDevice W(string n, int sig, string band, bool guest = false) => new() { Name = n, IsOnline = true, Signal = sig, Band = band, Ssid = "Box", IsGuest = guest, Mac = "AA:00:00:00:00:" + (n.GetHashCode() & 0xFF).ToString("X2") };
         var wo1 = WlanOpt.Analyze(null, new[] { W("a", 80, "5 GHz"), W("b", 70, "2,4 GHz") });

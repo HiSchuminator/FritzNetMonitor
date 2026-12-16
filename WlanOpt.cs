@@ -43,6 +43,11 @@ public static class WlanOpt
             res.Add(new(1, "2,4 GHz ist in Ihrer Umgebung stark belegt",
                 $"Auf und neben Kanal {b24.OwnChannel} funken {b24.Env.Count(e => Math.Abs(e.ch - b24.OwnChannel) <= 2)} Nachbarnetze. Stellen Sie möglichst viele Geräte auf 5 GHz um; Kanalempfehlung siehe Karte „WLAN-Funkumgebung“.", new()));
 
+        // Konkrete Kanalempfehlung aus der Funkumgebungsmessung der FRITZ!Box (Idee 5)
+        if (env != null)
+            foreach (var a in env.Advice.Where(a => a.sev >= 1 && a.text.Contains("deutlich freier")))
+                res.Add(new(1, "Besserer WLAN-Kanal verfügbar", a.text, new()));
+
         // Schwache Geräte hinter einem gemeinsamen Repeater/Uplink sind ein Hinweis auf dessen Standort – hier nur direkte Geräte betrachtet
         if (res.Count == 0)
             res.Add(new(0, "WLAN-Versorgung unauffällig", $"Alle {wl.Count} WLAN-Geräte haben mindestens 40 % Signal; keine Auffälligkeiten bei Band und Funkumgebung.", new()));

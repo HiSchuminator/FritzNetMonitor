@@ -82,13 +82,12 @@
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom">
                     <Border Height="1" Background="{DynamicResource Line}" Margin="0,8,0,6"/>
-                    <Button x:Name="BoxButton" Content="📡  Box ▾" Style="{StaticResource SideBtn}" Click="Box_Click" ToolTip="Zwischen mehreren FRITZ!Boxen wechseln"/>
-                    <Button x:Name="WidgetButton" Content="🖼  Widget · aus" Style="{StaticResource SideBtn}" Click="Widget_Click" ToolTip="Kleines schwebendes Fenster mit dem Wichtigsten"/>
-                    <Button x:Name="SecurityButton" Content="🔓  Sicherheit" Style="{StaticResource SideBtn}" Click="Security_Click"/>
+                    <Button x:Name="BoxButton" Content="📡  Box ▾" Style="{StaticResource SideBtn}" Click="Box_Click" ToolTip="Box wechseln oder umbenennen, Desktop-Widget, Sicherheit (Master-Kennwort), Abmelden"/>
+                    <Button x:Name="WidgetButton" Visibility="Collapsed" Content="🖼  Widget · aus" Style="{StaticResource SideBtn}" Click="Widget_Click" ToolTip="Kleines schwebendes Fenster mit dem Wichtigsten"/>
+                    <Button x:Name="SecurityButton" Visibility="Collapsed" Content="🔓  Sicherheit" Style="{StaticResource SideBtn}" Click="Security_Click"/>
                     <Button x:Name="SettingsNavButton" Content="⚙  Einstellungen" Style="{StaticResource SideBtn}" Click="Settings_Click" ToolTip="Einstellungen"/>
                     <Button Content="?  Hilfe" Style="{StaticResource SideBtn}" Click="Help_Click" ToolTip="Hilfe (F1)"/>
-                    <Button Content="⎋  Abmelden" Style="{StaticResource SideBtn}" Click="Logout_Click"/>
-                </StackPanel>
+                                    </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <TextBlock Text="ÜBERSICHT" Style="{StaticResource NavHead}" Margin="12,4,0,4"/>
@@ -125,9 +124,9 @@
 
             <!-- Kopfzeile -->
             <DockPanel Grid.Row="0" Margin="0,0,0,18">
-                <Button x:Name="RefreshButton" DockPanel.Dock="Right" Content="⟳   Jetzt aktualisieren" Click="Refresh_Click"/>
-                <Button DockPanel.Dock="Right" Content="🔍  Suchen" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Search_Click" ToolTip="Geräte, Seiten und Hilfe durchsuchen (Strg+K)"/>
-                <Button x:Name="ExportButton" DockPanel.Dock="Right" Content="⭳  Export" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Export_Click">
+                <Button x:Name="RefreshButton" DockPanel.Dock="Right" VerticalAlignment="Top" Height="42" Content="⟳   Jetzt aktualisieren" Click="Refresh_Click"/>
+                <Button DockPanel.Dock="Right" Content="🔍  Suchen" VerticalAlignment="Top" Height="42" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Search_Click" ToolTip="Geräte, Seiten und Hilfe durchsuchen (Strg+K)"/>
+                <Button x:Name="ExportButton" DockPanel.Dock="Right" VerticalAlignment="Top" Height="42" Content="⭳  Export" Style="{StaticResource Ghost}" Margin="0,0,10,0" Click="Export_Click">
                     <Button.ContextMenu>
                         <ContextMenu x:Name="ExportMenu">
                             <MenuItem Header="Netzwerk-Karte als Bild (PNG)…" Click="ExportPng_Click"/>

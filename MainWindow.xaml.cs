@@ -35,7 +35,7 @@ public partial class MainWindow : Window
         MapRenderer.AssignRequested += n => Dispatcher.BeginInvoke(new Action(() => AssignToAdapter(n)));
         MapRenderer.Toggled += () => Dispatcher.BeginInvoke(new Action(() => RenderMap()));
         _demo = Environment.GetCommandLineArgs().Contains("--demo");
-        AppEnv.Demo = _demo;
+        AppEnv.Demo = _demo; InitWatch();
         Application.Current.SessionEnding += (_, _) => Tray.Exiting = true;      // Windows-Abmeldung nie blockieren
         Closing += Window_Closing;
         Loaded += async (_, _) =>

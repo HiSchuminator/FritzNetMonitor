@@ -18,7 +18,7 @@ public partial class MainWindow
     internal static readonly Dictionary<string, string> PageHints = new()
     {
         ["HomeTab"] = "Der Überblick auf einen Blick: Zustand von Internet, Netzwerk, Heizung und Smart Home, aktuelle Probleme und Verläufe. Mit einem Klick auf eine Kachel springen Sie zur passenden Seite.",
-        ["MapTab"] = "Zeigt, wie Ihre Geräte mit der FRITZ!Box verbunden sind (LAN, WLAN, Repeater, Powerline). Klicken Sie ein Gerät an, um Details zu sehen. Nur ansehen, hier wird nichts verändert.",
+        ["MapTab"] = "Zeigt, wie Ihre Geräte mit der FRITZ!Box verbunden sind (LAN, WLAN, Repeater, Powerline). Klicken Sie ein Gerät an, um Details zu sehen. Bei Repeatern und Powerline zeigt die Zahl an der Linie die Datenrate in Mbit/s (grün gut, gelb mittel, rot schwach). Nur ansehen, hier wird nichts verändert.",
         ["PlanTab"] = "Ihr Grundriss mit den Geräten an ihrem Platz. Sie können Geräte per Ziehen platzieren, Räume zeichnen und über „Anzeigen“ Gerätearten ein- oder ausblenden.",
         ["NetTab"] = "Alle Geräte im Heimnetz als Liste: online/offline, Verbindung, Signal, Adresse. Hier können Sie suchen, sortieren, Spalten wählen, Geräte aufwecken oder den Internetzugang eines Geräts sperren (nach Rückfrage).",
         ["ZigTab"] = "Smart-Home-Geräte der FRITZ!Box (Steckdosen, Heizkörperregler, Sensoren, Taster): Zustand, Batterie, Messwerte. Steckdosen und Regler lassen sich hier schalten (nach Rückfrage).",

@@ -1,0 +1,14 @@
+[Unit]
+Description=FritzNetMonitor Ueberwachung
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Pfade anpassen: Ordner, in dem fritznetmonitor-service und config.json liegen
+WorkingDirectory=/volume1/fritznetmonitor
+ExecStart=/volume1/fritznetmonitor/fritznetmonitor-service --config /volume1/fritznetmonitor/config.json
+Restart=always
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target

@@ -80,6 +80,22 @@ public static class PhoneAlert
         _ = SendAsync(s.NtfyServer, s.NtfyTopic, title, text, warn);
     }
 
+    /// <summary>Prüft, ob der eingetragene Server erreichbar ist (ntfy meldet unter /v1/health seinen Zustand). Liefert einen Satz für den Anwender.</summary>
+    public static async Task<string> CheckServerAsync(string server)
+    {
+        if (!Uri.TryCreate(server, UriKind.Absolute, out _)) return "Die Serveradresse ist ungültig (mit http:// oder https:// beginnen).";
+        try
+        {
+            using var r = await Http.GetAsync(server.TrimEnd('/') + "/v1/health");
+            var body = await r.Content.ReadAsStringAsync();
+            if (!r.IsSuccessStatusCode || !body.Contains("\"healthy\":true")) return $"Der Server antwortet, meldet aber keinen guten Zustand (Antwort {(int)r.StatusCode}). Ist das wirklich ein ntfy-Server?";
+            return IsLanServer(server) ? "Der Server im Heimnetz ist erreichbar und gesund. Warnungen kommen damit auch ohne Internet an – aber nur, solange das Handy im Heimnetz ist (oder per VPN verbunden)." : "Der Server ist erreichbar und gesund. Er liegt im Internet; bei einem Internetausfall werden Warnungen zurückgehalten und danach nachgesendet.";
+        }
+        catch (Exception ex) { return "Der Server ist nicht erreichbar: " + ex.Message; }
+    }
+
+    public const string OwnServerGuide = "Eigener ntfy-Server im Heimnetz (z. B. auf dem NAS)\n\nVorteil: Warnungen laufen über Ihr eigenes Netz, nichts geht über fremde Server, und Warnungen kommen auch bei einem Internetausfall an (solange Handy und Server im selben Heimnetz sind).\n\n1. ntfy herunterladen: https://github.com/binwiederhall/ntfy/releases – die Datei „ntfy_…_linux_amd64.tar.gz“ (NAS mit Intel/AMD) bzw. „…_arm64.tar.gz“.\n2. Auf dem NAS entpacken und starten:  ./ntfy serve --listen-http :8080 --base-url http://<NAS-Adresse>:8080\n   (dauerhaft: Aufgabenplaner „beim Systemstart“ oder systemd).\n3. Hier als ntfy-Server http://<NAS-Adresse>:8080 eintragen, ein Thema erzeugen und „Server prüfen“ drücken.\n4. In der ntfy-App auf dem Handy denselben Server eintragen (Einstellungen → Standardserver) und das Thema abonnieren.\n\nUnterwegs kommen Meldungen nur an, wenn das Handy per VPN (z. B. FRITZ!Box-WireGuard) mit dem Heimnetz verbunden ist. Wer auch unterwegs Meldungen will, nutzt zusätzlich ntfy.sh mit einem zufälligen Thema.\n\nEine ausführliche Anleitung liegt im NAS-Paket (NTFY-ANLEITUNG.txt).";
+
     public static async Task<string?> SendAsync(string server, string topic, string title, string text, bool warn)
     {
         try

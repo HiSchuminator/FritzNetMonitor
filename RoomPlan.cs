@@ -285,6 +285,9 @@ public class PlanView : Grid
     }
 
     readonly List<FrameworkElement> _keep = new();
+    readonly List<(System.Windows.Shapes.Shape S, double W)> _strokes = new();
+    /// <summary>Linien und Kreisränder behalten beim Zoomen ihre Bildschirmstärke (Strichmuster wächst mit der Stärke mit, bleibt also im Verhältnis).</summary>
+    void KeepStroke(System.Windows.Shapes.Shape s) { _strokes.Add((s, s.StrokeThickness)); s.StrokeThickness = Math.Max(0.4, _strokes[^1].W / _zoom); }
     /// <summary>Hält ein Element beim Zoomen des Plans gleich groß; es bleibt um den Ankerpunkt (0..1) herum an seiner Stelle.</summary>
     void Keep(FrameworkElement el, double ax, double ay)
     {
@@ -297,6 +300,7 @@ public class PlanView : Grid
     {
         _scaleT.ScaleX = _scaleT.ScaleY = _zoom;
         foreach (var k in _keep) if (k.RenderTransform is ScaleTransform st) st.ScaleX = st.ScaleY = 1 / _zoom;   // Symbole und Beschriftungen bleiben beim Zoomen gleich groß
+        foreach (var (s, w) in _strokes) s.StrokeThickness = Math.Max(0.4, w / _zoom);                                // ebenso Linien und Kreisränder
         // Plan nie ganz aus dem Bild schieben
         double mx = (_zoom - 1) * _w / 2 + 40, my = (_zoom - 1) * _h / 2 + 40;
         _tx = Math.Clamp(_tx, -mx, mx); _ty = Math.Clamp(_ty, -my, my);
@@ -542,7 +546,7 @@ public class PlanView : Grid
     public void Redraw()
     {
         var f = Floor;
-        _lines.Children.Clear(); _top.Children.Clear(); _marks.Clear(); _markers.Children.Clear(); _heat.Source = null; _keep.Clear();
+        _lines.Children.Clear(); _top.Children.Clear(); _marks.Clear(); _markers.Children.Clear(); _heat.Source = null; _keep.Clear(); _strokes.Clear();
         if (f == null || _bmp == null || _w < 20) return;
 
         DrawHeat(f);
@@ -662,9 +666,9 @@ public class PlanView : Grid
                     Width = r * 2, Height = r * 2, Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(col)) { Opacity = 0.22 },
                     Stroke = B(col), StrokeThickness = 1.6, ToolTip = $"{d.DisplayName}: WLAN {sig} % ({d.SignalQuality}) {d.Band}"
                 };
-                Canvas.SetLeft(el, c.X - r); Canvas.SetTop(el, c.Y - 4 - r + 17); _lines.Children.Add(el);
+                KeepStroke(el); Canvas.SetLeft(el, c.X - r); Canvas.SetTop(el, c.Y - 4 - r + 17); _lines.Children.Add(el);
                 var tb = new TextBlock { Text = sig + " %", FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = B(col) };
-                Canvas.SetLeft(tb, c.X + 14); Canvas.SetTop(tb, c.Y - 28); _lines.Children.Add(tb);
+                Keep(tb, 0, 0.5); Canvas.SetLeft(tb, c.X + 14); Canvas.SetTop(tb, c.Y - 28); _lines.Children.Add(tb);
             }
 
         if (_cLines.IsChecked != true || _root == null) return;
@@ -679,12 +683,12 @@ public class PlanView : Grid
                     var (brush, dash, w) = ConnTypes.Style(string.IsNullOrEmpty(ch.Conn) ? "Sonstige" : ch.Conn);
                     var pa = Px(a); var pb = Px(b);
                     var ln = new Line { X1 = pa.X, Y1 = pa.Y + 0, X2 = pb.X, Y2 = pb.Y + 0, Stroke = brush, StrokeThickness = w, StrokeDashArray = dash == null ? null : new DoubleCollection(dash), StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
-                    _lines.Children.Add(ln);
+                    KeepStroke(ln); _lines.Children.Add(ln);
                     if (f.MetersWide is double mw)
                     {
                         double m = Math.Sqrt(Math.Pow((a.X - b.X) * mw, 2) + Math.Pow((a.Y - b.Y) * mw * _h / _w, 2));
                         var tb = new TextBlock { Text = $"{m:0.#} m", FontSize = 10, Foreground = brush, Background = new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)) };
-                        Canvas.SetLeft(tb, (pa.X + pb.X) / 2 - 12); Canvas.SetTop(tb, (pa.Y + pb.Y) / 2 - 8); _lines.Children.Add(tb);
+                        Keep(tb, 0.5, 0.5); Canvas.SetLeft(tb, (pa.X + pb.X) / 2 - 12); Canvas.SetTop(tb, (pa.Y + pb.Y) / 2 - 8); _lines.Children.Add(tb);
                     }
                 }
                 Walk(ch);

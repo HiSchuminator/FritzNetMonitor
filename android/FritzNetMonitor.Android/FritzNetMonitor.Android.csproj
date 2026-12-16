@@ -7,8 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>FritzNetMonitor.Droid</RootNamespace>
     <ApplicationId>de.fritznetmonitor.android</ApplicationId>
-    <ApplicationVersion>16</ApplicationVersion>
-    <ApplicationDisplayVersion>0.9.0</ApplicationDisplayVersion>
+    <ApplicationVersion>17</ApplicationVersion>
+    <ApplicationDisplayVersion>0.10.0</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
@@ -33,5 +33,6 @@
     <Compile Include="..\..\Wol.cs" Link="Shared\Wol.cs" />
     <Compile Include="..\..\SecurityInfo.cs" Link="Shared\SecurityInfo.cs" />
     <Compile Include="..\..\SettingsCheckCore.cs" Link="Shared\SettingsCheckCore.cs" />
+    <Compile Include="..\..\Watch.cs" Link="Shared\Watch.cs" />
   </ItemGroup>
 </Project>

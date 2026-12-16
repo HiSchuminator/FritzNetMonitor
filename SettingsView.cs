@@ -145,6 +145,8 @@ public class SettingsView : ScrollViewer
             var err = await PhoneAlert.SendAsync(s.NtfyServer, s.NtfyTopic, "FritzNetMonitor", "Testnachricht – die Verbindung funktioniert.", false);
             MessageBox.Show(_owner, err == null ? "Gesendet. Sie sollte gleich in der ntfy-App erscheinen." : "Das Senden ist fehlgeschlagen: " + err, "ntfy");
         }));
+        pr.Children.Add(Btn("Server prüfen", async () => MessageBox.Show(_owner, await PhoneAlert.CheckServerAsync(s.NtfyServer), "ntfy-Server")));
+        pr.Children.Add(Btn("Eigenen Server einrichten …", () => MessageBox.Show(_owner, PhoneAlert.OwnServerGuide, "Eigener ntfy-Server")));
         ph.Children.Add(pr);
         ph.Children.Add(Help("Gesendet werden nur Warntexte mit Gerätenamen.", 0, 6));
 

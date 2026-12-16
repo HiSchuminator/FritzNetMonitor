@@ -7,3 +7,8 @@ publish/
 installer/Output/
 android/**/bin/
 android/**/obj/
+service/Output/
+service/**/bin/
+service/**/obj/
+service/**/data/
+service/**/config.json

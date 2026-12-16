@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>FritzNetMonitor.Service</RootNamespace>
+    <AssemblyName>fritznetmonitor-service</AssemblyName>
+    <Version>0.1.0</Version>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <NoWarn>$(NoWarn);CS8618;CS8602;CS8604;CS8600;CS8603</NoWarn>
+  </PropertyGroup>
+  <!-- Gemeinsame Logik der Windows-App (ohne Oberfläche) -->
+  <ItemGroup>
+    <Compile Include="..\..\FritzClient.cs" Link="Shared\FritzClient.cs" />
+    <Compile Include="..\..\Models.cs" Link="Shared\Models.cs" />
+    <Compile Include="..\..\WanModels.cs" Link="Shared\WanModels.cs" />
+    <Compile Include="..\..\Hkr.cs" Link="Shared\Hkr.cs" />
+    <Compile Include="..\..\Caps.cs" Link="Shared\Caps.cs" />
+    <Compile Include="..\..\Wol.cs" Link="Shared\Wol.cs" />
+    <Compile Include="..\..\SecurityInfo.cs" Link="Shared\SecurityInfo.cs" />
+    <Compile Include="..\..\Watch.cs" Link="Shared\Watch.cs" />
+  </ItemGroup>
+</Project>

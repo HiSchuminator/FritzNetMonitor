@@ -71,6 +71,17 @@ public partial class MainWindow
             };
             m.Items.Add(rm);
         }
+        m.Items.Add(new Separator());
+        var wd = new MenuItem { Header = _widget != null ? "Desktop-Widget ausblenden" : "Desktop-Widget anzeigen" };
+        wd.Click += (_, _) => Widget_Click(this, new RoutedEventArgs());
+        m.Items.Add(wd);
+        var sec = new MenuItem { Header = SecretStore.MasterEnabled ? "🔒 Sicherheit: Master-Kennwort aktiv …" : "🔓 Sicherheit: Master-Kennwort …" };
+        sec.Click += (_, _) => Security_Click(this, new RoutedEventArgs());
+        m.Items.Add(sec);
+        m.Items.Add(new Separator());
+        var lo = new MenuItem { Header = "⎋ Abmelden" };
+        lo.Click += (_, _) => Logout_Click(this, new RoutedEventArgs());
+        m.Items.Add(lo);
         m.IsOpen = true;
     }
 }

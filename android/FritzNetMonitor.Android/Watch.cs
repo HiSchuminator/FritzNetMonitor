@@ -53,6 +53,15 @@ public static class Watch
             Hist.Record(c, net, smart, wan);
             ed.PutLong("last", DateTime.Now.Ticks);
 
+            // Gerätewächter (gemeinsame Logik mit Windows und NAS-Dienst): Dauergeräte, die länger als 2 Stunden fehlen. „Neues Gerät“ meldet der Block weiter unten.
+            try
+            {
+                var dir = c.FilesDir!.AbsolutePath; var evs = new DeviceWatch(dir).Update(net, DateTime.Now);
+                new WatchLog(dir).Add(evs);
+                foreach (var e in evs.Where(e => e.Warn && !e.Title.StartsWith("Neues Gerät"))) alerts.Add(e.Title + "|" + e.Text);
+            }
+            catch (Exception ex) { AppEnv.Log("Gerätewächter: " + ex.Message); }
+
             // Internet
             bool wasDown = st.GetBoolean("inet-down", false);
             if (wan != null && !wan.Connected) { if (!wasDown) alerts.Add("Internet getrennt|Die FRITZ!Box meldet keine Internetverbindung."); ed.PutBoolean("inet-down", true); }

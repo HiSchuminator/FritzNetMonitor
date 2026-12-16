@@ -1,0 +1,22 @@
+Eigener ntfy-Server auf dem NAS (ohne Docker)
+==============================================
+ntfy ist ein kleiner Benachrichtigungsdienst. Mit eigenem Server laufen Warnungen von FritzNetMonitor (Windows-App und NAS-Dienst)
+nur über Ihr Heimnetz, und sie kommen auch bei einem Internetausfall an – solange Handy und Server im selben Heimnetz sind.
+
+1. Programm holen:  https://github.com/binwiederhall/ntfy/releases
+   Datei "ntfy_<Version>_linux_amd64.tar.gz" (Intel/AMD-NAS) oder "..._linux_arm64.tar.gz". Prüfsumme/Herkunft: nur von dieser Seite laden.
+2. Auf dem NAS entpacken, z. B. nach /volume1/ntfy, und die Datei "ntfy" ausführbar machen:  chmod +x ntfy
+3. Starten (Testlauf):
+     ./ntfy serve --listen-http :8080 --base-url http://<NAS-Adresse>:8080 --cache-file ./cache.db
+   Dauerhaft: im Aufgabenplaner des NAS "beim Systemstart" oder als systemd-Dienst (ExecStart wie oben).
+4. Im Browser http://<NAS-Adresse>:8080 öffnen – die ntfy-Weboberfläche muss erscheinen.
+5. In der Windows-App: Einstellungen → Warnungen aufs Handy: Server http://<NAS-Adresse>:8080, "Zufälliges Thema erzeugen",
+   "Server prüfen" und "Testnachricht senden".
+   Im NAS-Dienst: config.json -> "NtfyServer": "http://<NAS-Adresse>:8080", "NtfyTopic": "<dasselbe Thema>".
+6. Handy: ntfy-App installieren, unter Einstellungen den Standardserver auf http://<NAS-Adresse>:8080 stellen, Thema abonnieren.
+
+Wichtig
+ - Der Server ohne Anmeldung ist nur für das Heimnetz gedacht. Nicht ins Internet freigeben.
+ - Unterwegs kommen Meldungen nur an, wenn das Handy per VPN (z. B. WireGuard der FRITZ!Box) mit dem Heimnetz verbunden ist.
+   Wer auch unterwegs Meldungen will, richtet zusätzlich ntfy.sh mit einem zufälligen Thema ein.
+ - Android: In der ntfy-App "Sofortige Zustellung" (Dauerverbindung) einschalten, sonst verzögert der Energiesparmodus Meldungen.

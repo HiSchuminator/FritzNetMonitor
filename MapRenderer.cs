@@ -142,13 +142,22 @@ public static class MapRenderer
         return total;
     }
 
+    /// <summary>Kleinere der beiden Datenraten aus „123 / 456 Mbit/s (Empfang / Senden)“ (Mesh-Verbindungsdetails), sonst null.</summary>
+    internal static double? LinkRate(string info)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(info ?? "", @"(\d+) / (\d+) Mbit/s");
+        return m.Success ? Math.Min(double.Parse(m.Groups[1].Value), double.Parse(m.Groups[2].Value)) : null;
+    }
+
     // ---------- Zeichnen ----------
     static void DrawLines(Canvas c, MapNode n)
     {
         double x1 = n.X + CW, y1 = n.Y + CH / 2, mid = x1 + LH / 2;
-        void Elbow(double x2, double y2, string conn)
+        void Elbow(double x2, double y2, string conn, MapNode? br = null)
         {
             var (brush, dash, w) = LineStyle(conn);
+            var rate = br == null ? null : LinkRate(br.LinkInfo);          // Mesh-Verbindung mit gemessener Datenrate: nach Qualität einfärben
+            if (rate != null) { brush = B(rate < 50 ? "#DC2626" : rate < 150 ? "#F59E0B" : "#16A34A"); w = Math.Max(w, 3); dash = null; }
             var fig = new PathFigure { StartPoint = new Point(x1, y1) };
             fig.Segments.Add(new LineSegment(new Point(mid, y1), true));
             fig.Segments.Add(new LineSegment(new Point(mid, y2), true));
@@ -159,10 +168,16 @@ public static class MapRenderer
                 StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
             };
             if (dash != null) p.StrokeDashArray = new DoubleCollection(dash);
+            if (rate != null) p.ToolTip = $"{br!.Name}: {rate:0} Mbit/s (schwächere Richtung). Rot unter 50, gelb unter 150, grün ab 150 Mbit/s.";
             c.Children.Add(p);
+            if (rate != null)
+            {
+                var lab = new TextBlock { Text = $"{rate:0}", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = brush, Background = Brushes.White };
+                Canvas.SetLeft(lab, mid + 4); Canvas.SetTop(lab, y2 - 18); c.Children.Add(lab);
+            }
         }
         foreach (var b in n.Blocks) Elbow(b.X, b.Y + b.H / 2, b.Conn);
-        foreach (var br in n.Branches) { Elbow(br.X, br.Y + CH / 2, br.Conn); DrawLines(c, br); }
+        foreach (var br in n.Branches) { Elbow(br.X, br.Y + CH / 2, br.Conn, br); DrawLines(c, br); }
     }
 
     static void DrawBlocks(Canvas c, MapNode n)

@@ -58,6 +58,7 @@ public partial class MainWindow
         p.Children.Add(new TextBlock { Text = "Automatische Auswertung nach festen Regeln (Richtwerte, keine Garantie). Die KI-Auswertung darunter erklärt die Zusammenhänge ausführlicher.", Foreground = (Brush)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 6, 0, 0) });
         AnalysisPanel.Children.Add(PlainCard(p));
         AnalysisPanel.Children.Add(AiCard());
+        AddWatchCard();
         AddOutageCard();
         AddOutageLogCard();
         AddSecurityCard();
@@ -88,7 +89,7 @@ public partial class MainWindow
         reload.Click += (_, _) => LoadAiModels();
         row.Children.Add(reload);
         p.Children.Add(row);
-        p.Children.Add(new TextBlock { Text = "Problem beschreiben (optional), z. B. „Videocalls ruckeln abends im Büro“:", Margin = new Thickness(0, 0, 0, 4) });
+        p.Children.Add(new TextBlock { Text = "Frage oder Problem (optional), z. B. „Warum war das Internet gestern Abend langsam?“ oder „Videocalls ruckeln abends im Büro“:", Margin = new Thickness(0, 0, 0, 4) });
         _aiQ = new TextBox { MinHeight = 50, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Padding = new Thickness(6), Margin = new Thickness(0, 0, 0, 8), Foreground = (Brush)FindResource("Text") };
         p.Children.Add(_aiQ);
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
@@ -213,7 +214,7 @@ public partial class MainWindow
         if (_aiModel?.SelectedItem is not AiOpt sel || _aiOut == null || _aiGo == null || _aiStop == null || _aiStatus == null || _aiQ == null) return;
         var model = sel.Name; bool brief = sel.Rating.Rank <= 1;
         AppSettingsStore.Current.OllamaModel = model; AppSettingsStore.Save();
-        var facts = Diagnose.Facts(_wan, _netAll, _zigAll, Diagnose.Rules(_wan, _netAll, _zigAll));
+        var facts = Diagnose.Facts(_wan, _netAll, _zigAll, Diagnose.Rules(_wan, _netAll, _zigAll)) + WatchFacts();
         _aiOut.Visibility = Visibility.Visible;
         _aiGo.IsEnabled = false; _aiStop.Visibility = Visibility.Visible;
         _aiStatus.Text = "Modell " + model + " wird geladen und antwortet … " + (sel.Rating.Rank <= 1 ? " Dieses Modell ist auf diesem PC langsam – ein kleineres wäre schneller." : "");

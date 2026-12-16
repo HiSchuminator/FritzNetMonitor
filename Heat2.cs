@@ -68,6 +68,7 @@ public partial class MainWindow
         var s = AppSettingsStore.Current;
         var ch = Presence.Eval(s, _netAll, DateTime.Now);
         if (ch.Length > 0) AppSettingsStore.Save();
+        if (ch == "away") { var pe = PresenceHints.Away(_zigAll, DateTime.Now, s.PresenceAwayMinutes); if (pe != null) Publish(new[] { pe }); }
         if (ch.Length == 0 || !s.PresenceSuggest) return;
         var devs = HeatProfile.Targets(_zigAll, "");
         if (devs.Count == 0) return;

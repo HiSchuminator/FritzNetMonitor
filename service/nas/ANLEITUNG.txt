@@ -1,0 +1,34 @@
+FritzNetMonitor-Dienst für das NAS (Linux, ohne Docker)
+=========================================================
+Was macht der Dienst?
+  Er läuft rund um die Uhr auf dem NAS (der PC darf aus sein) und
+  - misst jede Minute die Verbindung zur FRITZ!Box und ins Internet (Aussetzer, Ursache lokal oder Anbieter),
+  - merkt sich, welche Geräte sonst immer online sind, und meldet, wenn eines länger als 2 Stunden fehlt,
+  - schickt montags ab 8 Uhr einen Wochenbericht,
+  - meldet alles per ntfy aufs Handy (wenn eingerichtet) und zeigt eine Statusseite im Browser.
+  Er liest nur von der FRITZ!Box und ändert nichts.
+
+Einrichten
+  1. Ordner auf dem NAS anlegen, z. B. /volume1/fritznetmonitor (über die Dateiverwaltung oder SSH).
+  2. Aus dem ZIP die passende Datei hineinkopieren:
+       linux-x64\fritznetmonitor-service    (normales NAS mit Intel/AMD-Prozessor, z. B. Ugreen DXP)
+       linux-arm64\fritznetmonitor-service  (NAS mit ARM-Prozessor)
+     Welche passt, zeigt der Befehl  uname -m  (x86_64 = x64, aarch64 = arm64).
+  3. config.example.json nach config.json kopieren und ausfüllen:
+       User / Password : FRITZ!Box-Benutzer mit Rechten für Heimnetz (am besten ein eigener Benutzer nur mit
+                         "FRITZ!Box Einstellungen" und "Smart Home", ohne Zugang aus dem Internet)
+       NtfyServer/Topic: wie in der Windows-App unter Einstellungen (leer lassen = keine Handy-Meldungen)
+     Das Kennwort steht nur in dieser Datei auf dem NAS. Datei nicht weitergeben.
+  4. Per SSH: Datei ausführbar machen und testen
+       chmod +x fritznetmonitor-service
+       ./fritznetmonitor-service --selftest        (muss "Selbsttest bestanden." melden)
+       ./fritznetmonitor-service --config config.json   (Strg+C beendet)
+  5. Dauerhaft starten – eine der Möglichkeiten:
+       a) systemd:  fritznetmonitor.service nach /etc/systemd/system/ kopieren, Pfade anpassen, dann
+            systemctl daemon-reload && systemctl enable --now fritznetmonitor
+       b) ohne systemd:  start.sh im Aufgabenplaner des NAS "beim Systemstart" ausführen lassen.
+
+Statusseite:  http://<Adresse-des-NAS>:8484/   (nur im Heimnetz verwenden, nicht ins Internet freigeben!)
+Protokoll:    data/service.log
+Daten:        Ordner data/ (Geräte, Messwerte, Ereignisse; ca. wenige MB)
+Aktualisieren: Dienst beenden, neue Datei kopieren, wieder starten. config.json und data/ bleiben erhalten.

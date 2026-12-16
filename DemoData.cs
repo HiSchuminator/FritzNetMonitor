@@ -52,7 +52,7 @@ public static class DemoData
             node["node_interfaces"] = links.Where(k => k.Key.a == uid).Select(k => new Dictionary<string, object>
             {
                 ["type"] = k.Key.type,
-                ["node_links"] = k.Value.Select(t => new Dictionary<string, object> { ["node_1_uid"] = uid, ["node_2_uid"] = t }).ToList()
+                ["node_links"] = k.Value.Select(t => new Dictionary<string, object> { ["node_1_uid"] = uid, ["node_2_uid"] = t, ["cur_data_rate_rx"] = 20000 + (t.Sum(c => c) % 10) * 95000, ["cur_data_rate_tx"] = 18000 + (t.Sum(c => c) % 10) * 80000 }).ToList()
             }).ToList();
         }
         var mesh = JsonSerializer.Serialize(new Dictionary<string, object> { ["nodes"] = nodes.Where(n => (string)n["uid"] != "old").ToList() });
