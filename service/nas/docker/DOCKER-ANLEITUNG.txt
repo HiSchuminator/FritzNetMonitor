@@ -1,0 +1,88 @@
+FritzNetMonitor-Dienst als Docker-Projekt
+==========================================
+Gedacht für das UGREEN DXP4800 (UGOS Pro), geht aber genauso auf Synology, QNAP oder einem Raspberry Pi.
+Hinweis: Die Menünamen der UGOS-Oberfläche sind aus dem Gedächtnis beschrieben und können je nach Version leicht
+abweichen. Die Schritte selbst bleiben gleich.
+
+WAS DU BRAUCHST
+  - Docker auf dem NAS (bei UGOS: App "Docker" im App-Center bzw. bereits vorinstalliert; bei Bedarf installieren).
+  - Das ZIP fritznetmonitor-nas.zip, entpackt auf dem PC (von GitHub, Release v1.34.0).
+  - Deinen FRITZ!Box-Benutzer samt Kennwort. Das trägst du selbst in die Datei config.json ein (siehe Schritt 3).
+
+WAS DER DIENST TUT
+  Er läuft rund um die Uhr auf dem NAS (der PC darf aus sein), misst jede Minute die Verbindung zur FRITZ!Box und ins
+  Internet, merkt sich, welche Geräte sonst immer online sind, meldet Ausfälle und fehlende/neue Geräte, schickt montags
+  einen Wochenbericht und zeigt eine Statusseite. Er liest nur von der FRITZ!Box und ändert nichts.
+
+SCHRITT 1 – Ordner auf dem NAS anlegen
+  Lege in der Dateiverwaltung des NAS einen Ordner an, z. B.  docker/fritznetmonitor  (auf dem Speicher, der bei einem
+  Neustart erhalten bleibt, also NICHT in einem temporären Ordner). Darin entstehen zwei Unterordner: app und data.
+
+SCHRITT 2 – Dateien kopieren
+  Im entpackten ZIP liegt der Ordner  docker  – fertig vorbereitet mit
+    docker/docker-compose.yml
+    docker/config.example.json
+    docker/app/fritznetmonitor-service     (Version für Intel/AMD = x64, passend für das UGREEN DXP4800)
+  Kopiere den INHALT dieses Ordners (also docker-compose.yml, app und config.example.json) in den Ordner aus Schritt 1.
+  Lege dort außerdem den Unterordner  data  an und kopiere config.example.json hinein; benenne die Kopie in
+  config.json um. Ergebnis:
+    fritznetmonitor/docker-compose.yml
+    fritznetmonitor/app/fritznetmonitor-service
+    fritznetmonitor/data/config.json
+  Hat dein NAS einen ARM-Prozessor, ersetze die Datei in app/ durch  linux-arm64/fritznetmonitor-service  aus dem ZIP.
+  Welcher passt, zeigt per SSH der Befehl  uname -m  (x86_64 = x64, aarch64 = arm64).
+
+SCHRITT 3 – config.json ausfüllen (in data/)
+  Öffne die Datei mit einem Texteditor und trage ein:
+    "User"      : FRITZ!Box-Benutzer. Am besten ein eigener Benutzer mit nur den Rechten "FRITZ!Box Einstellungen" und
+                  "Smart Home" und ohne Zugang aus dem Internet (FRITZ!Box -> System -> FRITZ!Box-Benutzer).
+    "Password"  : sein Kennwort. Es steht nur in dieser Datei auf deinem NAS. Datei nicht weitergeben.
+    "Host"      : fritz.box, oder die IP der Box (z. B. 192.168.178.1), falls fritz.box vom NAS nicht aufgelöst wird.
+    "NtfyServer"/"NtfyTopic": wie in der Windows-App unter Einstellungen (leer lassen = keine Handy-Meldungen).
+                  Eigener ntfy-Server: siehe NTFY-ANLEITUNG.txt.
+  "DataDir" bleibt auf /data, "StatusPort" auf 8484. Die JSON-Anführungszeichen und Kommas nicht löschen.
+
+SCHRITT 4 – Projekt in der Docker-Oberfläche anlegen (UGOS)
+  1. App "Docker" öffnen.
+  2. Den Bereich "Projekt" (englisch "Project"/"Compose") öffnen und "Erstellen" wählen.
+  3. Projektname: fritznetmonitor.  Pfad: den Ordner aus Schritt 1 wählen.
+  4. Als Quelle die vorhandene docker-compose.yml verwenden ("vorhandene Compose-Datei"/"Pfad verwenden"). Falls die
+     Oberfläche stattdessen einen Textfeld-Editor anbietet, den Inhalt der docker-compose.yml dort hineinkopieren und
+     darauf achten, dass die Pfade ./app und ./data auf deinen Ordner zeigen (notfalls vollständige Pfade eintragen,
+     z. B. /volume1/docker/fritznetmonitor/app).
+  5. Erstellen/Starten. Beim ersten Start lädt Docker das kleine Microsoft-Image (ca. 30 MB) aus dem Internet.
+  Alternative ohne Oberfläche, per SSH im Ordner fritznetmonitor:
+       docker compose up -d        (ältere Docker-Versionen: docker-compose up -d)
+
+SCHRITT 5 – Prüfen
+  - In der Docker-App muss der Container "fritznetmonitor" den Status "Läuft" haben.
+  - Im Browser:  http://<Adresse-des-NAS>:8484/   Die Statusseite erscheint nach etwa einer Minute mit ersten Werten.
+    Steht dort "FRITZ!Box nicht erreichbar" oder ähnlich, stimmen Host/Benutzer/Kennwort nicht (Protokoll ansehen).
+  - Protokoll: in der Docker-App beim Container auf "Protokoll"/"Logs" klicken, oder die Datei data/service.log.
+  - Auf dem Handy in der Android-App (Seite "Prüfen") die Adresse  <Adresse-des-NAS>:8484  eintragen.
+
+WICHTIG ZUM NETZWERK
+  Der Container läuft im "Host"-Netzwerk (network_mode: host). Nur so sieht er das Heimnetz wie das NAS selbst, und die
+  Messung zur FRITZ!Box ist ehrlich. Die Statusseite liegt dadurch direkt auf Port 8484 des NAS. Ist der Port belegt,
+  in config.json "StatusPort" ändern. Die Statusseite nur im Heimnetz nutzen, nicht ins Internet freigeben!
+  Ping ist in Containern oft nicht erlaubt. Der Dienst erkennt das und misst dann per TCP-Verbindung; im Protokoll steht
+  dann einmal "Ping ist hier nicht möglich … Messung per TCP". Das ist normal und gleichwertig.
+
+AKTUALISIEREN
+  Docker-Projekt beenden, die neue Datei fritznetmonitor-service in app/ ersetzen, Projekt wieder starten.
+  config.json und alle Messdaten in data/ bleiben erhalten.
+
+ENTFERNEN
+  Projekt in der Docker-App beenden und löschen, danach den Ordner fritznetmonitor löschen.
+
+WENN ETWAS NICHT KLAPPT
+  Container startet nicht / beendet sich sofort -> Protokoll ansehen:
+    "Keine Konfiguration gefunden"    -> data/config.json fehlt oder liegt im falschen Ordner.
+    "fehlen User und Password"        -> in config.json eintragen.
+    "Permission denied"               -> der Ordner app/ ist schreibgeschützt eingebunden; die Compose-Datei so lassen
+                                         (ohne ":ro"), der Container setzt das Ausführungsrecht beim Start selbst.
+    "exec format error"               -> falsche Programmdatei: x64 und arm64 verwechselt (Befehl uname -m).
+  Statusseite nicht erreichbar -> Firewall des NAS: Port 8484 (TCP) im Heimnetz erlauben.
+  Docker-Bild lässt sich nicht laden -> das NAS braucht Internetzugang zu mcr.microsoft.com.
+  Eigenes Image statt Microsoft-Image gewünscht -> die mitgelieferte Dockerfile (docker build -t fritznetmonitor .
+  im Ordner, in dem auch app/ liegt) und in der Compose-Datei "image: fritznetmonitor" eintragen.

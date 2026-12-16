@@ -1,4 +1,4 @@
-FritzNetMonitor-Dienst für das NAS (Linux, ohne Docker)
+FritzNetMonitor-Dienst für das NAS (Linux; Docker-Variante: Ordner docker/ und DOCKER-ANLEITUNG.txt)
 =========================================================
 Was macht der Dienst?
   Er läuft rund um die Uhr auf dem NAS (der PC darf aus sein) und

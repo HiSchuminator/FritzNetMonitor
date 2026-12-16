@@ -1,0 +1,16 @@
+# FritzNetMonitor-Dienst als Docker-Projekt (z. B. UGREEN UGOS, Synology, QNAP, Raspberry Pi).
+# Es wird nichts gebaut: das offizielle Microsoft-Laufzeit-Image startet die mitgelieferte Programmdatei aus ./app.
+services:
+  fritznetmonitor:
+    image: mcr.microsoft.com/dotnet/runtime-deps:8.0
+    container_name: fritznetmonitor
+    restart: unless-stopped
+    network_mode: host          # sieht das Heimnetz wie das NAS selbst; die Statusseite liegt dann auf Port 8484
+    working_dir: /data
+    environment:
+      FNM_CONFIG: /data/config.json
+      TZ: Europe/Berlin
+    volumes:
+      - ./app:/app              # Programmdatei fritznetmonitor-service
+      - ./data:/data            # config.json (mit Kennwort!), Messwerte, Protokoll
+    command: ["sh", "-c", "chmod +x /app/fritznetmonitor-service && exec /app/fritznetmonitor-service"]

@@ -123,9 +123,32 @@ public class NetQuality
     static Sample? Parse(string l) { try { var f = l.Split('|'); return f.Length < 4 ? null : new Sample(new DateTime(long.Parse(f[0])), P(f[1]), P(f[2]), P(f[3])); } catch { return null; } }
     public IReadOnlyList<Sample> Samples { get { lock (_lock) return _s.ToList(); } }
 
+    static bool _icmpBroken;   // z. B. im Docker-Container ohne ICMP-Recht: dann misst der Dienst per TCP-Verbindung statt per Ping
+
     static async Task<double?> PingAsync(string host)
     {
-        try { using var p = new Ping(); var r = await p.SendPingAsync(host, 1500); return r.Status == IPStatus.Success ? Math.Max(0.1, r.RoundtripTime) : null; } catch { return null; }
+        if (!_icmpBroken)
+        {
+            try { using var p = new Ping(); var r = await p.SendPingAsync(host, 1500); return r.Status == IPStatus.Success ? Math.Max(0.1, r.RoundtripTime) : null; }
+            catch (Exception ex) when (ex is PingException or System.ComponentModel.Win32Exception or InvalidOperationException or PlatformNotSupportedException or UnauthorizedAccessException)
+            { _icmpBroken = true; AppEnv.Log("Ping ist hier nicht möglich (" + ex.GetType().Name + ") – die Messung läuft ab jetzt per TCP-Verbindung."); }
+            catch { return null; }
+        }
+        return await TcpAsync(host);
+    }
+
+    static async Task<double?> TcpAsync(string host)
+    {
+        // Die FRITZ!Box antwortet auf Port 80, die Internet-Ziele (1.1.1.1, 8.8.8.8) auf Port 443.
+        int port = host.Any(char.IsLetter) || host.StartsWith("192.168.") || host.StartsWith("10.") || host.StartsWith("172.") ? 80 : 443;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            using var c = new System.Net.Sockets.TcpClient(); using var cts = new CancellationTokenSource(1500);
+            await c.ConnectAsync(host, port, cts.Token); return Math.Max(0.1, sw.Elapsed.TotalMilliseconds);
+        }
+        catch (System.Net.Sockets.SocketException e) when (e.SocketErrorCode == System.Net.Sockets.SocketError.ConnectionRefused) { return Math.Max(0.1, sw.Elapsed.TotalMilliseconds); }   // abgelehnt = Gegenstelle ist erreichbar
+        catch { return null; }
     }
 
     /// <summary>Eine Messung (alle drei Ziele gleichzeitig), speichert sie und liefert Meldungen bei Statuswechsel.</summary>
