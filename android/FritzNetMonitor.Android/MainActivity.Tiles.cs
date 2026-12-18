@@ -145,6 +145,8 @@ public partial class MainActivity
         var tot = sw.Where(d => d.PowerW != null).Sum(d => d.PowerW!.Value); double max = Math.Max(1, sw.Max(d => d.PowerW ?? 0));
         var s = NewCard(); s.AddView(Tv("⚡ Gesamt jetzt", 12, Muted, false)); var big = Tv($"{tot:0.#} W", 26, Ink, true); s.AddView(big);
         s.AddView(Tv($"{sw.Count(d => d.SwitchOn == true)} von {sw.Count} Steckdosen an", 12, Muted, false));
+        double price = PowerPrice();
+        if (tot > 0) s.AddView(Tv($"≈ {tot * price / 10:0.0#} ct/Std · hochgerechnet {tot / 1000 * price * 24 * 30:0.00} € im Monat bei gleicher Last", 12, Muted, false));
         WithTip(s, "Gesamtleistung", "Leistung, die alle Steckdosen mit Messfunktion in diesem Moment zusammen ziehen. 1000 W = 1 kW.");
         foreach (var d in sw)
         {
@@ -155,6 +157,7 @@ public partial class MainActivity
             col.AddView(Tv(d.DisplayName, 15, Ink, true));
             var wv = new LinearLayout(this) { Orientation = Orientation.Horizontal }; wv.SetGravity(GravityFlags.Bottom);
             wv.AddView(Tv(d.PowerW is double w ? $"{w:0.#}" : "–", 24, Ink, true)); var u = Tv(d.PowerW != null ? "  W aktuell" : "", 12, Muted, false); wv.AddView(u); col.AddView(wv);
+            if (d.PowerW is double cw && cw > 0) col.AddView(Tv($"≈ {cw * price / 10:0.0#} ct/Std · {cw / 1000 * price * 24:0.00} € am Tag bei gleicher Last", 11, Muted, false));
             var pr = PillRow(); AddPill(pr, !d.IsPresent ? "nicht erreichbar" : on ? "an" : "aus", !d.IsPresent ? Bad : on ? Good : Muted); col.AddView(pr);
             if (d.PowerW != null) { var bar = new HeatBar(this); bar.Set(d.PowerW, null, edge); col.AddView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(8)) { TopMargin = Dp(6) }); }
             c.AddView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WrapContent, 1));

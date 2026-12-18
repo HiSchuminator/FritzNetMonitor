@@ -154,6 +154,17 @@ public class SmartTiles : ScrollViewer
                 line.Children.Add(Ui.T(big, 22, true, null, false));
                 var cap = Ui.T(d.PowerW != null ? "aktuell" : "gemessen", 11.5, false, "Muted", false); cap.Margin = new Thickness(6, 0, 0, 3); cap.VerticalAlignment = VerticalAlignment.Bottom; line.Children.Add(cap);
                 tx.Children.Add(line);
+                if (d.PowerW is double pw && AppSettingsStore.Current.PricePerKwh > 0)
+                {
+                    // Kosten nach dem Arbeitspreis aus den Einstellungen: jetzt je Stunde, heute und letzte 30 Tage
+                    double pr = AppSettingsStore.Current.PricePerKwh, td = d.KwhToday ?? PowerView.Kwh(d.Key, DateTime.Today, DateTime.Now), m30 = PowerView.Kwh(d.Key, DateTime.Now.AddDays(-30), DateTime.Now);
+                    var parts = new List<string> { $"jetzt ≈ {PowerView.Money(pw / 1000 * pr)} pro Stunde" };
+                    parts.Add($"heute {td:0.0#} kWh · {PowerView.Money(td * pr)}");
+                    if (d.KwhMonth is double km) parts.Add($"Monat {km:0.0#} kWh · {PowerView.Money(km * pr)}"); else parts.Add($"30 Tage {m30:0.#} kWh · {PowerView.Money(m30 * pr)}");
+                    var cl = Ui.T(string.Join("\n", parts), 11.5, false, "Muted", false); cl.Margin = new Thickness(0, 2, 0, 0);
+                    cl.ToolTip = $"Berechnet mit Ihrem Arbeitspreis von {pr:0.00} € je kWh (Einstellungen → Strompreis). Der Grundpreis ist nicht enthalten.";
+                    tx.Children.Add(cl);
+                }
                 if (d.HasThermostat)
                 {
                     var soll = d.TSoll is double so ? $"Eingestellt (Soll): {so:0.0} °C".Replace('.', ',') : "Eingestellt (Soll): aus (Frostschutz)";

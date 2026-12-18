@@ -71,6 +71,8 @@ public class SmartDevice
     public bool HasSimpleOnOff { get; set; }
     public bool? SwitchOn { get; set; }
     public double? TSoll { get; set; }      // Soll-Temperatur in °C (Heizkörperregler)
+    public double? KwhToday { get; set; }   // Tageszähler des Geräts selbst (z. B. Tapo P110), falls vorhanden
+    public double? KwhMonth { get; set; }   // Monatszähler des Geräts selbst
     public double? PowerW { get; set; }     // aktuelle Leistung (Steckdosen mit Messfunktion)
     public double? EnergyWh { get; set; }   // Zählerstand in Wh
     public bool HasThermostat { get; set; }

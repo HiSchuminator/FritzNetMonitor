@@ -126,10 +126,14 @@ public class HomeView : ScrollViewer
         {
             tiles.Columns = 5;
             double totW = meters.Sum(d => d.PowerW!.Value);
-            double today = meters.Sum(d => PowerView.Kwh(d.Key, DateTime.Today, DateTime.Now));
+            double today = meters.Sum(d => d.KwhToday ?? PowerView.Kwh(d.Key, DateTime.Today, DateTime.Now));
             double price = AppSettingsStore.Current.PricePerKwh;
-            string sub = today > 0.001 ? $"heute {today:0.0#} kWh" + (price > 0 ? $" · {today * price:0.00} €" : "") : meters.Count + (meters.Count == 1 ? " Steckdose misst" : " Steckdosen messen");
-            tiles.Children.Add(Tile("\uE945", Amber, "Stromverbrauch", totW.ToString("0"), "W", sub, "PowerTab", Series(s => s.Pw is { Count: > 0 } pw ? pw.Values.Sum() : null)));
+            double m30 = meters.Sum(d => PowerView.Kwh(d.Key, DateTime.Now.AddDays(-30), DateTime.Now));
+            string sub = $"heute {today:0.0#} kWh" + (price > 0 ? $" · {PowerView.Money(today * price)}" : "");
+            if (price > 0) sub += $"\njetzt ≈ {PowerView.Money(totW / 1000 * price)} pro Stunde · 30 Tage {PowerView.Money(m30 * price)}";
+            var ptile = Tile("\uE945", Amber, "Stromverbrauch", totW.ToString("0"), "W", sub, "PowerTab", Series(s => s.Pw is { Count: > 0 } pw ? pw.Values.Sum() : null));
+            ptile.ToolTip = price > 0 ? $"Kosten mit Ihrem Arbeitspreis von {price:0.00} € je kWh (Einstellungen → Strompreis).\nLetzte 30 Tage: {m30:0.#} kWh = {m30 * price:0.00} €" + (m30 > 0.5 ? $"\nHochgerechnet aufs Jahr: etwa {m30 * price * 365 / 30:0} €" : "") + "\nDer Grundpreis ist nicht enthalten." : "Tragen Sie in den Einstellungen Ihren Strompreis ein, dann zeigt die Kachel auch Kosten.";
+            tiles.Children.Add(ptile);
         }
         _p.Children.Add(tiles);
 

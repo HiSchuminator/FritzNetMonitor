@@ -335,14 +335,15 @@ public static class TapoPlugs
         bool? on = Bool(info, "device_on");
         if (on != null)
         {
-            double? w = null;
+            double? w = null, kToday = null, kMonth = null;
             if (!_noEnergy.Contains(ip) && type.Contains("PLUG", StringComparison.OrdinalIgnoreCase))
             {
                 var en = await cl.CallAsync("get_energy_usage");
-                if (en is JsonElement e && Num(e, "current_power") is double mw) w = mw / 1000.0; else _noEnergy.Add(ip);   // z. B. P100/P105 ohne Messung
+                if (en is JsonElement e && Num(e, "current_power") is double mw) { w = mw / 1000.0; kToday = Num(e, "today_energy") / 1000.0; kMonth = Num(e, "month_energy") / 1000.0; } else _noEnergy.Add(ip);   // z. B. P100/P105 ohne Messung
             }
             var ain = "tapo-" + id; _map[ain] = (ip, null);
-            list.Add(Make(ain, name, model, type, fw, on, w, ip));
+            var dev0 = Make(ain, name, model, type, fw, on, w, ip); dev0.KwhToday = kToday; dev0.KwhMonth = kMonth;
+            list.Add(dev0);
         }
         // Steckdosenleisten (P300 …) und Hubs: Unter-Geräte mit Schalter einzeln aufführen
         if (model.StartsWith("P3", StringComparison.OrdinalIgnoreCase) || type.Contains("HUB", StringComparison.OrdinalIgnoreCase) || on == null)

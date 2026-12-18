@@ -55,6 +55,9 @@ public class PowerView : ScrollViewer
         return (wh / 1000, h);
     }
 
+    /// <summary>Betrag lesbar: unter 10 Cent in Cent, sonst in Euro.</summary>
+    internal static string Money(double eur) => Math.Abs(eur) < 0.1 ? $"{eur * 100:0.0#} ct" : $"{eur:0.00} €";
+
     /// <summary>Prognose für Monat und Jahr aus der mittleren Leistung, Grundlast (Standby) und Trend gegenüber der Vorwoche.</summary>
     Border Forecast(List<SmartDevice> meters, double price)
     {
@@ -141,7 +144,7 @@ public class PowerView : ScrollViewer
         {
             m,
             Now = m.PowerW ?? 0,
-            D = Kwh(m.Key, today, now), W7 = Kwh(m.Key, now.AddDays(-7), now), W30 = Kwh(m.Key, now.AddDays(-30), now)
+            D = m.KwhToday ?? Kwh(m.Key, today, now), W7 = Kwh(m.Key, now.AddDays(-7), now), W30 = Kwh(m.Key, now.AddDays(-30), now)
         }).ToList();
         double tNow = rows.Sum(r => r.Now), tD = rows.Sum(r => r.D), t7 = rows.Sum(r => r.W7), t30 = rows.Sum(r => r.W30);
 
@@ -157,10 +160,10 @@ public class PowerView : ScrollViewer
             sp.Children.Add(new TextBlock { Text = sub, Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap });
             var c = Ui.Card(sp, null, 14, new Thickness(4)); c.ToolTip = tip; cards.Children.Add(c);
         }
-        Card("Aktuell", $"{tNow:0.#} W", $"{rows.Count} Steckdose(n)", "⚡", Ui.Blue, "Leistung, die alle messenden Steckdosen in diesem Moment zusammen ziehen. 1000 W = 1 kW.");
-        Card("Heute", $"{tD:0.00} kWh", $"≈ {tD * price:0.00} €", "📅", Ui.Green, "Verbrauch seit Mitternacht in Kilowattstunden (kWh) und die Kosten bei Ihrem Strompreis oben rechts.");
-        Card("Letzte 7 Tage", $"{t7:0.0} kWh", $"≈ {t7 * price:0.00} €", "🗓", Ui.Amber, "Verbrauch der letzten sieben Tage. Zeiten, in denen die App nicht lief, fehlen.");
-        Card("Letzte 30 Tage", $"{t30:0.0} kWh", $"≈ {t30 * price:0.00} € · Hochrechnung Jahr ≈ {t30 * 12.17 * price:0} €", "📈", Ui.Red, "Verbrauch der letzten 30 Tage. Die Jahreszahl rechnet diesen Wert auf zwölf Monate hoch und ist nur ein Richtwert.");
+        Card("Aktuell", $"{tNow:0.#} W", $"{rows.Count} Steckdose(n) · ≈ {Money(tNow / 1000 * price)} pro Stunde", "⚡", Ui.Blue, "Leistung, die alle messenden Steckdosen in diesem Moment zusammen ziehen. 1000 W = 1 kW.");
+        Card("Heute", $"{tD:0.00} kWh", $"≈ {Money(tD * price)}", "📅", Ui.Green, "Verbrauch seit Mitternacht in Kilowattstunden (kWh) und die Kosten bei Ihrem Strompreis oben rechts.");
+        Card("Letzte 7 Tage", $"{t7:0.0} kWh", $"≈ {Money(t7 * price)}", "🗓", Ui.Amber, "Verbrauch der letzten sieben Tage. Zeiten, in denen die App nicht lief, fehlen.");
+        Card("Letzte 30 Tage", $"{t30:0.0} kWh", $"≈ {Money(t30 * price)} · Hochrechnung Jahr ≈ {t30 * 12.17 * price:0} €", "📈", Ui.Red, "Verbrauch der letzten 30 Tage. Die Jahreszahl rechnet diesen Wert auf zwölf Monate hoch und ist nur ein Richtwert.");
         _p.Children.Add(cards);
         _p.Children.Add(Forecast(meters, price));
 
@@ -190,11 +193,11 @@ public class PowerView : ScrollViewer
             sp.Children.Add(bar);
             var g3 = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
             void Mini(string l, string v, string tip) { var s = new StackPanel { ToolTip = tip }; s.Children.Add(new TextBlock { Text = l, Foreground = Muted, FontSize = 11 }); s.Children.Add(new TextBlock { Text = v, FontWeight = FontWeights.SemiBold, FontSize = 13 }); g3.Children.Add(s); }
-            Mini("Heute", $"{r.D:0.00} kWh", "Verbrauch dieser Steckdose seit Mitternacht.");
-            Mini("7 Tage", $"{r.W7:0.0} kWh", "Verbrauch der letzten sieben Tage.");
-            Mini("30 Tage", $"{r.W30:0.0} kWh", "Verbrauch der letzten 30 Tage.");
+            Mini("Heute", $"{r.D:0.00} kWh\n{Money(r.D * price)}", "Verbrauch dieser Steckdose seit Mitternacht und was das kostet (Arbeitspreis aus den Einstellungen).");
+            Mini("7 Tage", $"{r.W7:0.0} kWh\n{Money(r.W7 * price)}", "Verbrauch der letzten sieben Tage und die Kosten.");
+            Mini("30 Tage", $"{r.W30:0.0} kWh\n{Money(r.W30 * price)}", "Verbrauch der letzten 30 Tage und die Kosten.");
             sp.Children.Add(g3);
-            var cost = new TextBlock { Text = $"≈ {r.W30 * price:0.00} € in 30 Tagen", Foreground = Muted, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0), ToolTip = "Kosten der letzten 30 Tage: Verbrauch × Strompreis." };
+            var cost = new TextBlock { Text = $"jetzt ≈ {Money(r.Now / 1000 * price)} pro Stunde · 30 Tage ≈ {Money(r.W30 * price)}", Foreground = Muted, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0), ToolTip = "Kosten der letzten 30 Tage: Verbrauch × Strompreis." };
             sp.Children.Add(cost);
             var card = Ui.Card(sp, edge, 14, new Thickness(4)); card.Width = 292; tiles.Children.Add(card);
         }
@@ -216,7 +219,7 @@ public class PowerView : ScrollViewer
             var bar = new Border { Height = 12, CornerRadius = new CornerRadius(6), Background = B("#F59E0B"), HorizontalAlignment = HorizontalAlignment.Left };
             var host = new Grid(); host.SizeChanged += (_, e) => bar.Width = kwh <= 0 ? 0 : Math.Max(3, (e.NewSize.Width - 10) * kwh / max); host.Children.Add(bar);
             Grid.SetColumn(host, 1); g.Children.Add(host);
-            var v = new TextBlock { Text = kwh > 0 ? $"{kwh:0.00} kWh · {kwh * price:0.00} €" : "–", Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Right }; Grid.SetColumn(v, 2); g.Children.Add(v);
+            var v = new TextBlock { Text = kwh > 0 ? $"{kwh:0.00} kWh · {Money(kwh * price)}" : "–", Foreground = Muted, HorizontalAlignment = HorizontalAlignment.Right }; Grid.SetColumn(v, 2); g.Children.Add(v);
             chart.Children.Add(g);
         }
         chart.Children.Add(new TextBlock { Text = "Berechnet aus den Leistungswerten bei jeder Aktualisierung (alle 5 Minuten). Zeiten, in denen die App nicht lief, fehlen. Der Wert ist eine gute Schätzung, kein geeichter Zähler.", Foreground = Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
