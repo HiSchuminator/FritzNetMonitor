@@ -161,8 +161,11 @@ public partial class MainWindow
 
             try
             {
-                var zig = await zigTask;
-                try { if (TapoPlugs.Configured && !_demo) zig = zig.Concat(await TapoPlugs.PollAsync(_netAll)).ToList(); } catch (Exception ex) { AppEnv.Log("Tapo: " + ex.Message); }
+                // Tapo-Geräte kommen auch dann dazu, wenn die FRITZ!Box selbst kein Smart Home liefert (kein Recht, nichts angelernt)
+                List<SmartDevice> zig = new(); Exception? zigErr = null;
+                try { zig = await zigTask; } catch (Exception ex) { zigErr = ex; }
+                try { if (TapoPlugs.Configured && !_demo) { var tp = await TapoPlugs.PollAsync(_netAll); zig = zig.Concat(tp).ToList(); if (TapoPlugs.LastError.Length > 0) AppEnv.Log("Tapo: " + TapoPlugs.LastError.Replace("\n", " | ")); } } catch (Exception ex) { AppEnv.Log("Tapo: " + ex.Message); }
+                if (zigErr != null && zig.Count == 0) throw zigErr;
                 _zigAll = zig;
                 ZigGrid.ItemsSource = zig; _zigTiles?.Update(zig);
                 ZigMessage.Visibility = zig.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
