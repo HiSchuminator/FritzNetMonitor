@@ -54,6 +54,7 @@ public partial class MainActivity : Activity
         if (prevTrace != null) crash = (crash ?? "") + "\n\nLetzte Schritte vor dem Ende:\n" + prevTrace;
         if (crash != null) { new AlertDialog.Builder(this)!.SetTitle("Letzter Fehler")!.SetMessage(crash)!.SetPositiveButton("OK", (_, _) => { })!.Show(); }
         if (SecureStore.Get(this, "pw").Length == 0) ShowLogin(); else Connect();
+        AutoUpdateCheck();
     }
 
     string CrashFile => System.IO.Path.Combine(FilesDir!.AbsolutePath, "crash.txt");
@@ -121,16 +122,27 @@ public partial class MainActivity : Activity
     void ShowLogin()
     {
         var box = new LinearLayout(this) { Orientation = Orientation.Vertical }; box.SetPadding(Dp(20), Dp(8), Dp(20), 0);
+        var scroll = new ScrollView(this);
         EditText Field(string hint, string value, bool pw = false) { var e = new EditText(this) { Hint = hint, Text = value }; e.SetSingleLine(true); if (pw) e.InputType = InputTypes.ClassText | InputTypes.TextVariationPassword; else e.InputType = InputTypes.ClassText | InputTypes.TextVariationUri; box.AddView(e); return e; }
         var host = Field("Adresse der FRITZ!Box", SecureStore.Get(this, "host") is { Length: > 0 } h ? h : "fritz.box");
         var user = Field("Benutzername (leer lassen = automatisch erkennen)", SecureStore.Get(this, "user"));
         var pass = Field("Kennwort", "", true);
-        box.AddView(Tv("Das Kennwort wird verschlüsselt auf diesem Gerät gespeichert (Android-Keystore) und nur an Ihre FRITZ!Box gesendet. Das Handy muss im Heimnetz sein.", 12, Muted, false));
-        new AlertDialog.Builder(this)!.SetTitle("Verbindung zur FRITZ!Box")!.SetView(box)!
+        var price = Field("Strompreis in € je kWh (Arbeitspreis brutto, z. B. 0,32)", PowerPrice().ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+        price.InputType = InputTypes.ClassNumber | InputTypes.NumberFlagDecimal;
+        var tapoU = Field("Tapo: E-Mail des TP-Link-Kontos (optional)", SecureStore.Get(this, "tapouser"));
+        var tapoP = Field("Tapo: Kennwort des TP-Link-Kontos", "", true); if (SecureStore.Get(this, "tapopw").Length > 0) tapoP.Hint = "Tapo-Kennwort gespeichert (leer lassen = behalten)";
+        var tapoI = Field("Tapo: weitere Adressen (optional, mit Komma)", SecureStore.Get(this, "tapoips"));
+        var meterI = Field("Stromzähler (Shelly/Tasmota): Adressen (optional)", SecureStore.Get(this, "meterips"));
+        box.AddView(Tv("Alle Kennwörter werden verschlüsselt auf diesem Gerät gespeichert (Android-Keystore). Das FRITZ!Box-Kennwort geht nur an die FRITZ!Box, das Tapo-Kennwort nur an Ihre Tapo-Geräte im Heimnetz. Das Handy muss im Heimnetz sein. Der Strompreis ist der Arbeitspreis von der Stromrechnung (Preis je kWh); der Grundpreis wird nicht gebraucht.", 12, Muted, false));
+        scroll.AddView(box);
+        new AlertDialog.Builder(this)!.SetTitle("Einstellungen")!.SetView(scroll)!
             .SetPositiveButton("Verbinden", (_, _) =>
             {
                 SecureStore.Put(this, "host", host.Text!.Trim()); SecureStore.Put(this, "user", user.Text!.Trim());
                 if (pass.Text!.Length > 0) SecureStore.Put(this, "pw", pass.Text);
+                if (double.TryParse(price.Text!.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pv) && pv > 0) { if (pv >= 5) pv /= 100; if (pv < 5) SecureStore.Put(this, "price", pv.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+                SecureStore.Put(this, "tapouser", tapoU.Text!.Trim()); if (tapoP.Text!.Length > 0) SecureStore.Put(this, "tapopw", tapoP.Text);
+                SecureStore.Put(this, "tapoips", tapoI.Text!.Trim()); SecureStore.Put(this, "meterips", meterI.Text!.Trim());
                 Connect();
             })!.SetNegativeButton("Abbrechen", (_, _) => { })!.Show();
     }
@@ -143,6 +155,8 @@ public partial class MainActivity : Activity
         // Die FRITZ!Box meldet den (ersten) Benutzernamen selbst – wie im Einrichtungsassistenten der Windows-App
         if (user.Length == 0) { _status.Text = "Suche Benutzer …"; user = await FritzClient.GetFirstUserAsync(host); }
         _client = new FritzClient(host, user, pw);
+        TapoPlugs.UserFn = () => SecureStore.Get(this, "tapouser"); TapoPlugs.PasswordFn = () => SecureStore.Get(this, "tapopw") is { Length: > 0 } tp ? tp : null; TapoPlugs.IpsFn = () => SecureStore.Get(this, "tapoips");
+        MeterSources.IpsFn = () => SecureStore.Get(this, "meterips"); FritzClient.ExternalSwitch = TapoPlugs.SetAsync;
         _ = LoadAsync();
     }
 
@@ -156,6 +170,8 @@ public partial class MainActivity : Activity
         {
             _net = await _client.GetNetworkDevicesAsync();
             try { _smart = await _client.GetSmartDevicesAsync(); } catch (Exception ex) { _smart = new(); AppEnv.Log("Smart Home: " + ex.Message); }
+            try { if (TapoPlugs.Configured) { _smart = _smart.Concat(await TapoPlugs.PollAsync(_net)).ToList(); if (TapoPlugs.LastError.Length > 0) AppEnv.Log("Tapo: " + TapoPlugs.LastError.Replace('\n', ' ')); } } catch (Exception ex) { AppEnv.Log("Tapo: " + ex.Message); }
+            try { _smart = _smart.Concat(await MeterSources.PollAsync(_net)).ToList(); } catch (Exception ex) { AppEnv.Log("Zähler: " + ex.Message); }
             try { _wan = await _client.GetWanAsync(); } catch (Exception ex) { _wan = null; AppEnv.Log("WAN: " + ex.Message); }
             try { PowerLog.Record(this, _smart); } catch (Exception ex) { AppEnv.Log("Stromverlauf: " + ex.Message); }
             try { Hist.Record(this, _net, _smart, _wan); } catch (Exception ex) { AppEnv.Log("Verlauf: " + ex.Message); }
@@ -215,6 +231,7 @@ public partial class MainActivity : Activity
 
     void Home()
     {
+        UpdateCard(false);
         Crumb.Mark("Home: Verlauf lesen"); var pts = Hist.Load(this, TimeSpan.FromHours(24)); Crumb.Mark("Home: Verlauf gelesen " + pts.Count);
         List<double>? Spark(Func<Pt, double?> f) { var l = pts.Select(f).Where(x => x.HasValue).Select(x => x!.Value).ToList(); if (l.Count > 60) { int st = (int)Math.Ceiling(l.Count / 60.0); l = l.Where((_, i) => i % st == 0).ToList(); } return l; }
         bool inet = _wan?.Connected == true; var th = _smart.Where(d => d.HasThermostat && d.IsPresent).ToList();

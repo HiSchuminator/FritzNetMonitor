@@ -213,7 +213,15 @@ public sealed class TapoLegacy : ITapoClient
 
 public static class TapoPlugs
 {
+#if ANDROID
+    // Android: Zugangsdaten liefert die App (Android-Keystore)
+    public static Func<string> UserFn = () => ""; public static Func<string?> PasswordFn = () => null; public static Func<string> IpsFn = () => "";
+#else
     public static string Target => AppEnv.ProfilePrefix + "tapo";
+    public static Func<string> UserFn = () => AppSettingsStore.Current.TapoUser;
+    public static Func<string?> PasswordFn = () => { try { return SecretStore.IsLocked ? null : SecretStore.Read(Target); } catch { return null; } };
+    public static Func<string> IpsFn = () => AppSettingsStore.Current.TapoIps;
+#endif
     public static string LastError { get; private set; } = "";
     static readonly Dictionary<string, ITapoClient> _cl = new();
     static readonly HashSet<string> _legacy = new();   // Geräte mit älterer Firmware (kein KLAP)
@@ -223,8 +231,8 @@ public static class TapoPlugs
     static readonly HashSet<string> _noEnergy = new();
     static string _cred = "";
 
-    static string? Password() { try { return SecretStore.IsLocked ? null : SecretStore.Read(Target); } catch { return null; } }
-    public static bool Configured => AppSettingsStore.Current.TapoUser.Trim().Length > 0 && !string.IsNullOrEmpty(Password());
+    static string? Password() => PasswordFn();
+    public static bool Configured => UserFn().Trim().Length > 0 && !string.IsNullOrEmpty(Password());
 
     static readonly Regex NameRx = new(@"tapo|(?<![a-z0-9])[plh]\d{3}[a-z]?(?![a-z0-9])", RegexOptions.IgnoreCase);
     static readonly Regex CamRx = new(@"(?<![a-z0-9])c\d{3}[a-z]?(?![a-z0-9])|cam|kamera", RegexOptions.IgnoreCase);
@@ -239,7 +247,7 @@ public static class TapoPlugs
             var n = d.Name + " " + d.Model;
             if (NameRx.IsMatch(n) && !CamRx.IsMatch(n)) ips.Add(d.Ip);
         }
-        foreach (var x in AppSettingsStore.Current.TapoIps.Split(new[] { ',', ';', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries)) ips.Add(x.Trim());
+        foreach (var x in IpsFn().Split(new[] { ',', ';', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries)) ips.Add(x.Trim());
         return ips.Distinct().ToList();
     }
 
@@ -259,9 +267,9 @@ public static class TapoPlugs
 
     static ITapoClient Client(string ip)
     {
-        var s = AppSettingsStore.Current; var key = s.TapoUser.Trim() + "\n" + Password();
+        var key = UserFn().Trim() + "\n" + Password();
         if (key != _cred) { foreach (var c in _cl.Values) c.Dispose(); _cl.Clear(); _cred = key; }
-        if (!_cl.TryGetValue(ip, out var cl)) _cl[ip] = cl = _tpap.Contains(ip) ? new TapoTpap(ip, Password() ?? "") : _legacy.Contains(ip) ? new TapoLegacy(ip, s.TapoUser.Trim(), Password() ?? "") : new TapoKlap(ip, s.TapoUser.Trim(), Password() ?? "");
+        if (!_cl.TryGetValue(ip, out var cl)) _cl[ip] = cl = _tpap.Contains(ip) ? new TapoTpap(ip, Password() ?? "") : _legacy.Contains(ip) ? new TapoLegacy(ip, UserFn().Trim(), Password() ?? "") : new TapoKlap(ip, UserFn().Trim(), Password() ?? "");
         return cl;
     }
 
@@ -364,7 +372,7 @@ public static class TapoPlugs
     /// <summary>Prüft Anmeldung und Geräte (für den Knopf „Verbindung testen“). Liefert eine lesbare Zusammenfassung.</summary>
     public static async Task<string> TestAsync(IEnumerable<NetDevice> net)
     {
-        if (AppSettingsStore.Current.TapoUser.Trim().Length == 0 || string.IsNullOrEmpty(Password())) return "Bitte zuerst E-Mail und Kennwort des TP-Link-Kontos eintragen.";
+        if (UserFn().Trim().Length == 0 || string.IsNullOrEmpty(Password())) return "Bitte zuerst E-Mail und Kennwort des TP-Link-Kontos eintragen.";
         var ips = await AllAddressesAsync(net);
         if (ips.Count == 0) return "Es wurde noch kein Tapo-Gerät im WLAN gefunden (geprüft werden alle WLAN-Geräte der FRITZ!Box-Liste).\n\nIst die Steckdose in der Tapo-App eingerichtet und online? Sonst tragen Sie die Adresse (IP) des Geräts unten von Hand ein (in der Tapo-App unter Geräteinfo, oder in der FRITZ!Box unter Heimnetz → Netzwerk).";
         var devs = await PollAsync(net);

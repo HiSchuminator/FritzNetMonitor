@@ -328,7 +328,7 @@ public class HeatView : ScrollViewer
         sp.Children.Add(head);
         var map = devs.ToDictionary(d => d.Key, d => d.Room.Length > 0 ? d.Room : d.DisplayName);
         var rooms = HeatCost.Shares(History.All, map, now.AddDays(-30), now);
-        double price = s.PricePerKwh, kwh = _smart.Where(d => d.PowerW != null).Sum(d => PowerView.Kwh(d.Key, now.AddDays(-30), now));
+        double price = s.PricePerKwh, kwh = _smart.Where(d => d.PowerW != null && d.Type != "Stromzähler").Sum(d => PowerView.Kwh(d.Key, now.AddDays(-30), now));
         var lines = new List<string>();
         if (kwh > 0) lines.Add($"Strom der Steckdosen: {kwh:0.0} kWh ≈ {kwh * price:0.00} €");
         if (rooms.Count == 0 || rooms.Sum(r => r.DegreeHours) <= 0) lines.Add("Für die Heizung liegen noch zu wenig Messwerte vor (der Verlauf wird ab dieser Version aufgezeichnet).");

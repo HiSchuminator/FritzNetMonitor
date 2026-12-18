@@ -135,6 +135,12 @@ public partial class MainActivity
     void Plugs2()
     {
         var sw = _smart.Where(d => d.HasSwitch).OrderBy(d => d.DisplayName).ToList();
+        var meters = _smart.Where(d => d.Type == "Stromzähler").OrderBy(d => d.DisplayName).ToList();
+        if (meters.Count > 0)
+        {
+            var mc = NewCard(); mc.AddView(Tv("Stromzähler (nur Anzeige, nicht in der Summe unten)", 12, Muted, false));
+            foreach (var m in meters) mc.AddView(Tv($"{m.DisplayName}: {(m.IsPresent && m.PowerW != null ? m.PowerW.Value.ToString("0.#") + " W" : "nicht erreichbar")}", 15, Ink, true));
+        }
         if (sw.Count == 0) { NewCard().AddView(Tv("Keine schaltbaren Steckdosen gefunden.", 14, Ink, false)); return; }
         var tot = sw.Where(d => d.PowerW != null).Sum(d => d.PowerW!.Value); double max = Math.Max(1, sw.Max(d => d.PowerW ?? 0));
         var s = NewCard(); s.AddView(Tv("⚡ Gesamt jetzt", 12, Muted, false)); var big = Tv($"{tot:0.#} W", 26, Ink, true); s.AddView(big);

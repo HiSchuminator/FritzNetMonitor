@@ -121,7 +121,7 @@ public class HomeView : ScrollViewer
         tiles.Children.Add(Tile("", Blue, "Anschluss", FmtMbit(wan?.MaxDown), "Mbit/s", wan?.MaxUp is long u && u > 0 ? "Upload " + FmtMbit(u) + " Mbit/s" : "Download-Rate der Leitung", "HistTab", Series(s => s.Down is long d ? d * 8 / 1e6 : null)));
         tiles.Children.Add(Tile("", online > 0 ? Blue : Amber, "Geräte online", online.ToString(), "von " + net.Count, wlan + " per WLAN", "NetTab", Series(s => s.On.Count)));
         tiles.Children.Add(Tile("", zigBad == 0 ? Green : Amber, "Smart Home", zigOk.ToString(), "verbunden", zigBad == 0 ? "Keine Probleme" : zigBad + (zigBad == 1 ? " Gerät mit Problem" : " Geräte mit Problem"), "ZigTab", Series(s => s.Th is { Count: > 0 } t ? t.Values.Where(a => a.Length > 0).Select(a => a[0]).Average() : null)));
-        var meters = zig.Where(d => d.IsPresent && d.PowerW != null).ToList();
+        var meters = zig.Where(d => d.IsPresent && d.PowerW != null && d.Type != "Stromzähler").ToList();
         if (meters.Count > 0)
         {
             tiles.Columns = 5;

@@ -35,19 +35,27 @@ public static class Updater
         }
     }
 
-    static HttpRequestMessage Gh(string url, string accept)
+    static HttpRequestMessage Gh(string url, string accept, bool withToken = true)
     {
         var r = new HttpRequestMessage(HttpMethod.Get, url);
         r.Headers.UserAgent.ParseAdd("FritzNetMonitor"); r.Headers.Accept.ParseAdd(accept);
         r.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-        var t = Token; if (!string.IsNullOrEmpty(t)) r.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", t);
+        var t = withToken ? Token : null; if (!string.IsNullOrEmpty(t)) r.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", t);
         return r;
+    }
+
+    /// <summary>Sendet an GitHub; lehnt GitHub das gespeicherte Token ab (abgelaufen) oder braucht es nicht (öffentliches Repository), geht es ohne Token noch einmal.</summary>
+    static async Task<HttpResponseMessage> GhSend(string url, string accept)
+    {
+        var resp = await Http.SendAsync(Gh(url, accept));
+        if (resp.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound && !string.IsNullOrEmpty(Token)) { resp.Dispose(); resp = await Http.SendAsync(Gh(url, accept, false)); }
+        return resp;
     }
 
     /// <summary>Neuestes Release eines GitHub-Repositories (Quelle "github:Besitzer/Repository").</summary>
     static async Task<UpdateInfo> GithubLatest(string repo)
     {
-        using var resp = await Http.SendAsync(Gh($"https://api.github.com/repos/{repo}/releases/latest", "application/vnd.github+json"));
+        using var resp = await GhSend($"https://api.github.com/repos/{repo}/releases/latest", "application/vnd.github+json");
         if (resp.StatusCode == HttpStatusCode.NotFound) throw new Exception("Repository oder Release nicht gefunden. Bei privaten Repositories ist ein Zugriffstoken mit Lesezugriff nötig.");
         if (resp.StatusCode == HttpStatusCode.Unauthorized) throw new Exception("Das Zugriffstoken ist ungültig oder abgelaufen.");
         resp.EnsureSuccessStatusCode();
@@ -71,7 +79,7 @@ public static class Updater
     {
         try
         {
-            var info = await GithubLatest(source.Substring(7).Trim().Trim('/'));
+            var info = await GithubLatest(Normalize(source).Substring(7).Trim().Trim('/'));
             var bytes = await GhDownload(info.PortableApi);
             return $"release={info.Version}; portable={bytes.Length} Bytes; zip={(bytes.Length > 4 && bytes[0] == 'P' && bytes[1] == 'K')}";
         }
@@ -80,14 +88,22 @@ public static class Updater
 
     static async Task<byte[]> GhDownload(string api)
     {
-        using var resp = await Http.SendAsync(Gh(api, "application/octet-stream"));
+        using var resp = await GhSend(api, "application/octet-stream");
         resp.EnsureSuccessStatusCode();
         return await resp.Content.ReadAsByteArrayAsync();
     }
 
-    public static async Task<(UpdateInfo? info, string source, string? error)> CheckAsync(string source)
+    /// <summary>Eine Repository-Adresse wie https://github.com/Besitzer/Repository gilt als Quelle „github:Besitzer/Repository“.</summary>
+    public static string Normalize(string source)
     {
         source = source.Trim();
+        var m = System.Text.RegularExpressions.Regex.Match(source, @"^https?://(?:www\.)?github\.com/([^/\s]+)/([^/\s#?]+?)(?:\.git)?/?$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        return m.Success ? $"github:{m.Groups[1].Value}/{m.Groups[2].Value}" : source;
+    }
+
+    public static async Task<(UpdateInfo? info, string source, string? error)> CheckAsync(string source)
+    {
+        source = Normalize(source);
         if (source.Length == 0) return (null, source, "Keine Update-Quelle eingetragen.");
         if (!AppEnv.InternetUp && (source.StartsWith("github:", StringComparison.OrdinalIgnoreCase) || source.StartsWith("https://", StringComparison.OrdinalIgnoreCase))) return (null, source, "Kein Internet – die Prüfung auf Updates wird später nachgeholt.");
         try
@@ -118,6 +134,7 @@ public static class Updater
     /// <summary>Setup beschaffen (kopieren/herunterladen) und starten. Rückgabe false bei Fehler.</summary>
     public static async Task<string?> FetchAndStartAsync(UpdateInfo info, string source)
     {
+        source = Normalize(source);
         try
         {
             if (source.StartsWith("github:", StringComparison.OrdinalIgnoreCase))

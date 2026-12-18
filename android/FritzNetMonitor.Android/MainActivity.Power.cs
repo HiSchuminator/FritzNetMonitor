@@ -33,9 +33,9 @@ public partial class MainActivity
         c.AddView(Btn("Strompreis ändern", () =>
         {
             var et = new EditText(this) { Text = price.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) }; et.InputType = Android.Text.InputTypes.ClassNumber | Android.Text.InputTypes.NumberFlagDecimal; et.SetPadding(Dp(20), Dp(12), Dp(20), Dp(12));
-            new AlertDialog.Builder(this)!.SetTitle("Strompreis in € je kWh")!.SetView(et)!.SetPositiveButton("Speichern", (_, _) =>
+            new AlertDialog.Builder(this)!.SetTitle("Arbeitspreis in € je kWh (brutto)")!.SetMessage("Gemeint ist der Arbeitspreis auf Ihrer Stromrechnung (Preis je Kilowattstunde, mit Mehrwertsteuer), z. B. 0,32 oder 32 ct. Der Grundpreis wird nicht gebraucht: Er fällt unabhängig vom Verbrauch an und gehört nicht zu einzelnen Geräten.")!.SetView(et)!.SetPositiveButton("Speichern", (_, _) =>
             {
-                if (double.TryParse(et.Text!.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var p) && p > 0 && p < 5) { SecureStore.Put(this, "price", p.ToString(System.Globalization.CultureInfo.InvariantCulture)); Render(); }
+                if (double.TryParse(et.Text!.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var p) && p > 0 && (p = p >= 5 ? p / 100 : p) < 5) { SecureStore.Put(this, "price", p.ToString(System.Globalization.CultureInfo.InvariantCulture)); Render(); }
                 else Toast("Bitte einen Preis zwischen 0 und 5 eingeben.");
             })!.SetNegativeButton("Abbrechen", (_, _) => { })!.Show();
         }), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WrapContent, ViewGroup.LayoutParams.WrapContent) { TopMargin = Dp(8) });

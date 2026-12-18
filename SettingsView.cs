@@ -189,6 +189,19 @@ public class SettingsView : ScrollViewer
         tpr.Children.Add(Btn("Kennwort löschen", () => { SecretStore.Delete(TapoPlugs.Target); SecretDots.Mark(tpw, false); tpMsg.Text = "Kennwort gelöscht"; }));
         tp.Children.Add(tpr);
 
+        // --- Strompreis
+        var spr = Section("Strompreis", "Mit dem Preis rechnet die App alle Stromkosten aus (Kachel „Stromverbrauch“, Monatswerte, Heizung). Die Zahlen stehen auf Ihrer Stromrechnung oder im Vertrag.");
+        Field(spr, "Arbeitspreis in € je kWh (brutto)", "Der Preis je Kilowattstunde mit Mehrwertsteuer, z. B. 0,32 – oder in Cent: 32. Nur dieser Wert geht in die Kosten der Geräte ein.", s.PricePerKwh.ToString("0.0000", System.Globalization.CultureInfo.GetCultureInfo("de-DE")).TrimEnd('0').TrimEnd(','),
+            v => { if (v.Length == 0) return null; return double.TryParse(v.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && d > 0 && d < 500 ? null : "Bitte eine Zahl größer 0 eintragen, z. B. 0,32 oder 32 (Cent)."; },
+            v => { if (double.TryParse(v.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && d > 0) s.PricePerKwh = d >= 5 ? d / 100 : d; });
+        Field(spr, "Grundpreis in € pro Monat (optional)", "Der feste Betrag des Anbieters unabhängig vom Verbrauch (steht oft als Jahrespreis auf der Rechnung: durch 12 teilen). Er hängt nicht an einzelnen Geräten und fließt deshalb nicht in deren Kosten ein; die Seite „Stromverbrauch“ zeigt ihn nur als Hinweis.", s.BasePricePerMonth > 0 ? s.BasePricePerMonth.ToString("0.00", System.Globalization.CultureInfo.GetCultureInfo("de-DE")) : "",
+            v => v.Length == 0 || (double.TryParse(v.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && d >= 0 && d < 1000) ? null : "Bitte einen Betrag eintragen, z. B. 12,50.",
+            v => s.BasePricePerMonth = double.TryParse(v.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && d >= 0 ? d : 0);
+
+        // --- Stromzähler
+        var ms = Section("Stromzähler (Shelly, Tasmota, Hichi)", "Liest Geräte, die ihren Verbrauch selbst im WLAN anbieten: Shelly (Plug, 1PM, EM, 3EM, Pro) und Tasmota-Geräte, auch ein Lesekopf (Hichi/SML) am Haushaltszähler. Ohne Konto, ohne Cloud, nur lesend. Erkannt wird am Namen („Shelly“, „Tasmota“, „Hichi“ …). Der OBI Energy Tracker spricht nur mit der OBI-Cloud und lässt sich lokal nicht auslesen.");
+        Field(ms, "Adressen (optional)", "Nur nötig, wenn der Name des Geräts in der Geräteliste nichts verrät. IP-Adressen mit Komma getrennt, z. B. 192.168.178.70, 192.168.178.71.", s.MeterIps, v => null, v => s.MeterIps = v.Trim());
+
         // --- Updates
         var up = Section("Updates", "Die App kann sich selbst aktualisieren.");
         Check(up, "Beim Start nach Updates suchen", "", s.UpdateCheck, v => s.UpdateCheck = v);

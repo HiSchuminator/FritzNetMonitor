@@ -113,8 +113,8 @@ public class PowerView : ScrollViewer
     void Render()
     {
         _p.Children.Clear();
-        double price = AppSettingsStore.Current.PricePerKwh;
-        var meters = _smart.Where(s => s.PowerW != null).ToList();
+        double price = AppSettingsStore.Current.PricePerKwh; _price.Text = price.ToString("0.00");
+        var meters = _smart.Where(s => s.PowerW != null && s.Type != "Stromzähler").ToList();
 
         var head = new DockPanel { Margin = new Thickness(2, 0, 0, 10) };
         var pr = new StackPanel { Orientation = Orientation.Horizontal };
@@ -124,6 +124,7 @@ public class PowerView : ScrollViewer
         DockPanel.SetDock(pr, Dock.Right); head.Children.Add(pr);
         head.Children.Add(new TextBlock { Text = "Stromverbrauch der Steckdosen", FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         _p.Children.Add(head);
+        if (AppSettingsStore.Current.BasePricePerMonth > 0) _p.Children.Add(new TextBlock { Text = $"Grundpreis des Anbieters: {AppSettingsStore.Current.BasePricePerMonth:0.00} € im Monat ({AppSettingsStore.Current.BasePricePerMonth * 12:0.00} € im Jahr) – fix, nicht in den Gerätekosten unten enthalten.", Foreground = Muted, FontSize = 12, Margin = new Thickness(2, -4, 0, 8), TextWrapping = TextWrapping.Wrap });
 
         if (meters.Count == 0)
         {

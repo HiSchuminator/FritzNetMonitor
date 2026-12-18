@@ -50,7 +50,7 @@ public partial class MainActivity
         if (_secInfo == null && !_secBusy) { _ = LoadSecurityAsync(); }
 
         // Schnellprüfung
-        NasCard(); LocalEventsCard();
+        UpdateCard(true); NasCard(); LocalEventsCard();
         var q = NewCard(); q.AddView(Tv("Schnellprüfung", 15, Ink, true));
         void Line(string ok, bool? good, string text) { var t = Tv((good == true ? "✔  " : good == false ? "⚠  " : "ℹ  ") + text, 13, good == true ? Good : good == false ? Bad : Muted, false); t.SetPadding(0, Dp(4), 0, 0); q.AddView(t); }
         Line("box", _loaded != default, _loaded != default ? "FRITZ!Box erreichbar (Stand " + _loaded.ToString("HH:mm") + ")" : "FRITZ!Box nicht abgefragt");

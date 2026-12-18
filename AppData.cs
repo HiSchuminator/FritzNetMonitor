@@ -139,8 +139,9 @@ public class AppSettings
     public List<string> HiddenCols { get; set; } = new();
     public string Theme { get; set; } = "auto";           // auto | light | dark
     public double PricePerKwh { get; set; } = 0.35;
+    public double BasePricePerMonth { get; set; }          // Grundpreis des Stromanbieters in € pro Monat (optional; nur zur Anzeige, nicht in den Gerätekosten)
     public bool UpdateCheck { get; set; } = true;
-    public string UpdateSource { get; set; } = "";        // Ordner/Freigabe mit version.json + FritzNetMonitor-Setup.exe, oder https-Adresse einer version.json
+    public string UpdateSource { get; set; } = "github:HiSchuminator/FritzNetMonitor";        // Ordner/Freigabe mit version.json + FritzNetMonitor-Setup.exe, oder https-Adresse einer version.json
     public DateTime LastUpdateCheck { get; set; }
     public string OllamaUrl { get; set; } = "http://localhost:11434";   // KI-Auswertung der Analyse (lokal)
     public string OllamaModel { get; set; } = "";
@@ -180,6 +181,7 @@ public class AppSettings
     public List<CamEntry> Cameras { get; set; } = new();     // eingerichtete Kameras (Kennwörter in der Anmeldeinformationsverwaltung)
     public double HeatCostPerMonth { get; set; }        // € pro Monat laut Abrechnung (0 = keine Kostenverteilung)
     public string TapoUser { get; set; } = "";           // E-Mail des TP-Link-Kontos für Tapo-Geräte (Kennwort im Windows-Tresor)
+    public string MeterIps { get; set; } = "";            // Adressen von Stromzählern (Shelly, Tasmota/Hichi), die sich nicht am Namen erkennen lassen
     public string TapoIps { get; set; } = "";            // zusätzliche Adressen von Tapo-Geräten, die sich nicht am Namen erkennen lassen
     public bool PhoneAlerts { get; set; }                // Warnungen zusätzlich per ntfy aufs Handy
     public string NtfyServer { get; set; } = "https://ntfy.sh";

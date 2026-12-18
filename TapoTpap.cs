@@ -103,16 +103,53 @@ public sealed class TapoTpap : ITapoClient
     public static byte[] Seal(byte[] key, byte[] baseNonce, uint seq, byte[] plain)
     {
         var s = new[] { (byte)(seq >> 24), (byte)(seq >> 16), (byte)(seq >> 8), (byte)seq };
-        var nonce = Cat(baseNonce[..8], s); var c = new byte[plain.Length]; var tag = new byte[16];
-        using var ccm = new AesCcm(key); ccm.Encrypt(nonce, plain, c, tag);
+        var nonce = Cat(baseNonce[..8], s); var (c, tag) = CcmEncrypt(key, nonce, plain);
         return Cat(s, c, tag);
     }
     public static byte[] Open(byte[] key, byte[] baseNonce, uint seq, byte[] body)
     {
         if (body.Length < 20) throw new CryptographicException("Antwort zu kurz.");
-        var nonce = Cat(baseNonce[..8], body[..4]); var c = body[4..^16]; var plain = new byte[c.Length];
-        using var ccm = new AesCcm(key); ccm.Decrypt(nonce, c, body[^16..], plain);
+        var nonce = Cat(baseNonce[..8], body[..4]); var c = body[4..^16];
+        var plain = CcmCrypt(key, nonce, c); var tag = CcmTag(key, nonce, plain);
+        if (!CryptographicOperations.FixedTimeEquals(tag, body[^16..])) throw new CryptographicException("Prüfsumme der Antwort stimmt nicht.");
         return plain;
+    }
+
+    // AES-CCM (RFC 3610, 12 Byte Nonce, 16 Byte Tag, ohne Zusatzdaten) selbst gebaut auf AES-ECB: AesCcm gibt es unter Android nicht.
+    static byte[] Ecb(byte[] key, byte[] block) { using var a = Aes.Create(); a.Key = key; return a.EncryptEcb(block, PaddingMode.None); }
+    static byte[] CcmCrypt(byte[] key, byte[] nonce, byte[] data)
+    {
+        var res = new byte[data.Length];
+        for (int i = 0, ctr = 1; i < data.Length; i += 16, ctr++)
+        {
+            var a = new byte[16]; a[0] = 2; nonce.CopyTo(a, 1); a[13] = (byte)(ctr >> 16); a[14] = (byte)(ctr >> 8); a[15] = (byte)ctr;
+            var ks = Ecb(key, a);
+            for (int j = 0; j < 16 && i + j < data.Length; j++) res[i + j] = (byte)(data[i + j] ^ ks[j]);
+        }
+        return res;
+    }
+    static byte[] CcmTag(byte[] key, byte[] nonce, byte[] plain)
+    {
+        var x = new byte[16]; x[0] = 0x3A; nonce.CopyTo(x, 1); x[13] = (byte)(plain.Length >> 16); x[14] = (byte)(plain.Length >> 8); x[15] = (byte)plain.Length;
+        x = Ecb(key, x);
+        for (int i = 0; i < plain.Length; i += 16)
+        {
+            for (int j = 0; j < 16; j++) x[j] ^= i + j < plain.Length ? plain[i + j] : (byte)0;
+            x = Ecb(key, x);
+        }
+        var a0 = new byte[16]; a0[0] = 2; nonce.CopyTo(a0, 1);
+        var s0 = Ecb(key, a0); var tag = new byte[16];
+        for (int j = 0; j < 16; j++) tag[j] = (byte)(x[j] ^ s0[j]);
+        return tag;
+    }
+    static (byte[] c, byte[] tag) CcmEncrypt(byte[] key, byte[] nonce, byte[] plain) => (CcmCrypt(key, nonce, plain), CcmTag(key, nonce, plain));
+    /// <summary>Nur für den Selbsttest: gleicht die eigene CCM-Fassung mit der des Systems ab.</summary>
+    public static bool CcmMatchesSystem()
+    {
+        var key = RandomNumberGenerator.GetBytes(16); var nonce = RandomNumberGenerator.GetBytes(12); var pt = RandomNumberGenerator.GetBytes(77);
+        var (c, tag) = CcmEncrypt(key, nonce, pt); var c2 = new byte[pt.Length]; var t2 = new byte[16];
+        using var ccm = new AesCcm(key); ccm.Encrypt(nonce, pt, c2, t2);
+        return c.SequenceEqual(c2) && tag.SequenceEqual(t2);
     }
 
     // ---------- Netzwerk ----------

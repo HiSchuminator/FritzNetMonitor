@@ -7,8 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>FritzNetMonitor.Droid</RootNamespace>
     <ApplicationId>de.fritznetmonitor.android</ApplicationId>
-    <ApplicationVersion>17</ApplicationVersion>
-    <ApplicationDisplayVersion>0.10.0</ApplicationDisplayVersion>
+    <ApplicationVersion>18</ApplicationVersion>
+    <ApplicationDisplayVersion>0.11.0</ApplicationDisplayVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
@@ -34,5 +34,8 @@
     <Compile Include="..\..\SecurityInfo.cs" Link="Shared\SecurityInfo.cs" />
     <Compile Include="..\..\SettingsCheckCore.cs" Link="Shared\SettingsCheckCore.cs" />
     <Compile Include="..\..\Watch.cs" Link="Shared\Watch.cs" />
+    <Compile Include="..\..\TapoPlugs.cs" Link="Shared\TapoPlugs.cs" />
+    <Compile Include="..\..\TapoTpap.cs" Link="Shared\TapoTpap.cs" />
+    <Compile Include="..\..\MeterSources.cs" Link="Shared\MeterSources.cs" />
   </ItemGroup>
 </Project>

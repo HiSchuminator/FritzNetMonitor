@@ -166,6 +166,7 @@ public partial class MainWindow
                 try { zig = await zigTask; } catch (Exception ex) { zigErr = ex; }
                 try { if (TapoPlugs.Configured && !_demo) { var tp = await TapoPlugs.PollAsync(_netAll); zig = zig.Concat(tp).ToList(); if (TapoPlugs.LastError.Length > 0) AppEnv.Log("Tapo: " + TapoPlugs.LastError.Replace("\n", " | ")); } } catch (Exception ex) { AppEnv.Log("Tapo: " + ex.Message); }
                 if (zigErr != null && zig.Count == 0) throw zigErr;
+                try { if (!_demo) { MeterSources.IpsFn = () => AppSettingsStore.Current.MeterIps; var mt = await MeterSources.PollAsync(_netAll); zig = zig.Concat(mt).ToList(); if (MeterSources.LastError.Length > 0) AppEnv.Log("Zähler: " + MeterSources.LastError); } } catch (Exception ex) { AppEnv.Log("Zähler: " + ex.Message); }
                 _zigAll = zig;
                 ZigGrid.ItemsSource = zig; _zigTiles?.Update(zig);
                 ZigMessage.Visibility = zig.Count == 0 ? Visibility.Visible : Visibility.Collapsed;

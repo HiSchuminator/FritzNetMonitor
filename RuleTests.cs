@@ -456,6 +456,36 @@ public static class RuleTests
         var tcand = TapoPlugs.Candidates(new[] { TN("Tapo_P110", "192.168.1.5"), TN("P100", "192.168.1.6"), TN("L530E", "192.168.1.7"), TN("Tapo_C200", "192.168.1.8"), TN("Kamera Garten", "192.168.1.9"), TN("Tapo_P110", "192.168.1.10", false), TN("iPhone", "192.168.1.11") });
         T("Tapo: Geräte am Namen erkannt, Kameras und Offline-Geräte nicht", tcand.SequenceEqual(new[] { "192.168.1.5", "192.168.1.6", "192.168.1.7" }), string.Join(",", tcand));
         {
+            // Stromzähler: kleiner Prüfserver, der Shelly Gen2, Shelly Gen1 und Tasmota nachstellt
+            int mport = 0; { var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); l.Start(); mport = ((System.Net.IPEndPoint)l.LocalEndpoint).Port; l.Stop(); }
+            string mode = "gen2";
+            using var msrv = new System.Net.HttpListener(); msrv.Prefixes.Add($"http://127.0.0.1:{mport}/"); msrv.Start();
+            var mloop = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    System.Net.HttpListenerContext cx; try { cx = await msrv.GetContextAsync(); } catch { break; }
+                    var path = cx.Request.Url!.AbsolutePath; var q = cx.Request.Url.Query; string? res = null;
+                    if (mode == "gen2") res = path switch { "/shelly" => "{\"gen\":2,\"model\":\"SPEM-003CEBEU\",\"mac\":\"AABBCC001122\"}", "/rpc/Shelly.GetStatus" => "{\"em:0\":{\"total_act_power\":1234.5},\"switch:0\":{\"apower\":10.5}}", "/rpc/Shelly.GetDeviceInfo" => "{\"name\":\"Hauszähler\"}", _ => null };
+                    else if (mode == "gen1") res = path switch { "/shelly" => "{\"type\":\"SHPLG-S\",\"mac\":\"112233\"}", "/status" => "{\"meters\":[{\"power\":42.0}]}", _ => null };
+                    else if (mode == "tasmota") res = path == "/cm" ? (q.Contains("Status%2010") || q.Contains("Status 10") ? "{\"StatusSNS\":{\"Time\":\"x\",\"SML\":{\"Power_curr\":311}}}" : q.Contains("DeviceName") ? "{\"DeviceName\":\"Lesekopf\"}" : null) : null;
+                    if (res == null) cx.Response.StatusCode = 404; else { var b = Encoding.UTF8.GetBytes(res); cx.Response.ContentType = "application/json"; await cx.Response.OutputStream.WriteAsync(b); }
+                    cx.Response.Close();
+                }
+            });
+            var ip = "127.0.0.1:" + mport;
+            var g2 = Task.Run(() => MeterSources.ReadAsync(ip)).GetAwaiter().GetResult();
+            T("Stromzähler: Shelly Gen2 – Summe der Messwerte, Name, Art", g2 != null && Math.Abs((g2.PowerW ?? 0) - 1245) < 0.01 && g2.Name == "Hauszähler" && g2.Type == "Stromzähler" && !g2.HasSwitch && g2.Ain == "meter-aabbcc001122");
+            mode = "gen1"; var g1 = Task.Run(() => MeterSources.ReadAsync(ip)).GetAwaiter().GetResult();
+            T("Stromzähler: Shelly Gen1 – Leistung gelesen", g1 != null && g1.PowerW == 42.0 && g1.Product.Contains("SHPLG-S"));
+            mode = "tasmota"; var ts = Task.Run(() => MeterSources.ReadAsync(ip)).GetAwaiter().GetResult();
+            T("Stromzähler: Tasmota/Hichi (SML) – Leistung und Name", ts != null && ts.PowerW == 311 && ts.Name == "Lesekopf");
+            mode = "none"; T("Stromzähler: unbekanntes Gerät wird nicht als Zähler gemeldet", Task.Run(() => MeterSources.ReadAsync(ip)).GetAwaiter().GetResult() == null);
+            msrv.Close();
+            T("Stromzähler: Erkennung am Namen, nicht bei Kameras", MeterSources.Candidates(new[] { TN("shelly3em-ABC", "192.168.1.20"), TN("tasmota-1234", "192.168.1.21"), TN("Hichi-Lesekopf", "192.168.1.22"), TN("iPhone", "192.168.1.23") }).SequenceEqual(new[] { "192.168.1.20", "192.168.1.21", "192.168.1.22" }));
+            T("Update: GitHub-Adresse wird zu „github:Besitzer/Repository“", Updater.Normalize("https://github.com/HiSchuminator/FritzNetMonitor/") == "github:HiSchuminator/FritzNetMonitor" && Updater.Normalize("github:a/b") == "github:a/b" && Updater.Normalize(@"\\NAS\Software") == @"\\NAS\Software");
+        }
+        {
             var gg = TapoTpap.Dec(Convert.FromHexString("036b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"));
             var order = System.Numerics.BigInteger.Parse("0FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", System.Globalization.NumberStyles.HexNumber);
             T("Tapo TPAP: Basispunkt liegt auf der Kurve, Ordnung × G = unendlich", TapoTpap.OnCurve(gg) && TapoTpap.Mul(gg, order).Inf && TapoTpap.Mul(gg, order - 1).Equals(TapoTpap.Neg(gg)));
@@ -471,6 +501,7 @@ public static class RuleTests
             var skey = new byte[16]; var snonce = new byte[12]; skey[0] = 7; snonce[3] = 9;
             var sealedMsg = TapoTpap.Seal(skey, snonce, 5, System.Text.Encoding.UTF8.GetBytes("{\"method\":\"get_device_info\"}"));
             T("Tapo TPAP: AES-CCM hin und zurück, Aufbau Zähler + Daten + 16 Byte Tag", sealedMsg.Length == 4 + 28 + 16 && sealedMsg[3] == 5 && System.Text.Encoding.UTF8.GetString(TapoTpap.Open(skey, snonce, 5, sealedMsg)).Contains("get_device_info"));
+            T("Tapo TPAP: eigene AES-CCM-Fassung (für Android) stimmt mit der des Systems überein", TapoTpap.CcmMatchesSystem());
             var sp = TapoTpap.Spake(System.Text.Encoding.UTF8.GetBytes("passcode"), new byte[16], 10, new byte[32], new byte[32], TapoTpap.Enc(Y));
             T("Tapo TPAP: Anmeldeschritt liefert Kurvenpunkt 65 Byte, Bestätigungen und Schlüssel mit 32 Byte", sp.X.Length == 65 && sp.userConfirm.Length == 32 && sp.expectDevConfirm.Length == 32 && sp.shared.Length == 32 && TapoTpap.Session(sp.shared).key.Length == 16);
         }
