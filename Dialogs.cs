@@ -3,6 +3,28 @@ using System.Windows.Controls;
 
 namespace FritzNetMonitor;
 
+/// <summary>Zeigt in Kennwortfeldern Punkte, wenn dort schon ein Kennwort gespeichert ist. Ein Klick ins Feld leert die Punkte zum Neueintippen; bleibt das Feld leer, kommen sie zurück.</summary>
+public static class SecretDots
+{
+    public const string Dots = "••••••••";
+    public static string Val(PasswordBox pb) => pb.Password == Dots ? "" : pb.Password;
+    public static bool Stored(string target) { try { return !SecretStore.IsLocked && !string.IsNullOrEmpty(SecretStore.Read(target)); } catch { return false; } }
+
+    /// <summary>Hinterlegt Punkte (stored = es gibt ein gespeichertes Kennwort) und richtet das Verhalten beim Anklicken ein.</summary>
+    public static void Mark(PasswordBox pb, bool stored, string? tip = null)
+    {
+        if (pb.Tag is not Func<bool> existing)
+        {
+            bool st = stored; Func<bool> f = () => st; pb.Tag = f;
+            pb.GotKeyboardFocus += (_, _) => { if (pb.Password == Dots) pb.Clear(); };
+            pb.LostKeyboardFocus += (_, _) => { if (pb.Password.Length == 0 && ((Func<bool>)pb.Tag)()) pb.Password = Dots; };
+        }
+        else { bool st = stored; pb.Tag = (Func<bool>)(() => st); }
+        if (stored) { pb.Password = Dots; pb.ToolTip = tip ?? "Ein Kennwort ist gespeichert (Punkte). Zum Ändern anklicken und neu eintippen."; }
+        else { if (pb.Password == Dots) pb.Clear(); pb.ToolTip = null; }
+    }
+}
+
 static class Dlg
 {
     public static Button Btn(string text, bool def = false, bool cancel = false) =>

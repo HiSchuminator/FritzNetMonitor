@@ -402,8 +402,12 @@ public class FritzClient : IDisposable
         await SoapAsync("/upnp/control/wlanconfig3", "WLANConfiguration:3", "SetEnable", ("NewEnable", on ? "1" : "0"));
 
     // ---------- Steuern ----------
+    /// <summary>Für Geräte, die nicht an der FRITZ!Box hängen (Tapo-Steckdosen): wird von der App gesetzt.</summary>
+    public static Func<string, bool, Task>? ExternalSwitch;
+
     public async Task SetSwitchAsync(string ain, bool on)
     {
+        if (ain.StartsWith("tapo-") && ExternalSwitch != null) { await ExternalSwitch(ain, on); return; }
         if (_sid.Length == 0) _sid = await LoginAsync();
         await _http.GetStringAsync($"http://{_host}/webservices/homeautoswitch.lua?ain={Uri.EscapeDataString(ain)}&switchcmd={(on ? "setswitchon" : "setswitchoff")}&sid={_sid}");
     }

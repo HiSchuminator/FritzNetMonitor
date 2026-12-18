@@ -37,7 +37,7 @@ public partial class MainWindow
         foreach (var e in list)
         {
             EventLog.Add(e.Kind == "Verbindung" ? "Internet" : e.Kind == "Anwesenheit" ? "Smart Home" : e.Kind, e.Title + ": " + e.Text, e.Warn);
-            if (e.Warn) Tray.Notify(e.Title, e.Text, true);
+            if (e.Warn) Tray.Notify(e.Title, e.Text, true, e.Title.StartsWith("Neues Gerät") || e.Title.StartsWith("Gerät") ? "NetTab" : "AnalysisTab");
         }
     }
 

@@ -9,7 +9,8 @@ public class CredDialog : Window
     readonly TextBox _user = new() { Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(0, 2, 0, 8) };
     readonly PasswordBox _pw = new() { Padding = new Thickness(6, 4, 6, 4), Margin = new Thickness(0, 2, 0, 12) };
     public string User => _user.Text.Trim();
-    public string Password => _pw.Password;
+    public string Password => SecretDots.Val(_pw);     // leer = bisheriges Kennwort behalten
+    readonly bool _had;
     public bool Deleted { get; private set; }
 
     public CredDialog(string deviceName, string existingUser, bool hasExisting)
@@ -18,12 +19,12 @@ public class CredDialog : Window
         Width = 380; SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        _user.Text = existingUser;
+        _user.Text = existingUser; _had = hasExisting; SecretDots.Mark(_pw, hasExisting);
 
         var save = new Button { Content = "Speichern", Padding = new Thickness(14, 5, 14, 5), IsDefault = true, Margin = new Thickness(8, 0, 0, 0) };
         save.Click += (_, _) =>
         {
-            if (User.Length == 0 || Password.Length == 0) { MessageBox.Show(this, "Benutzer und Kennwort angeben."); return; }
+            if (User.Length == 0 || (Password.Length == 0 && !_had)) { MessageBox.Show(this, "Benutzer und Kennwort angeben."); return; }
             DialogResult = true;
         };
         var cancel = new Button { Content = "Abbrechen", Padding = new Thickness(14, 5, 14, 5), IsCancel = true, Margin = new Thickness(8, 0, 0, 0) };

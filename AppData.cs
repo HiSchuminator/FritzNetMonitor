@@ -179,6 +179,8 @@ public class AppSettings
     public bool ExperimentalControl { get; set; }      // Dimmer, Rollläden, Lampen: ungetestet, deshalb nur auf Wunsch
     public List<CamEntry> Cameras { get; set; } = new();     // eingerichtete Kameras (Kennwörter in der Anmeldeinformationsverwaltung)
     public double HeatCostPerMonth { get; set; }        // € pro Monat laut Abrechnung (0 = keine Kostenverteilung)
+    public string TapoUser { get; set; } = "";           // E-Mail des TP-Link-Kontos für Tapo-Geräte (Kennwort im Windows-Tresor)
+    public string TapoIps { get; set; } = "";            // zusätzliche Adressen von Tapo-Geräten, die sich nicht am Namen erkennen lassen
     public bool PhoneAlerts { get; set; }                // Warnungen zusätzlich per ntfy aufs Handy
     public string NtfyServer { get; set; } = "https://ntfy.sh";
     public string NtfyTopic { get; set; } = "";

@@ -101,7 +101,7 @@ public partial class MainWindow
         p.Children.Add(Dlg.Label("Adresse der Kamera")); var addr = new TextBox { Text = c.Service.Length > 0 ? c.Service : c.Ip, Margin = new Thickness(0, 0, 0, 2) }; p.Children.Add(addr);
         p.Children.Add(new TextBlock { Text = "IP-Adresse (z. B. 192.168.178.121), mit Port (192.168.178.121:2020) oder die komplette ONVIF-Adresse (http://192.168.178.121:2020/onvif/device_service).", TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Muted"), FontSize = 12, Margin = new Thickness(0, 0, 0, 6) });
         p.Children.Add(Dlg.Label("Benutzer")); var user = new TextBox { Text = c.User, Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(user);
-        p.Children.Add(Dlg.Label("Kennwort")); var pw = new PasswordBox { Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(pw);
+        p.Children.Add(Dlg.Label("Kennwort")); var pw = new PasswordBox { Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(pw); SecretDots.Mark(pw, !AppEnv.Demo && SecretDots.Stored(c.PwTarget));
         p.Children.Add(Dlg.Label("Name")); var name = new TextBox { Text = c.Name, Margin = new Thickness(0, 0, 0, 6) }; p.Children.Add(name);
         p.Children.Add(Dlg.Label("Raum (optional)")); var room = new TextBox { Text = c.Room, Margin = new Thickness(0, 0, 0, 12) }; p.Children.Add(room);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
@@ -113,7 +113,7 @@ public partial class MainWindow
         else if (AppSettingsStore.Current.Cameras.Any(x => x != c && x.Ip == parsed.Value.Ip)) { MessageBox.Show(this, "Unter dieser Adresse ist schon eine andere Kamera eingerichtet – die Adresse wurde nicht geändert."); }
         else { c.Ip = parsed.Value.Ip; c.Service = parsed.Value.Service; _cam!.Images.Remove(c.Id); _cam.Status.Remove(c.Id); }
         c.User = user.Text.Trim(); c.Name = name.Text.Trim(); c.Room = room.Text.Trim();
-        if (pw.Password.Length > 0 && !AppEnv.Demo) SecretStore.Write(c.PwTarget, pw.Password);
+        if (SecretDots.Val(pw).Length > 0 && !AppEnv.Demo) SecretStore.Write(c.PwTarget, SecretDots.Val(pw));
         _camInfo.Remove(c.Id); AppSettingsStore.Save(); UpdateCameras();
         if (thenSnapshot && c.User.Length > 0) _ = SnapshotAsync(c, true);
     }

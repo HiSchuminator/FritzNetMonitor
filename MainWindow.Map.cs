@@ -162,6 +162,7 @@ public partial class MainWindow
             try
             {
                 var zig = await zigTask;
+                try { if (TapoPlugs.Configured && !_demo) zig = zig.Concat(await TapoPlugs.PollAsync(_netAll)).ToList(); } catch (Exception ex) { AppEnv.Log("Tapo: " + ex.Message); }
                 _zigAll = zig;
                 ZigGrid.ItemsSource = zig; _zigTiles?.Update(zig);
                 ZigMessage.Visibility = zig.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -289,7 +290,7 @@ public partial class MainWindow
         {
             if (SecretStore.IsLocked) { MessageBox.Show(this, "Die gespeicherten Zugangsdaten sind gesperrt. Bitte die App neu starten und entsperren."); return; }
             _settings.DeviceCreds[key] = new DeviceCred { User = dlg.User };
-            SecretStore.Write(SecretStore.DeviceTarget(key), dlg.Password);
+            if (dlg.Password.Length > 0 || existing == null) SecretStore.Write(SecretStore.DeviceTarget(key), dlg.Password);
         }
         CredentialStore.Save(_settings);
         await RefreshAsync();

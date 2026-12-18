@@ -121,6 +121,16 @@ public class HomeView : ScrollViewer
         tiles.Children.Add(Tile("", Blue, "Anschluss", FmtMbit(wan?.MaxDown), "Mbit/s", wan?.MaxUp is long u && u > 0 ? "Upload " + FmtMbit(u) + " Mbit/s" : "Download-Rate der Leitung", "HistTab", Series(s => s.Down is long d ? d * 8 / 1e6 : null)));
         tiles.Children.Add(Tile("", online > 0 ? Blue : Amber, "Geräte online", online.ToString(), "von " + net.Count, wlan + " per WLAN", "NetTab", Series(s => s.On.Count)));
         tiles.Children.Add(Tile("", zigBad == 0 ? Green : Amber, "Smart Home", zigOk.ToString(), "verbunden", zigBad == 0 ? "Keine Probleme" : zigBad + (zigBad == 1 ? " Gerät mit Problem" : " Geräte mit Problem"), "ZigTab", Series(s => s.Th is { Count: > 0 } t ? t.Values.Where(a => a.Length > 0).Select(a => a[0]).Average() : null)));
+        var meters = zig.Where(d => d.IsPresent && d.PowerW != null).ToList();
+        if (meters.Count > 0)
+        {
+            tiles.Columns = 5;
+            double totW = meters.Sum(d => d.PowerW!.Value);
+            double today = meters.Sum(d => PowerView.Kwh(d.Key, DateTime.Today, DateTime.Now));
+            double price = AppSettingsStore.Current.PricePerKwh;
+            string sub = today > 0.001 ? $"heute {today:0.0#} kWh" + (price > 0 ? $" · {today * price:0.00} €" : "") : meters.Count + (meters.Count == 1 ? " Steckdose misst" : " Steckdosen messen");
+            tiles.Children.Add(Tile("\uE945", Amber, "Stromverbrauch", totW.ToString("0"), "W", sub, "PowerTab", Series(s => s.Pw is { Count: > 0 } pw ? pw.Values.Sum() : null)));
+        }
         _p.Children.Add(tiles);
 
         // Zweite Reihe: Heizung, Kameras, Geräte

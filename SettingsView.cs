@@ -9,6 +9,7 @@ namespace FritzNetMonitor;
 /// <summary>Aktionen, die die Einstellungsseite vom Hauptfenster braucht.</summary>
 public class SettingsActions
 {
+    public Func<List<NetDevice>>? NetDevices;
     public Action? MarkAllKnown, ClearHistory, CheckUpdate, RunWizard, ProviderReport, Backup, Restore, Boxes, ExportPack, ImportPack;
 }
 
@@ -174,6 +175,20 @@ public class SettingsView : ScrollViewer
         var ai = Section("KI-Auswertung (Ollama)", "Optional: Die Analyse-Seite kann ihre Messwerte von einem lokalen KI-Programm (Ollama) erklären lassen. Gesendet werden nur Messwerte und Gerätenamen (keine MAC-Adressen, keine öffentliche IP) und nur auf Knopfdruck.");
         Field(ai, "Adresse des Ollama-Servers", "Standard ist dieser PC: http://localhost:11434. Läuft Ollama auf einem anderen Rechner, dessen Adresse eintragen, z. B. http://192.168.178.40:11434 – dann verlassen die Angaben diesen PC.", s.OllamaUrl, v => Url(v, false), v => s.OllamaUrl = v);
 
+        // --- Tapo
+        var tp = Section("Tapo-Steckdosen und -Lampen", "Zeigt TP-Link-Tapo-Geräte (Steckdosen P100/P110/P115, Leiste P300, Lampen) bei den Smart-Home-Geräten und im Stromverbrauch, mit Leistung (P110/P115) und Schalter. Neue Tapo-Geräte werden automatisch gefunden. Die Verbindung läuft nur im Heimnetz, nicht über die TP-Link-Cloud.");
+        Field(tp, "E-Mail des TP-Link-Kontos", "Dieselbe E-Mail wie in der Tapo-App. Leer lassen = Tapo-Anbindung aus.", s.TapoUser, v => v.Length == 0 || v.Contains('@') ? null : "Bitte die E-Mail-Adresse des TP-Link-Kontos eintragen.", v => s.TapoUser = v.Trim());
+        tp.Children.Add(Label("Kennwort des TP-Link-Kontos")); tp.Children.Add(Help("Wird verschlüsselt im Windows-Tresor gespeichert und nur an Ihre Tapo-Geräte im Heimnetz gesendet. In der Tapo-App unter „Ich“ → „Tapo Lab / Konto“ lässt sich das Kennwort prüfen. Zum Löschen den Knopf unten benutzen.", 0, 0));
+        var tpw = new PasswordBox { Padding = new Thickness(6, 4, 6, 4) }; tp.Children.Add(tpw);
+        var tpMsg = new TextBlock { FontSize = 12, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap }; tp.Children.Add(tpMsg);
+        SecretDots.Mark(tpw, SecretDots.Stored(TapoPlugs.Target));
+        tpw.LostFocus += (_, _) => { var v = SecretDots.Val(tpw); if (v.Length > 0 && !SecretStore.IsLocked) { SecretStore.Write(TapoPlugs.Target, v); SecretDots.Mark(tpw, true); tpMsg.Text = "✔ Kennwort gespeichert"; tpMsg.Foreground = (Brush)new BrushConverter().ConvertFromString("#16A34A")!; } };
+        Field(tp, "Weitere Adressen (optional)", "Nur nötig, wenn ein Tapo-Gerät in der Geräteliste nicht „Tapo“ oder seine Modellnummer im Namen trägt. IP-Adressen mit Komma getrennt, z. B. 192.168.178.61, 192.168.178.62.", s.TapoIps, v => null, v => s.TapoIps = v.Trim());
+        var tpr = new StackPanel { Orientation = Orientation.Horizontal };
+        tpr.Children.Add(Btn("Verbindung testen", async () => { AppSettingsStore.Save(); tpMsg.Text = "Prüfe …"; var r = await TapoPlugs.TestAsync(_act.NetDevices?.Invoke() ?? new List<NetDevice>()); MessageBox.Show(_owner, r, "Tapo-Geräte"); tpMsg.Text = ""; }));
+        tpr.Children.Add(Btn("Kennwort löschen", () => { SecretStore.Delete(TapoPlugs.Target); SecretDots.Mark(tpw, false); tpMsg.Text = "Kennwort gelöscht"; }));
+        tp.Children.Add(tpr);
+
         // --- Updates
         var up = Section("Updates", "Die App kann sich selbst aktualisieren.");
         Check(up, "Beim Start nach Updates suchen", "", s.UpdateCheck, v => s.UpdateCheck = v);
@@ -182,7 +197,8 @@ public class SettingsView : ScrollViewer
         up.Children.Add(Label("Zugriffstoken (nur für private GitHub-Repositories)")); up.Children.Add(Help("Ein Token mit Lesezugriff auf die Releases, das Sie selbst bei GitHub erzeugen. Für öffentliche Quellen leer lassen. Es wird verschlüsselt im Windows-Tresor gespeichert und nie angezeigt." + (SecretStore.IsLocked ? "" : (SecretStore.Read(Updater.TokenTarget) is { Length: > 0 } ? " Es ist bereits ein Token gespeichert; ein neues Token ersetzt es." : " Es ist noch kein Token gespeichert."))));
         var tok = new PasswordBox { Padding = new Thickness(6, 4, 6, 4) }; up.Children.Add(tok);
         var tokMsg = new TextBlock { FontSize = 12, Margin = new Thickness(0, 3, 0, 0) }; up.Children.Add(tokMsg);
-        tok.LostFocus += (_, _) => { if (tok.Password.Length > 0 && !SecretStore.IsLocked) { SecretStore.Write(Updater.TokenTarget, tok.Password); tok.Password = ""; tokMsg.Text = "✔ Token gespeichert"; tokMsg.Foreground = Green; } };
+        SecretDots.Mark(tok, SecretDots.Stored(Updater.TokenTarget));
+        tok.LostFocus += (_, _) => { var tv = SecretDots.Val(tok); if (tv.Length > 0 && !SecretStore.IsLocked) { SecretStore.Write(Updater.TokenTarget, tv); SecretDots.Mark(tok, true); tokMsg.Text = "✔ Token gespeichert"; tokMsg.Foreground = Green; } };
         up.Children.Add(Btn("Jetzt nach Updates suchen", () => { AppSettingsStore.Save(); _act.CheckUpdate?.Invoke(); }));
 
         // --- Datensicherung

@@ -451,6 +451,135 @@ public static class RuleTests
         // ---------- Dienstprogramme
         T("Zufällige MAC: lokal administriert erkannt", DeviceId.IsRandomMac("DA:A1:19:00:00:01") && !DeviceId.IsRandomMac("00:11:22:33:44:55"));
         T("Dauer-Formatierung", OutageLog.Dur(TimeSpan.FromMinutes(125)) == "2 h 05 min" && OutageLog.Dur(TimeSpan.FromSeconds(45)) == "45 s");
+        // ---------- Tapo (lokales KLAP-Protokoll, gegen einen Prüfserver im eigenen Prozess)
+        NetDevice TN(string name, string ip, bool on = true) => new() { Name = name, Ip = ip, IsOnline = on };
+        var tcand = TapoPlugs.Candidates(new[] { TN("Tapo_P110", "192.168.1.5"), TN("P100", "192.168.1.6"), TN("L530E", "192.168.1.7"), TN("Tapo_C200", "192.168.1.8"), TN("Kamera Garten", "192.168.1.9"), TN("Tapo_P110", "192.168.1.10", false), TN("iPhone", "192.168.1.11") });
+        T("Tapo: Geräte am Namen erkannt, Kameras und Offline-Geräte nicht", tcand.SequenceEqual(new[] { "192.168.1.5", "192.168.1.6", "192.168.1.7" }), string.Join(",", tcand));
+        {
+            var gg = TapoTpap.Dec(Convert.FromHexString("036b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"));
+            var order = System.Numerics.BigInteger.Parse("0FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", System.Globalization.NumberStyles.HexNumber);
+            T("Tapo TPAP: Basispunkt liegt auf der Kurve, Ordnung × G = unendlich", TapoTpap.OnCurve(gg) && TapoTpap.Mul(gg, order).Inf && TapoTpap.Mul(gg, order - 1).Equals(TapoTpap.Neg(gg)));
+            var mm = TapoTpap.Dec(Convert.FromHexString("02886e2f97ace46e55ba9dd7242579f2993b64e16ef3dcab95afd497333d8fa12f"));
+            var nn = TapoTpap.Dec(Convert.FromHexString("03d8bbd6c639c62937b04d997f38c3770719c629d7014d49a24b4f98baa1292b49"));
+            T("Tapo TPAP: Festpunkte M und N liegen auf der Kurve, unkomprimiert 65 Byte", TapoTpap.OnCurve(mm) && TapoTpap.OnCurve(nn) && TapoTpap.Enc(mm).Length == 65 && TapoTpap.Dec(TapoTpap.Enc(nn)).Equals(nn));
+            // Geräteseite von SPAKE2+ nachgestellt: beide Seiten müssen denselben Punkt Z erhalten
+            var w0 = new System.Numerics.BigInteger(123456789); var xx = new System.Numerics.BigInteger(987654321); var yy = new System.Numerics.BigInteger(555555);
+            var X = TapoTpap.Add(TapoTpap.Mul(gg, xx), TapoTpap.Mul(mm, w0)); var Y = TapoTpap.Add(TapoTpap.Mul(gg, yy), TapoTpap.Mul(nn, w0));
+            var zc = TapoTpap.Mul(TapoTpap.Add(Y, TapoTpap.Neg(TapoTpap.Mul(nn, w0))), xx);
+            var zd = TapoTpap.Mul(TapoTpap.Add(X, TapoTpap.Neg(TapoTpap.Mul(mm, w0))), yy);
+            T("Tapo TPAP: Client und Gerät berechnen denselben gemeinsamen Punkt", zc.Equals(zd) && TapoTpap.OnCurve(zc));
+            var skey = new byte[16]; var snonce = new byte[12]; skey[0] = 7; snonce[3] = 9;
+            var sealedMsg = TapoTpap.Seal(skey, snonce, 5, System.Text.Encoding.UTF8.GetBytes("{\"method\":\"get_device_info\"}"));
+            T("Tapo TPAP: AES-CCM hin und zurück, Aufbau Zähler + Daten + 16 Byte Tag", sealedMsg.Length == 4 + 28 + 16 && sealedMsg[3] == 5 && System.Text.Encoding.UTF8.GetString(TapoTpap.Open(skey, snonce, 5, sealedMsg)).Contains("get_device_info"));
+            var sp = TapoTpap.Spake(System.Text.Encoding.UTF8.GetBytes("passcode"), new byte[16], 10, new byte[32], new byte[32], TapoTpap.Enc(Y));
+            T("Tapo TPAP: Anmeldeschritt liefert Kurvenpunkt 65 Byte, Bestätigungen und Schlüssel mit 32 Byte", sp.X.Length == 65 && sp.userConfirm.Length == 32 && sp.expectDevConfirm.Length == 32 && sp.shared.Length == 32 && TapoTpap.Session(sp.shared).key.Length == 16);
+        }
+        {
+            var tuser = "mail@example.org"; var tpass = "Geheim!1"; bool tswOn = false; var tlog = new List<string>();
+            int tport; using (var tl = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0)) { tl.Start(); tport = ((System.Net.IPEndPoint)tl.LocalEndpoint).Port; tl.Stop(); }
+            using var tsrv = new System.Net.HttpListener(); tsrv.Prefixes.Add($"http://127.0.0.1:{tport}/"); tsrv.Start();
+            byte[]? tLocal = null, tRemote = null, tAuth = null; int tSeq = 0; byte[]? tKey = null, tIv = null, tSig = null;
+            byte[] C(params byte[][] a) => a.SelectMany(x => x).ToArray(); byte[] H(params byte[][] a) => System.Security.Cryptography.SHA256.HashData(C(a)); byte[] Bi(int v) => new[] { (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8), (byte)v };
+            var tsrvTask = Task.Run(async () =>
+            {
+                while (tsrv.IsListening)
+                {
+                    System.Net.HttpListenerContext cx; try { cx = await tsrv.GetContextAsync(); } catch { break; }
+                    using var ms = new MemoryStream(); cx.Request.InputStream.CopyTo(ms); var body = ms.ToArray(); byte[] outp = Array.Empty<byte>(); var path = cx.Request.Url!.AbsolutePath;
+                    if (path == "/app/handshake1")
+                    {
+                        tLocal = body; tRemote = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
+                        tAuth = H(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(tuser)), System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(tpass)));
+                        outp = C(tRemote, H(tLocal, tRemote, tAuth)); cx.Response.AddHeader("Set-Cookie", "TP_SESSIONID=ABC123;TIMEOUT=86400");
+                    }
+                    else if (path == "/app/handshake2")
+                    {
+                        if (!body.AsSpan().SequenceEqual(H(tRemote!, tLocal!, tAuth!)) || cx.Request.Headers["Cookie"] != "TP_SESSIONID=ABC123") cx.Response.StatusCode = 403;
+                        tKey = H(Encoding.UTF8.GetBytes("lsk"), tLocal!, tRemote!, tAuth!)[..16]; var ivf = H(Encoding.UTF8.GetBytes("iv"), tLocal!, tRemote!, tAuth!); tIv = ivf[..12];
+                        tSeq = (ivf[28] << 24) | (ivf[29] << 16) | (ivf[30] << 8) | ivf[31]; tSig = H(Encoding.UTF8.GetBytes("ldk"), tLocal!, tRemote!, tAuth!)[..28];
+                    }
+                    else if (path == "/app/request")
+                    {
+                        int seq = int.Parse(cx.Request.QueryString["seq"]!); using var aes = System.Security.Cryptography.Aes.Create(); aes.Key = tKey!;
+                        bool ok = body.Length > 32 && body.AsSpan(0, 32).SequenceEqual(H(tSig!, Bi(seq), body[32..]));
+                        if (!ok) cx.Response.StatusCode = 403;
+                        else
+                        {
+                            var req = System.Text.Json.JsonDocument.Parse(aes.DecryptCbc(body[32..], C(tIv!, Bi(seq)), System.Security.Cryptography.PaddingMode.PKCS7)).RootElement; var m = req.GetProperty("method").GetString(); tlog.Add(m!);
+                            string res = m switch
+                            {
+                                "get_device_info" => $"{{\"error_code\":0,\"result\":{{\"model\":\"P110\",\"type\":\"SMART.TAPOPLUG\",\"device_id\":\"ABCD\",\"nickname\":\"{Convert.ToBase64String(Encoding.UTF8.GetBytes("Waschmaschine"))}\",\"device_on\":{(tswOn ? "true" : "false")},\"fw_ver\":\"1.3.0\"}}}}",
+                                "get_energy_usage" => "{\"error_code\":0,\"result\":{\"current_power\":42500}}",
+                                "set_device_info" => (tswOn = req.GetProperty("params").GetProperty("device_on").GetBoolean()) ? "{\"error_code\":0}" : "{\"error_code\":0}",
+                                _ => "{\"error_code\":-1}"
+                            };
+                            var ct = aes.EncryptCbc(Encoding.UTF8.GetBytes(res), C(tIv!, Bi(seq)), System.Security.Cryptography.PaddingMode.PKCS7); outp = C(H(tSig!, Bi(seq), ct), ct);
+                        }
+                    }
+                    cx.Response.OutputStream.Write(outp); cx.Response.Close();
+                }
+            });
+            using var tc = new TapoKlap("127.0.0.1:" + tport, tuser, tpass);
+            var ti = Task.Run(() => tc.CallAsync("get_device_info")).GetAwaiter().GetResult(); var te = Task.Run(() => tc.CallAsync("get_energy_usage")).GetAwaiter().GetResult();
+            T("Tapo: Anmeldung und verschlüsselte Abfrage", ti is System.Text.Json.JsonElement tie && tie.GetProperty("model").GetString() == "P110" && te is System.Text.Json.JsonElement tee && tee.GetProperty("current_power").GetDouble() == 42500);
+            Task.Run(() => tc.CallAsync("set_device_info", new { device_on = true })).GetAwaiter().GetResult();
+            T("Tapo: Erkennung ohne Anmeldung (Probe) findet das Gerät, nicht aber geschlossene Ports", Task.Run(() => TapoKlap.ProbeAsync("127.0.0.1:" + tport)).GetAwaiter().GetResult() && !Task.Run(() => TapoKlap.ProbeAsync("127.0.0.1:1")).GetAwaiter().GetResult());
+            T("Tapo: Schaltbefehl kommt an", tswOn && tlog.Last() == "set_device_info");
+            T("Tapo: unbekannte Methode → null statt Fehler", Task.Run(() => tc.CallAsync("gibt_es_nicht")).GetAwaiter().GetResult() == null);
+            using var tbad = new TapoKlap("127.0.0.1:" + tport, tuser, "falsch");
+            bool tdenied = false; try { Task.Run(() => tbad.CallAsync("get_device_info")).GetAwaiter().GetResult(); } catch (UnauthorizedAccessException) { tdenied = true; }
+            T("Tapo: falsches Kennwort wird klar abgelehnt", tdenied);
+            tsrv.Stop();
+        }
+        {   // älteres Verfahren (securePassthrough) gegen einen Prüfserver
+            var lu = "mail@example.org"; var lp = "Geheim!1"; bool lOn = false;
+            int lport; using (var tl = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0)) { tl.Start(); lport = ((System.Net.IPEndPoint)tl.LocalEndpoint).Port; tl.Stop(); }
+            using var lsrv = new System.Net.HttpListener(); lsrv.Prefixes.Add($"http://127.0.0.1:{lport}/"); lsrv.Start();
+            byte[] lkey = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16), liv = System.Security.Cryptography.RandomNumberGenerator.GetBytes(16);
+            var lsrvTask = Task.Run(async () =>
+            {
+                while (lsrv.IsListening)
+                {
+                    System.Net.HttpListenerContext cx; try { cx = await lsrv.GetContextAsync(); } catch { break; }
+                    using var rd = new StreamReader(cx.Request.InputStream); var req = System.Text.Json.JsonDocument.Parse(rd.ReadToEnd()).RootElement; string resp; var method = req.GetProperty("method").GetString();
+                    cx.Response.AddHeader("Server", "SHIP;2.0");
+                    if (method == "handshake")
+                    {
+                        using var rsa = System.Security.Cryptography.RSA.Create(); var pem = req.GetProperty("params").GetProperty("key").GetString()!;
+                        if (pem.Length < 20) resp = "{\"error_code\":1003}";
+                        else { rsa.ImportFromPem(pem); var k = Convert.ToBase64String(rsa.Encrypt(lkey.Concat(liv).ToArray(), System.Security.Cryptography.RSAEncryptionPadding.Pkcs1)); resp = $"{{\"error_code\":0,\"result\":{{\"key\":\"{k}\"}}}}"; cx.Response.AddHeader("Set-Cookie", "TP_SESSIONID=XYZ;TIMEOUT=1440"); }
+                    }
+                    else
+                    {
+                        using var aes = System.Security.Cryptography.Aes.Create(); aes.Key = lkey;
+                        var inner = System.Text.Json.JsonDocument.Parse(aes.DecryptCbc(Convert.FromBase64String(req.GetProperty("params").GetProperty("request").GetString()!), liv, System.Security.Cryptography.PaddingMode.PKCS7)).RootElement;
+                        var im = inner.GetProperty("method").GetString(); string r2;
+                        if (im == "login_device")
+                        {
+                            var un = inner.GetProperty("params").GetProperty("username").GetString(); var pw = inner.GetProperty("params").GetProperty("password").GetString();
+                            bool ok = un == Convert.ToBase64String(Encoding.UTF8.GetBytes(Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(Encoding.UTF8.GetBytes(lu))).ToLowerInvariant())) && pw == Convert.ToBase64String(Encoding.UTF8.GetBytes(lp));
+                            r2 = ok ? "{\"error_code\":0,\"result\":{\"token\":\"TOK\"}}" : "{\"error_code\":-1501}";
+                        }
+                        else if (cx.Request.QueryString["token"] != "TOK") r2 = "{\"error_code\":9999}";
+                        else if (im == "get_device_info") r2 = $"{{\"error_code\":0,\"result\":{{\"model\":\"P110\",\"device_on\":{(lOn ? "true" : "false")}}}}}";
+                        else if (im == "set_device_info") { lOn = inner.GetProperty("params").GetProperty("device_on").GetBoolean(); r2 = "{\"error_code\":0,\"result\":{}}"; }
+                        else r2 = "{\"error_code\":-1}";
+                        resp = $"{{\"error_code\":0,\"result\":{{\"response\":\"{Convert.ToBase64String(aes.EncryptCbc(Encoding.UTF8.GetBytes(r2), liv, System.Security.Cryptography.PaddingMode.PKCS7))}\"}}}}";
+                    }
+                    cx.Response.ContentType = "application/json"; cx.Response.OutputStream.Write(Encoding.UTF8.GetBytes(resp)); cx.Response.Close();
+                }
+            });
+            T("Tapo (älter): Erkennung ohne Anmeldung", Task.Run(() => TapoLegacy.ProbeAsync("127.0.0.1:" + lport)).GetAwaiter().GetResult());
+            using var lc = new TapoLegacy("127.0.0.1:" + lport, lu, lp);
+            var li = Task.Run(() => lc.CallAsync("get_device_info")).GetAwaiter().GetResult();
+            T("Tapo (älter): Anmeldung und Abfrage", li is System.Text.Json.JsonElement lie && lie.GetProperty("model").GetString() == "P110");
+            Task.Run(() => lc.CallAsync("set_device_info", new { device_on = true })).GetAwaiter().GetResult();
+            T("Tapo (älter): Schaltbefehl kommt an", lOn);
+            using var lbad = new TapoLegacy("127.0.0.1:" + lport, lu, "falsch"); bool ldenied = false;
+            try { Task.Run(() => lbad.CallAsync("get_device_info")).GetAwaiter().GetResult(); } catch (UnauthorizedAccessException) { ldenied = true; }
+            T("Tapo (älter): falsches Kennwort wird klar abgelehnt", ldenied);
+            lsrv.Stop();
+        }
         Reset();
     }
 }

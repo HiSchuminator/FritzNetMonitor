@@ -148,21 +148,21 @@ public static class PlanCloud
         var w = Dlg.Base(owner, "Raumplan auf GitHub sichern", 520); var p = new StackPanel { Margin = new Thickness(20) };
         p.Children.Add(new TextBlock { Text = "Der Plan wird verschlüsselt in ein PRIVATES GitHub-Repository hochgeladen. GitHub sieht nur die verschlüsselte Datei.\n\n1. Legen Sie auf GitHub ein privates Repository an (z. B. „FritzNetMonitor-Daten“).\n2. Erstellen Sie unter Settings → Developer settings → Fine-grained tokens ein Token nur für dieses Repository mit dem Recht „Contents: Read and write“.\n3. Tragen Sie beides hier ein. Token und Kennwort werden im Windows-Tresor dieses Kontos gespeichert, sie wandern nicht ins Umzugspaket.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
         p.Children.Add(Dlg.Label("Repository (Besitzer/Name)")); var repo = new TextBox { Text = s.PlanCloudRepo.Length > 0 ? s.PlanCloudRepo : "HiSchuminator/FritzNetMonitor-Daten", Padding = new Thickness(6, 4, 6, 4) }; p.Children.Add(repo);
-        p.Children.Add(Dlg.Label("Token (bleibt leer = gespeichertes behalten)")); var tok = new PasswordBox { Padding = new Thickness(4) }; p.Children.Add(tok);
-        p.Children.Add(Dlg.Label("Kennwort für die Verschlüsselung (mindestens 8 Zeichen; ohne dieses Kennwort ist die Sicherung unbrauchbar)")); var pw1 = new PasswordBox { Padding = new Thickness(4) }; p.Children.Add(pw1);
+        p.Children.Add(Dlg.Label("Token (bleibt leer = gespeichertes behalten)")); var tok = new PasswordBox { Padding = new Thickness(4) }; p.Children.Add(tok); SecretDots.Mark(tok, SecretDots.Stored(TokenTarget));
+        p.Children.Add(Dlg.Label("Kennwort für die Verschlüsselung (mindestens 8 Zeichen; ohne dieses Kennwort ist die Sicherung unbrauchbar)")); var pw1 = new PasswordBox { Padding = new Thickness(4) }; p.Children.Add(pw1); SecretDots.Mark(pw1, SecretDots.Stored(PwTarget));
         p.Children.Add(Dlg.Label("Kennwort wiederholen")); var pw2 = new PasswordBox { Padding = new Thickness(4) }; p.Children.Add(pw2);
         var err = new TextBlock { Foreground = System.Windows.Media.Brushes.Firebrick, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 6) }; p.Children.Add(err);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
         var ok = Dlg.Btn("Prüfen und speichern", true); var no = Dlg.Btn("Abbrechen", false, true);
         ok.Click += async (_, _) =>
         {
-            var token = tok.Password.Length > 0 ? tok.Password : Safe(() => SecretStore.Read(TokenTarget)) ?? "";
+            var token = SecretDots.Val(tok).Length > 0 ? SecretDots.Val(tok) : Safe(() => SecretStore.Read(TokenTarget)) ?? "";
             if (token.Length == 0) { err.Text = "Bitte das Token eingeben."; return; }
             var havePw = !string.IsNullOrEmpty(Safe(() => SecretStore.Read(PwTarget)));
-            if (pw1.Password.Length > 0 || !havePw)
+            if (SecretDots.Val(pw1).Length > 0 || !havePw)
             {
-                if (pw1.Password.Length < 8) { err.Text = "Das Kennwort braucht mindestens 8 Zeichen."; return; }
-                if (pw1.Password != pw2.Password) { err.Text = "Die beiden Kennwörter sind nicht gleich."; return; }
+                if (SecretDots.Val(pw1).Length < 8) { err.Text = "Das Kennwort braucht mindestens 8 Zeichen."; return; }
+                if (SecretDots.Val(pw1) != pw2.Password) { err.Text = "Die beiden Kennwörter sind nicht gleich."; return; }
             }
             ok.IsEnabled = false; err.Foreground = System.Windows.Media.Brushes.Gray; err.Text = "Prüfe Verbindung …";
             var bad = await CheckAsync(repo.Text.Trim(), token);
@@ -170,8 +170,8 @@ public static class PlanCloud
             if (bad != null) { err.Text = bad; return; }
             try
             {
-                if (tok.Password.Length > 0) SecretStore.Write(TokenTarget, tok.Password);
-                if (pw1.Password.Length > 0) SecretStore.Write(PwTarget, pw1.Password);
+                if (SecretDots.Val(tok).Length > 0) SecretStore.Write(TokenTarget, SecretDots.Val(tok));
+                if (SecretDots.Val(pw1).Length > 0) SecretStore.Write(PwTarget, SecretDots.Val(pw1));
             }
             catch (Exception ex) { err.Text = "Speichern im Tresor fehlgeschlagen: " + ex.Message; return; }
             s.PlanCloudRepo = repo.Text.Trim(); AppSettingsStore.Save(); w.DialogResult = true;

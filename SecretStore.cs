@@ -97,7 +97,7 @@ public static class SecretStore
     }
 
     static IEnumerable<string> Targets(Settings s) =>
-        new[] { FritzTarget }.Concat(s.DeviceCreds.Keys.Select(DeviceTarget));
+        new[] { FritzTarget, TapoPlugs.Target }.Concat(s.DeviceCreds.Keys.Select(DeviceTarget));
 
     // ---------- Krypto ----------
     static byte[] Derive(string password, byte[] salt) =>

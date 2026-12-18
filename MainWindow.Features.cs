@@ -229,6 +229,7 @@ public partial class MainWindow
         {
             _settingsView = new SettingsView(this, new SettingsActions
             {
+                NetDevices = () => _netAll.ToList(),
                 MarkAllKnown = () => { MetaStore.MarkAllKnown(); ReapplyMeta(); },
                 ClearHistory = () => { History.Clear(); RenderHistory(); },
                 CheckUpdate = () => Dispatcher.BeginInvoke(new Action(CheckUpdateNow)),

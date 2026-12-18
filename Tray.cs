@@ -43,7 +43,7 @@ public static class Tray
         };
         _icon.ContextMenuStrip = menu;
         _icon.DoubleClick += (_, _) => Show();
-        _icon.BalloonTipClicked += (_, _) => Show();
+        _icon.BalloonTipClicked += (_, _) => { Show(); var p = _clickPage; if (p != null) try { GoToPage?.Invoke(p); } catch { } };
     }
 
     public static void SetTooltip(string text)
@@ -51,8 +51,23 @@ public static class Tray
         if (_icon != null) _icon.Text = text.Length > 63 ? text[..63] : text;
     }
 
-    public static void Notify(string title, string text, bool warn = false)
+    /// <summary>Wird von der Hauptseite gesetzt: wechselt auf die angegebene Seite (Tab-Name).</summary>
+    public static Action<string>? GoToPage;
+    static string? _clickPage;
+
+    /// <summary>Seite, die ein Klick auf die Windows-Meldung öffnen soll – nach Art der Meldung.</summary>
+    static string? PageFor(string title) =>
+        title.StartsWith("Problem erkannt") || title.StartsWith("Update verfügbar") || title.StartsWith("Verbindung") || title.StartsWith("Internet-Aussetzer") || title.StartsWith("Keine Verbindung") ? "AnalysisTab"
+        : title.StartsWith("FRITZ!Box-Einstellung") ? "SetCheckTab"
+        : title.StartsWith("Internet") ? "InetTab"
+        : title.StartsWith("Gerät") || title.StartsWith("Neues Gerät") ? "NetTab"
+        : title.StartsWith("Batterie") || title.StartsWith("Smart-Home") ? "ZigTab"
+        : title.StartsWith("Heizung") ? "HeatTab"
+        : null;
+
+    public static void Notify(string title, string text, bool warn = false, string? page = null)
     {
+        _clickPage = page ?? PageFor(title);
         _icon?.ShowBalloonTip(8000, title, text, warn ? System.Windows.Forms.ToolTipIcon.Warning : System.Windows.Forms.ToolTipIcon.Info);
         if (warn) PhoneAlert.Send(title, text, true);
     }
