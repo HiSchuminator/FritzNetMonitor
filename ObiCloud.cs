@@ -49,7 +49,7 @@ public static class ObiCloud
             var token = await LoginAsync(h, email.Trim(), password);
             var sb = new StringBuilder("✔ Anmeldung beim OBI-Konto hat geklappt.\n\n");
             var bridges = await GetAsync(h, token, "/bridges", "bridge");
-            sb.AppendLine("Brücken (gekürzt):\n" + Trim(bridges, 900));
+            sb.AppendLine("Brücken: gefunden (Einzelheiten stehen schon fest).");
             try
             {
                 using var d = JsonDocument.Parse(bridges);
@@ -57,10 +57,16 @@ public static class ObiCloud
                 if (arr.ValueKind == JsonValueKind.Array && arr.GetArrayLength() > 0)
                 {
                     var b0 = arr[0]; string id = b0.TryGetProperty("id", out var i) ? i.ToString() : b0.TryGetProperty("uuid", out var u) ? u.ToString() : "";
-                    if (id.Length > 0)
+                    if (id.Length > 0 && b0.TryGetProperty("sensors", out var sens) && sens.ValueKind == JsonValueKind.Array && sens.GetArrayLength() > 0 && sens[0].TryGetProperty("id", out var sid))
                     {
-                        var one = await GetAsync(h, token, "/bridges/" + Uri.EscapeDataString(id), "bridge");
-                        sb.AppendLine("\nBrücke im Detail (gekürzt):\n" + Trim(one, 900));
+                        string s0 = sid.GetString() ?? "", from = DateTime.UtcNow.AddHours(-6).ToString("yyyy-MM-dd'T'HH:00:00'Z'");
+                        var one = await GetAsync(h, token, "/sensors/" + Uri.EscapeDataString(s0), "sensor");
+                        sb.AppendLine("\nSensor (gekürzt):\n" + Trim(one, 500));
+                        foreach (var seg in new[] { "meter", "hour", "day" })
+                        {
+                            var hist = await GetAsync(h, token, $"/historical-data/{Uri.EscapeDataString(id)}/{Uri.EscapeDataString(s0)}/{seg}?duration={Uri.EscapeDataString(from + "/PT6H")}&measures=energy,negative_energy", "historical-record");
+                            sb.AppendLine($"\nVerlauf „{seg}“ (letzte 6 Stunden, gekürzt):\n" + Trim(hist, 700));
+                        }
                     }
                 }
             }
