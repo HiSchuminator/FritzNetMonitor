@@ -129,6 +129,36 @@ public class PowerView : ScrollViewer
         _p.Children.Add(head);
         if (AppSettingsStore.Current.BasePricePerMonth > 0) _p.Children.Add(new TextBlock { Text = $"Grundpreis des Anbieters: {AppSettingsStore.Current.BasePricePerMonth:0.00} € im Monat ({AppSettingsStore.Current.BasePricePerMonth * 12:0.00} € im Jahr) – fix, nicht in den Gerätekosten unten enthalten.", Foreground = Muted, FontSize = 12, Margin = new Thickness(2, -4, 0, 8), TextWrapping = TextWrapping.Wrap });
 
+        // Stromzähler (OBI Energy Tracker, Shelly, Tasmota, MQTT): messen meist das ganze Haus und sind deshalb nicht in der Summe der Steckdosen
+        var houses = _smart.Where(s => s.Type == "Stromzähler").ToList();
+        if (houses.Count > 0)
+        {
+            _p.Children.Add(new TextBlock { Text = "Stromzähler (Hausanschluss)", FontSize = 16, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2, 4, 0, 8) });
+            var hw = new WrapPanel { Margin = new Thickness(-4, 0, -4, 12) };
+            var nowH = DateTime.Now;
+            foreach (var z in houses.OrderBy(z => z.DisplayName))
+            {
+                var edge = z.IsPresent ? Ui.Blue : Ui.Red; var sp = new StackPanel(); var hd = new DockPanel();
+                var pill = Ui.Pill(z.IsPresent ? "aktuell" : "keine aktuelle Meldung", edge); DockPanel.SetDock(pill, Dock.Right); hd.Children.Add(pill);
+                hd.Children.Add(new TextBlock { Text = z.DisplayName, FontWeight = FontWeights.SemiBold, FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis });
+                sp.Children.Add(hd); sp.Children.Add(new TextBlock { Text = z.Radio, Foreground = Muted, FontSize = 11.5 });
+                var big = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 4) };
+                big.Children.Add(new TextBlock { Text = z.PowerW is double w0 ? $"{w0:0.#}" : "–", FontSize = 30, FontWeight = FontWeights.Bold });
+                big.Children.Add(new TextBlock { Text = " W jetzt", FontSize = 13, Foreground = Muted, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 5) });
+                sp.Children.Add(big);
+                double kd = z.KwhToday ?? Kwh(z.Key, nowH.Date, nowH); double? km = z.KwhMonth;
+                var g2 = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1 };
+                void Mini2(string l, string v) { var s2 = new StackPanel(); s2.Children.Add(new TextBlock { Text = l, Foreground = Muted, FontSize = 11 }); s2.Children.Add(new TextBlock { Text = v, FontWeight = FontWeights.SemiBold, FontSize = 13 }); g2.Children.Add(s2); }
+                Mini2("Heute", $"{kd:0.00} kWh\n{Money(kd * price)}");
+                if (km != null) Mini2("Dieser Monat", $"{km:0.0} kWh\n{Money(km.Value * price)}");
+                sp.Children.Add(g2);
+                if (z.PowerW is double w1) sp.Children.Add(new TextBlock { Text = $"jetzt ≈ {Money(w1 / 1000 * price)} pro Stunde", Foreground = Muted, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0) });
+                if (z.Note.Length > 0) sp.Children.Add(new TextBlock { Text = z.Note, Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+                var card = Ui.Card(sp, edge, 14, new Thickness(4)); card.Width = 292; hw.Children.Add(card);
+            }
+            _p.Children.Add(hw);
+        }
+
         if (meters.Count == 0)
         {
             _p.Children.Add(Wrap(new TextBlock
