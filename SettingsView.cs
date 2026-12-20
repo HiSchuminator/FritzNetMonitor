@@ -198,6 +198,33 @@ public class SettingsView : ScrollViewer
             v => v.Length == 0 || (double.TryParse(v.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && d >= 0 && d < 1000) ? null : "Bitte einen Betrag eintragen, z. B. 12,50.",
             v => s.BasePricePerMonth = double.TryParse(v.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && d >= 0 ? d : 0);
 
+        // --- MQTT
+        var mq = Section("MQTT (Zähler und Messwerte)", "Liest Messwerte von einem MQTT-Server im Heimnetz (z. B. Mosquitto oder Home Assistant), zu dem Geräte ihre Werte senden: Tasmota/Hichi, Shelly mit MQTT oder ein auf einen eigenen Server umgestellter OBI Energy Tracker. Nur lesend. Jedes Thema mit Leistungs- oder Zählerwerten erscheint als Zähler in der Smart-Home-Liste und kann dort umbenannt werden.");
+        Field(mq, "Adresse des MQTT-Servers (leer = aus)", "z. B. 192.168.178.40 oder 192.168.178.40:1883. Mit mqtts://… oder Port 8883 wird verschlüsselt verbunden.", s.MqttServer, v => null, v => s.MqttServer = v.Trim());
+        Field(mq, "Benutzername (optional)", "Nur wenn der Server Anmeldung verlangt.", s.MqttUser, v => null, v => s.MqttUser = v.Trim());
+        mq.Children.Add(Label("Kennwort (optional)")); mq.Children.Add(Help("Wird verschlüsselt im Windows-Tresor gespeichert und nur an Ihren MQTT-Server gesendet."));
+        var mqw = new PasswordBox { Padding = new Thickness(6, 4, 6, 4) }; mq.Children.Add(mqw);
+        SecretDots.Mark(mqw, SecretDots.Stored(ExtraSecrets.Mqtt));
+        mqw.LostFocus += (_, _) => { var v = SecretDots.Val(mqw); if (v.Length > 0 && !SecretStore.IsLocked) { SecretStore.Write(ExtraSecrets.Mqtt, v); SecretDots.Mark(mqw, true); } };
+        Field(mq, "Themen", "Welche Themen gelesen werden, mit Komma getrennt; # steht für „alles darunter“, + für eine Ebene. Standard: obi/#, tele/+/SENSOR (OBI-Server und Tasmota).", s.MqttTopics, v => v.Trim().Length == 0 ? "Bitte mindestens ein Thema eintragen." : null, v => s.MqttTopics = v.Trim());
+        Check(mq, "Zertifikat des Servers nicht prüfen", "Nur bei verschlüsselter Verbindung zu einem eigenen Server im Heimnetz mit selbst erstelltem Zertifikat.", s.MqttInsecure, v => s.MqttInsecure = v);
+        Field(mq, "Faktor Zählerstand → Wattstunden", "Nur nötig, wenn ein Gerät nur einen Zählerstand sendet (wie der OBI-Lesekopf): daraus berechnet die App die Leistung. 1 = Zählerstand ist in Wattstunden; 1000 = in kWh. Die Einheit des OBI-Zählerstands ist nicht sicher bekannt.", s.MqttEnergyToWh.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture), v => double.TryParse(v.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && d > 0 ? null : "Bitte eine Zahl größer 0 eintragen.", v => { if (double.TryParse(v.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) && d > 0) s.MqttEnergyToWh = d; });
+        var mqr = new StackPanel { Orientation = Orientation.Horizontal };
+        mqr.Children.Add(Btn("Verbindung testen", async () => { AppSettingsStore.Save(); var r = await MqttMeters.TestAsync(new MqttMeters.Config(s.MqttServer, s.MqttUser, SecretStore.IsLocked ? "" : (SecretStore.Read(ExtraSecrets.Mqtt) ?? ""), s.MqttTopics, s.MqttInsecure, s.MqttEnergyToWh)); MessageBox.Show(_owner, r, "MQTT"); }));
+        mq.Children.Add(mqr);
+
+        // --- OBI-Konto
+        var ob = Section("OBI-Konto (Energy Tracker, inoffiziell)", "Der OBI Energy Tracker bietet keine lokale Schnittstelle. Mit E-Mail und Kennwort Ihres heyOBI-Kontos kann die App – nur lesend – bei OBI nachsehen, was der Tracker meldet. Die Schnittstelle ist nicht offiziell, von Dritten erforscht und kann sich ändern. Die Zugangsdaten gehen nur an obi.de und die OBI-Server.");
+        Field(ob, "E-Mail des OBI-Kontos", "Dieselbe E-Mail wie in der heyOBI-App. Leer lassen = aus.", s.ObiUser, v => v.Length == 0 || v.Contains('@') ? null : "Bitte die E-Mail-Adresse des OBI-Kontos eintragen.", v => s.ObiUser = v.Trim());
+        ob.Children.Add(Label("Kennwort des OBI-Kontos")); ob.Children.Add(Help("Wird verschlüsselt im Windows-Tresor gespeichert und nur an OBI gesendet."));
+        var obw = new PasswordBox { Padding = new Thickness(6, 4, 6, 4) }; ob.Children.Add(obw);
+        SecretDots.Mark(obw, SecretDots.Stored(ExtraSecrets.Obi));
+        obw.LostFocus += (_, _) => { var v = SecretDots.Val(obw); if (v.Length > 0 && !SecretStore.IsLocked) { SecretStore.Write(ExtraSecrets.Obi, v); SecretDots.Mark(obw, true); } };
+        var obr = new StackPanel { Orientation = Orientation.Horizontal };
+        obr.Children.Add(Btn("Verbindung testen", async () => { AppSettingsStore.Save(); var pw = SecretStore.IsLocked ? "" : (SecretStore.Read(ExtraSecrets.Obi) ?? ""); var r = await ObiCloud.TestAsync(s.ObiUser, pw); MessageBox.Show(_owner, r, "OBI-Konto"); }));
+        obr.Children.Add(Btn("Kennwort löschen", () => { SecretStore.Delete(ExtraSecrets.Obi); SecretDots.Mark(obw, false); }));
+        ob.Children.Add(obr);
+
         // --- Stromzähler
         var ms = Section("Stromzähler (Shelly, Tasmota, Hichi)", "Liest Geräte, die ihren Verbrauch selbst im WLAN anbieten: Shelly (Plug, 1PM, EM, 3EM, Pro) und Tasmota-Geräte, auch ein Lesekopf (Hichi/SML) am Haushaltszähler. Ohne Konto, ohne Cloud, nur lesend. Erkannt wird am Namen („Shelly“, „Tasmota“, „Hichi“ …). Der OBI Energy Tracker spricht nur mit der OBI-Cloud und lässt sich lokal nicht auslesen.");
         Field(ms, "Adressen (optional)", "Nur nötig, wenn der Name des Geräts in der Geräteliste nichts verrät. IP-Adressen mit Komma getrennt, z. B. 192.168.178.70, 192.168.178.71.", s.MeterIps, v => null, v => s.MeterIps = v.Trim());

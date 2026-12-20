@@ -181,6 +181,12 @@ public class AppSettings
     public List<CamEntry> Cameras { get; set; } = new();     // eingerichtete Kameras (Kennwörter in der Anmeldeinformationsverwaltung)
     public double HeatCostPerMonth { get; set; }        // € pro Monat laut Abrechnung (0 = keine Kostenverteilung)
     public string TapoUser { get; set; } = "";           // E-Mail des TP-Link-Kontos für Tapo-Geräte (Kennwort im Windows-Tresor)
+    public string MqttServer { get; set; } = "";           // MQTT-Server im Heimnetz (z. B. 192.168.178.40:1883 oder mqtts://…:8883); leer = aus
+    public string MqttUser { get; set; } = "";
+    public string MqttTopics { get; set; } = "obi/#, tele/+/SENSOR";
+    public bool MqttInsecure { get; set; }                  // Zertifikat des Servers nicht prüfen (eigene Zertifizierungsstelle im Heimnetz)
+    public double MqttEnergyToWh { get; set; } = 1;         // Faktor, um einen reinen Zählerstand in Wattstunden umzurechnen
+    public string ObiUser { get; set; } = "";               // E-Mail des OBI-Kontos (heyOBI); Kennwort im Tresor
     public string MeterIps { get; set; } = "";            // Adressen von Stromzählern (Shelly, Tasmota/Hichi), die sich nicht am Namen erkennen lassen
     public string TapoIps { get; set; } = "";            // zusätzliche Adressen von Tapo-Geräten, die sich nicht am Namen erkennen lassen
     public bool PhoneAlerts { get; set; }                // Warnungen zusätzlich per ntfy aufs Handy

@@ -456,6 +456,30 @@ public static class RuleTests
         var tcand = TapoPlugs.Candidates(new[] { TN("Tapo_P110", "192.168.1.5"), TN("P100", "192.168.1.6"), TN("L530E", "192.168.1.7"), TN("Tapo_C200", "192.168.1.8"), TN("Kamera Garten", "192.168.1.9"), TN("Tapo_P110", "192.168.1.10", false), TN("iPhone", "192.168.1.11") });
         T("Tapo: Geräte am Namen erkannt, Kameras und Offline-Geräte nicht", tcand.SequenceEqual(new[] { "192.168.1.5", "192.168.1.6", "192.168.1.7" }), string.Join(",", tcand));
         {
+            var (xw, xe) = MqttMeters.Extract("{\"time\":\"x\",\"ENERGY\":{\"Total\":12.5,\"Power\":230}}");
+            T("MQTT: Tasmota-Nachricht – Leistung und Zählerstand erkannt", xw == 230 && xe == 12.5);
+            var (ow, oe) = MqttMeters.Extract("{\"uuid\":\"S\",\"energy\":12345678,\"negative_energy\":null,\"power\":null}");
+            T("MQTT: OBI-Nachricht – nur Zählerstand, Leistung leer", ow == null && oe == 12345678);
+            T("MQTT: nackte Zahl auf Thema …/power", MqttMeters.Extract("412.5", "haus/zaehler/power").watt == 412.5 && MqttMeters.Extract("412.5", "haus/zaehler/temp").watt == null);
+            // Prüfserver: nimmt CONNECT und SUBSCRIBE an und sendet eine Nachricht
+            var ml = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); ml.Start(); int mqPort = ((System.Net.IPEndPoint)ml.LocalEndpoint).Port;
+            var mqTask = Task.Run(async () =>
+            {
+                using var cl = await ml.AcceptTcpClientAsync(); var ns = cl.GetStream(); var buf = new byte[512];
+                await ns.ReadAsync(buf);                                              // CONNECT
+                await ns.WriteAsync(new byte[] { 0x20, 2, 0, 0 });                    // CONNACK ok
+                await ns.ReadAsync(buf);                                              // SUBSCRIBE
+                await ns.WriteAsync(new byte[] { 0x90, 3, buf[2], buf[3], 0 });        // SUBACK
+                var topic = Encoding.UTF8.GetBytes("obi/gateway/zaehler"); var pl = Encoding.UTF8.GetBytes("{\"power\":321.5}");
+                var body = new byte[] { (byte)(topic.Length >> 8), (byte)topic.Length }.Concat(topic).Concat(pl).ToArray();
+                await ns.WriteAsync(new byte[] { 0x30, (byte)body.Length }.Concat(body).ToArray());
+                await Task.Delay(1500);
+            });
+            var mres = Task.Run(() => MqttMeters.TestAsync(new MqttMeters.Config("127.0.0.1:" + mqPort, "", "", "obi/#", false, 1), 3)).GetAwaiter().GetResult();
+            T("MQTT: Verbindung, Abo und Empfang gegen Prüfserver", mres.Contains("obi/gateway/zaehler") && mres.Contains("321,5 W") || mres.Contains("321.5 W"), mres.Replace("\n", " | "));
+            ml.Stop();
+        }
+        {
             // Stromzähler: kleiner Prüfserver, der Shelly Gen2, Shelly Gen1 und Tasmota nachstellt
             int mport = 0; { var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); l.Start(); mport = ((System.Net.IPEndPoint)l.LocalEndpoint).Port; l.Stop(); }
             string mode = "gen2";

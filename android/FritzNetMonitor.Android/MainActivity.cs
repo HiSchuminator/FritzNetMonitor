@@ -133,6 +133,10 @@ public partial class MainActivity : Activity
         var tapoP = Field("Tapo: Kennwort des TP-Link-Kontos", "", true); if (SecureStore.Get(this, "tapopw").Length > 0) tapoP.Hint = "Tapo-Kennwort gespeichert (leer lassen = behalten)";
         var tapoI = Field("Tapo: weitere Adressen (optional, mit Komma)", SecureStore.Get(this, "tapoips"));
         var meterI = Field("Stromzähler (Shelly/Tasmota): Adressen (optional)", SecureStore.Get(this, "meterips"));
+        var mqS = Field("MQTT-Server (optional, z. B. 192.168.178.40)", SecureStore.Get(this, "mqttserver"));
+        var mqU = Field("MQTT: Benutzername (optional)", SecureStore.Get(this, "mqttuser"));
+        var mqP = Field("MQTT: Kennwort (optional)", "", true); if (SecureStore.Get(this, "mqttpw").Length > 0) mqP.Hint = "MQTT-Kennwort gespeichert (leer lassen = behalten)";
+        var mqT = Field("MQTT: Themen", SecureStore.Get(this, "mqtttopics") is { Length: > 0 } mt ? mt : "obi/#, tele/+/SENSOR");
         box.AddView(Tv("Alle Kennwörter werden verschlüsselt auf diesem Gerät gespeichert (Android-Keystore). Das FRITZ!Box-Kennwort geht nur an die FRITZ!Box, das Tapo-Kennwort nur an Ihre Tapo-Geräte im Heimnetz. Das Handy muss im Heimnetz sein. Der Strompreis ist der Arbeitspreis von der Stromrechnung (Preis je kWh); der Grundpreis wird nicht gebraucht.", 12, Muted, false));
         scroll.AddView(box);
         new AlertDialog.Builder(this)!.SetTitle("Einstellungen")!.SetView(scroll)!
@@ -143,6 +147,7 @@ public partial class MainActivity : Activity
                 if (double.TryParse(price.Text!.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pv) && pv > 0) { if (pv >= 5) pv /= 100; if (pv < 5) SecureStore.Put(this, "price", pv.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
                 SecureStore.Put(this, "tapouser", tapoU.Text!.Trim()); if (tapoP.Text!.Length > 0) SecureStore.Put(this, "tapopw", tapoP.Text);
                 SecureStore.Put(this, "tapoips", tapoI.Text!.Trim()); SecureStore.Put(this, "meterips", meterI.Text!.Trim());
+                SecureStore.Put(this, "mqttserver", mqS.Text!.Trim()); SecureStore.Put(this, "mqttuser", mqU.Text!.Trim()); SecureStore.Put(this, "mqtttopics", mqT.Text!.Trim()); if (mqP.Text!.Length > 0) SecureStore.Put(this, "mqttpw", mqP.Text);
                 Connect();
             })!.SetNegativeButton("Abbrechen", (_, _) => { })!.Show();
     }
@@ -157,6 +162,7 @@ public partial class MainActivity : Activity
         _client = new FritzClient(host, user, pw);
         TapoPlugs.UserFn = () => SecureStore.Get(this, "tapouser"); TapoPlugs.PasswordFn = () => SecureStore.Get(this, "tapopw") is { Length: > 0 } tp ? tp : null; TapoPlugs.IpsFn = () => SecureStore.Get(this, "tapoips");
         MeterSources.IpsFn = () => SecureStore.Get(this, "meterips"); FritzClient.ExternalSwitch = TapoPlugs.SetAsync;
+        { var ms = SecureStore.Get(this, "mqttserver").Trim(); MqttMeters.Configure(ms.Length == 0 ? null : new MqttMeters.Config(ms, SecureStore.Get(this, "mqttuser"), SecureStore.Get(this, "mqttpw"), SecureStore.Get(this, "mqtttopics") is { Length: > 0 } tp ? tp : "obi/#, tele/+/SENSOR", false, 1)); }
         _ = LoadAsync();
     }
 
@@ -171,7 +177,7 @@ public partial class MainActivity : Activity
             _net = await _client.GetNetworkDevicesAsync();
             try { _smart = await _client.GetSmartDevicesAsync(); } catch (Exception ex) { _smart = new(); AppEnv.Log("Smart Home: " + ex.Message); }
             try { if (TapoPlugs.Configured) { _smart = _smart.Concat(await TapoPlugs.PollAsync(_net)).ToList(); if (TapoPlugs.LastError.Length > 0) AppEnv.Log("Tapo: " + TapoPlugs.LastError.Replace('\n', ' ')); } } catch (Exception ex) { AppEnv.Log("Tapo: " + ex.Message); }
-            try { _smart = _smart.Concat(await MeterSources.PollAsync(_net)).ToList(); } catch (Exception ex) { AppEnv.Log("Zähler: " + ex.Message); }
+            try { _smart = _smart.Concat(await MeterSources.PollAsync(_net)).Concat(MqttMeters.Devices()).ToList(); } catch (Exception ex) { AppEnv.Log("Zähler: " + ex.Message); }
             try { _wan = await _client.GetWanAsync(); } catch (Exception ex) { _wan = null; AppEnv.Log("WAN: " + ex.Message); }
             try { PowerLog.Record(this, _smart); } catch (Exception ex) { AppEnv.Log("Stromverlauf: " + ex.Message); }
             try { Hist.Record(this, _net, _smart, _wan); } catch (Exception ex) { AppEnv.Log("Verlauf: " + ex.Message); }

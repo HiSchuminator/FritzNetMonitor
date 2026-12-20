@@ -157,6 +157,7 @@ public partial class MainActivity
             col.AddView(Tv(d.DisplayName, 15, Ink, true));
             var wv = new LinearLayout(this) { Orientation = Orientation.Horizontal }; wv.SetGravity(GravityFlags.Bottom);
             wv.AddView(Tv(d.PowerW is double w ? $"{w:0.#}" : "–", 24, Ink, true)); var u = Tv(d.PowerW != null ? "  W aktuell" : "", 12, Muted, false); wv.AddView(u); col.AddView(wv);
+            if (d.KwhToday is double kt && price > 0) col.AddView(Tv($"heute {kt:0.0#} kWh · {(kt * price < 0.1 ? $"{kt * price * 100:0.0#} ct" : $"{kt * price:0.00} €")}" + (d.KwhMonth is double km ? $" · Monat {km:0.0#} kWh · {(km * price < 0.1 ? $"{km * price * 100:0.0#} ct" : $"{km * price:0.00} €")}" : ""), 11, Muted, false));
             if (d.PowerW is double cw && cw > 0) col.AddView(Tv($"≈ {cw * price / 10:0.0#} ct/Std · {cw / 1000 * price * 24:0.00} € am Tag bei gleicher Last", 11, Muted, false));
             var pr = PillRow(); AddPill(pr, !d.IsPresent ? "nicht erreichbar" : on ? "an" : "aus", !d.IsPresent ? Bad : on ? Good : Muted); col.AddView(pr);
             if (d.PowerW != null) { var bar = new HeatBar(this); bar.Set(d.PowerW, null, edge); col.AddView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MatchParent, Dp(8)) { TopMargin = Dp(6) }); }
