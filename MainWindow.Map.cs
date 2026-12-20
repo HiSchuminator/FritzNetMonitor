@@ -173,6 +173,7 @@ public partial class MainWindow
                         var st = AppSettingsStore.Current; var mqpw = SecretStore.IsLocked ? "" : (SecretStore.Read(ExtraSecrets.Mqtt) ?? "");
                         MqttMeters.Configure(st.MqttServer.Trim().Length == 0 ? null : new MqttMeters.Config(st.MqttServer, st.MqttUser, mqpw, st.MqttTopics, st.MqttInsecure, st.MqttEnergyToWh));
                         zig = zig.Concat(MqttMeters.Devices()).ToList();
+                        if (st.ObiUser.Trim().Length > 0 && !SecretStore.IsLocked) zig = zig.Concat(await ObiCloud.PollAsync(st.ObiUser, SecretStore.Read(ExtraSecrets.Obi) ?? "")).ToList();
                     }
                 }
                 catch (Exception ex) { AppEnv.Log("MQTT: " + ex.Message); }

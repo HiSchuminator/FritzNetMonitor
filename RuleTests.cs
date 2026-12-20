@@ -460,6 +460,9 @@ public static class RuleTests
             T("MQTT: Tasmota-Nachricht – Leistung und Zählerstand erkannt", xw == 230 && xe == 12.5);
             var (ow, oe) = MqttMeters.Extract("{\"uuid\":\"S\",\"energy\":12345678,\"negative_energy\":null,\"power\":null}");
             T("MQTT: OBI-Nachricht – nur Zählerstand, Leistung leer", ow == null && oe == 12345678);
+            var op = new List<ObiCloud.Pt> { new(DateTime.Parse("2026-12-20T14:47:04Z").ToUniversalTime(), 4241694), new(DateTime.Parse("2026-12-20T14:52:07Z").ToUniversalTime(), 4241717), new(DateTime.Parse("2026-12-20T14:57:10Z").ToUniversalTime(), 4241744) };
+            var oa = ObiCloud.Analyse(op, op[0].T);
+            T("OBI: Leistung aus Zählerverlauf (27 Wh in 5 min ≈ 320 W) und Tagesverbrauch", oa.watt is double ow2 && Math.Abs(ow2 - 321) < 5 && oa.whSince == 50, $"{oa.watt} / {oa.whSince}");
             T("MQTT: nackte Zahl auf Thema …/power", MqttMeters.Extract("412.5", "haus/zaehler/power").watt == 412.5 && MqttMeters.Extract("412.5", "haus/zaehler/temp").watt == null);
             // Prüfserver: nimmt CONNECT und SUBSCRIBE an und sendet eine Nachricht
             var ml = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0); ml.Start(); int mqPort = ((System.Net.IPEndPoint)ml.LocalEndpoint).Port;

@@ -39,6 +39,92 @@ public static class ObiCloud
     }
     static string Trim(string s, int n) => s.Length <= n ? s : s[..n] + " …";
 
+    // ---------- laufende Abfrage ----------
+    public static string LastError { get; private set; } = "";
+    static string? _token; static string _tokenFor = ""; static DateTime _lastPoll; static List<SmartDevice> _last = new();
+    static double? _kwhMonth; static DateTime _monthAt;
+    public sealed record Pt(DateTime T, double V);
+
+    /// <summary>Zählerverlauf (Rohwerte der Anzeige 1.8.0, hier als Wattstunden gelesen) eines Sensors im Zeitraum.</summary>
+    public static async Task<List<Pt>> HistoryAsync(HttpClient h, string token, string bridge, string sensor, DateTime fromUtc, DateTime toUtc)
+    {
+        var hours = Math.Max(1, (int)Math.Ceiling((toUtc - fromUtc).TotalHours));
+        var path = $"/historical-data/{Uri.EscapeDataString(bridge)}/{Uri.EscapeDataString(sensor)}/meter?duration={Uri.EscapeDataString(fromUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") + "/PT" + hours + "H")}&measures=energy";
+        var body = await GetAsync(h, token, path, "historical-record");
+        if (body.StartsWith("(HTTP")) throw new HttpRequestException("OBI: " + body);
+        var l = new List<Pt>();
+        using var d = JsonDocument.Parse(body);
+        if (d.RootElement.ValueKind == JsonValueKind.Array)
+            foreach (var e in d.RootElement.EnumerateArray())
+                if (e.TryGetProperty("time", out var t) && e.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number && DateTime.TryParse(t.GetString(), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var tm))
+                    l.Add(new Pt(tm, v.GetDouble()));
+        return l.OrderBy(x => x.T).ToList();
+    }
+
+    /// <summary>Aus dem Verlauf: aktuelle Leistung (Unterschied der letzten beiden Werte) und Verbrauch seit einem Zeitpunkt, in Wh.</summary>
+    public static (double? watt, double? whSince, DateTime? last) Analyse(List<Pt> pts, DateTime sinceUtc)
+    {
+        if (pts.Count < 2) return (null, null, pts.Count == 1 ? pts[0].T : null);
+        var a = pts[^2]; var b = pts[^1]; double? w = null;
+        var hrs = (b.T - a.T).TotalHours;
+        if (hrs > 0.02 && b.V >= a.V) w = (b.V - a.V) / hrs;
+        var first = pts.FirstOrDefault(p => p.T >= sinceUtc) ?? pts[0];
+        return (w, Math.Max(0, b.V - first.V), b.T);
+    }
+
+    /// <summary>Alle 5 Minuten höchstens eine Abfrage (der Lesekopf meldet ohnehin nur alle 5 Minuten). Liefert den Zähler als Smart-Home-Gerät.</summary>
+    public static async Task<List<SmartDevice>> PollAsync(string email, string password)
+    {
+        if (email.Trim().Length == 0 || password.Length == 0) { LastError = ""; return new(); }
+        if ((DateTime.Now - _lastPoll).TotalMinutes < 5 && _last.Count > 0) return _last;
+        _lastPoll = DateTime.Now;
+        try
+        {
+            using var h = NewHttp();
+            for (int attempt = 0; ; attempt++)
+            {
+                if (_token == null || _tokenFor != email) { _token = await LoginAsync(h, email.Trim(), password); _tokenFor = email; }
+                var bridges = await GetAsync(h, _token, "/bridges", "bridge");
+                if (bridges.StartsWith("(HTTP 401") && attempt == 0) { _token = null; continue; }
+                if (bridges.StartsWith("(HTTP")) throw new HttpRequestException("OBI: " + bridges);
+                var res = new List<SmartDevice>(); var now = DateTime.UtcNow; var midnight = DateTime.Today.ToUniversalTime();
+                using var d = JsonDocument.Parse(bridges);
+                foreach (var b in d.RootElement.EnumerateArray())
+                {
+                    string bid = b.GetProperty("id").GetString() ?? ""; string blabel = b.TryGetProperty("label", out var bl) ? bl.GetString() ?? "" : "";
+                    if (!b.TryGetProperty("sensors", out var sens)) continue;
+                    foreach (var s in sens.EnumerateArray())
+                    {
+                        string sid = s.GetProperty("id").GetString() ?? ""; bool online = s.TryGetProperty("isOnline", out var on) && on.ValueKind == JsonValueKind.True;
+                        var pts = await HistoryAsync(h, _token, bid, sid, midnight.AddHours(-1), now.AddHours(1));
+                        var (w, whToday, last) = Analyse(pts, midnight);
+                        if ((DateTime.Now - _monthAt).TotalMinutes > 60 || _kwhMonth == null)
+                        {
+                            try
+                            {
+                                var ms = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).ToUniversalTime();
+                                var mp = await HistoryAsync(h, _token, bid, sid, ms.AddHours(-1), now.AddHours(1));
+                                var (_, whM, _) = Analyse(mp, ms); _kwhMonth = whM / 1000; _monthAt = DateTime.Now;
+                            }
+                            catch (Exception ex) { AppEnv.Log("OBI Monat: " + ex.Message); _monthAt = DateTime.Now; }
+                        }
+                        bool fresh = last != null && now - last.Value < TimeSpan.FromMinutes(25);
+                        res.Add(new SmartDevice
+                        {
+                            Ain = "meter-obi-" + sid[..Math.Min(8, sid.Length)], Name = "OBI Energy Tracker" + (blabel.Length > 0 ? " " + blabel : ""), Radio = "OBI-Cloud", Type = "Stromzähler",
+                            Product = "OBI Energy Tracker", Manufacturer = "OBI", IsPresent = online && fresh, HasSwitch = false, PowerW = fresh ? w : null, Caps = Cap.PowerMeter,
+                            KwhToday = whToday / 1000, KwhMonth = _kwhMonth,
+                            Values = (w != null ? $"{w:0} W" : "–") + (pts.Count > 0 ? $" · Zählerstand {pts[^1].V / 1000:0.0} kWh" : ""),
+                            Note = last != null ? "Letzte Meldung: " + last.Value.ToLocalTime().ToString("HH:mm") + " Uhr (Zählerstand in Wh angenommen; Leistung aus dem Unterschied der letzten beiden Meldungen, alle 5 Minuten)" : ""
+                        });
+                    }
+                }
+                _last = res; LastError = ""; return res;
+            }
+        }
+        catch (Exception ex) { LastError = ex.Message; _token = null; return _last; }
+    }
+
     /// <summary>Für „Verbindung testen“: meldet an und zeigt gekürzt, was OBI zu Brücken und Sensoren liefert (für die Weiterentwicklung der Auswertung). Das Anmelde-Token wird nie angezeigt.</summary>
     public static async Task<string> TestAsync(string email, string password)
     {
@@ -62,7 +148,7 @@ public static class ObiCloud
                         string s0 = sid.GetString() ?? "", from = DateTime.UtcNow.AddHours(-6).ToString("yyyy-MM-dd'T'HH:00:00'Z'");
                         var one = await GetAsync(h, token, "/sensors/" + Uri.EscapeDataString(s0), "sensor");
                         sb.AppendLine("\nSensor (gekürzt):\n" + Trim(one, 500));
-                        foreach (var seg in new[] { "meter", "hour", "day" })
+                        foreach (var seg in new[] { "meter" })
                         {
                             var hist = await GetAsync(h, token, $"/historical-data/{Uri.EscapeDataString(id)}/{Uri.EscapeDataString(s0)}/{seg}?duration={Uri.EscapeDataString(from + "/PT6H")}&measures=energy,negative_energy", "historical-record");
                             sb.AppendLine($"\nVerlauf „{seg}“ (letzte 6 Stunden, gekürzt):\n" + Trim(hist, 700));
