@@ -61,7 +61,7 @@ public partial class MainWindow
     void InitViews()
     {
         _log = new LogView { OwnerWindow = this }; LogHost.Content = _log;
-        _power = new PowerView(); PowerHost.Content = _power;
+        _power = new PowerView(); PowerHost.Content = _power; _power.DetailRequested += s => ShowDetail(DetailBuilder.FromSmart(s));
         InitHeat();
         InitCameras(); InitCheckPages();
         _home = new HomeView { Go = SelectTab, Greeting = () => AppEnv.Profile.Length > 0 ? AppEnv.Profile : "FRITZ!Box" }; HomeHost.Content = _home;

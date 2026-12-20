@@ -50,14 +50,11 @@ public class CamView : ScrollViewer
         row.Children.Add(Btn("Kameras im Netz suchen …", () => DiscoverRequested?.Invoke(), "Sucht im Heimnetz nach Kameras, die den offenen Standard ONVIF sprechen. Es werden nur Anfragen im eigenen Netz gesendet."));
         row.Children.Add(Btn("Per IP-Adresse hinzufügen …", () => AddManualRequested?.Invoke(), "Fügt eine Kamera von Hand hinzu, wenn die Suche sie nicht findet. Sie brauchen IP-Adresse und das Kamerakonto aus der Kamera-App."));
         var lbl = new TextBlock { Text = "Standbilder:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 6, 0), Foreground = Muted };
-        var cb = new ComboBox { Width = 150, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Wie oft die Standbilder neu geladen werden, solange diese Seite offen ist. Bei vielen Kameras einen größeren Abstand wählen: jedes Bild startet ffmpeg und belastet den PC und die Kameras." };
-        foreach (var it in Intervals) cb.Items.Add(it.Label);
-        cb.SelectedIndex = Array.IndexOf(Intervals, Intervals.OrderBy(i => Math.Abs(i.Sec - Interval)).First());
-        cb.SelectionChanged += (_, _) => { if (cb.SelectedIndex >= 0) { Interval = Intervals[cb.SelectedIndex].Sec; IntervalChanged?.Invoke(Interval); } };
+        var cb = Chips.Segment(Intervals.Select(i => i.Label).ToList(), Array.IndexOf(Intervals, Intervals.OrderBy(i => Math.Abs(i.Sec - Interval)).First()), ix => { Interval = Intervals[ix].Sec; IntervalChanged?.Invoke(Interval); },
+            "Wie oft die Standbilder neu geladen werden, solange diese Seite offen ist. Bei vielen Kameras einen größeren Abstand wählen: jedes Bild startet ffmpeg und belastet den PC und die Kameras.");
         var vl = new TextBlock { Text = "Ansicht:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 6, 0), Foreground = Muted };
-        var vb = new ComboBox { Width = 110, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Kacheln: jede Kamera mit Bedienelementen. Raster: nur die Bilder nebeneinander; ein Klick öffnet die Großansicht." };
-        vb.Items.Add("Kacheln"); vb.Items.Add("Raster"); vb.SelectedIndex = GridMode ? 1 : 0;
-        vb.SelectionChanged += (_, _) => { bool g = vb.SelectedIndex == 1; if (g != GridMode) { GridMode = g; GridChanged?.Invoke(g); } };
+        var vb = Chips.Segment(new[] { "Kacheln", "Raster" }, GridMode ? 1 : 0, ix => { bool g = ix == 1; if (g != GridMode) { GridMode = g; GridChanged?.Invoke(g); } },
+            "Kacheln: jede Kamera mit Bedienelementen. Raster: nur die Bilder nebeneinander; ein Klick öffnet die Großansicht.");
         row.Children.Add(lbl); row.Children.Add(cb); row.Children.Add(vl); row.Children.Add(vb);
         top.Children.Add(row);
         if (Info.Length > 0) top.Children.Add(new TextBlock { Text = Info, Foreground = Muted, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });

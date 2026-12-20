@@ -133,13 +133,8 @@ public class HeatView : ScrollViewer
         if (wins + low + offl == 0) pills.Children.Add(Pill("keine Auffälligkeiten", "#1F9D63"));
         sum.Children.Add(pills);
         // Filter
-        var fr = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
-        foreach (var (key, label) in new[] { ("all", "Alle"), ("heat", "Heizt"), ("off", "Aus"), ("warn", "Warnungen") })
-        {
-            var k = key; var btn = Btn(label, () => { _filter = k; Render(); });
-            if (_filter == k) { btn.Background = (Brush)Application.Current.FindResource("Sel"); btn.Foreground = (Brush)Application.Current.FindResource("Accent"); btn.FontWeight = FontWeights.SemiBold; }
-            fr.Children.Add(btn);
-        }
+        var fkeys = new[] { "all", "heat", "off", "warn" };
+        var fr = Chips.Segment(new[] { "Alle", "Heizt", "Aus", "Warnungen" }, Math.Max(0, Array.IndexOf(fkeys, _filter)), ix => { _filter = fkeys[ix]; Render(); }); fr.Margin = new Thickness(0, 8, 0, 0);
         sum.Children.Add(fr);
         _p.Children.Add(Card(sum));
 

@@ -71,6 +71,7 @@ public class SmartDevice
     public bool HasSimpleOnOff { get; set; }
     public bool? SwitchOn { get; set; }
     public double? TSoll { get; set; }      // Soll-Temperatur in °C (Heizkörperregler)
+    public List<(string Label, string Value)> Details { get; } = new();   // zusätzliche Angaben für die Detailansicht (z. B. aus dem OBI-Konto)
     public double? KwhToday { get; set; }   // Tageszähler des Geräts selbst (z. B. Tapo P110), falls vorhanden
     public double? KwhMonth { get; set; }   // Monatszähler des Geräts selbst
     public double? PowerW { get; set; }     // aktuelle Leistung (Steckdosen mit Messfunktion)
@@ -97,4 +98,5 @@ public class SmartDevice
     public string Key => "zb:" + Ain;
     public string DisplayName => Alias.Length > 0 ? Alias : Name;
     public string Info => IsNew ? "● Neu" : "";
+    public SmartDevice With(params (string, string)[] rows) { foreach (var (l, v) in rows) if (!string.IsNullOrWhiteSpace(v)) Details.Add((l, v)); return this; }
 }

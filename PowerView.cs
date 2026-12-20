@@ -7,6 +7,10 @@ namespace FritzNetMonitor;
 /// <summary>Stromverbrauch der Smart-Home-Steckdosen mit Messfunktion (aus dem Verlauf berechnet) inkl. Kosten.</summary>
 public class PowerView : ScrollViewer
 {
+    /// <summary>Klick auf eine Kachel öffnet die Detailangaben des Geräts.</summary>
+    public event Action<SmartDevice>? DetailRequested;
+    void Clickable(FrameworkElement card, SmartDevice d) { card.Cursor = System.Windows.Input.Cursors.Hand; card.ToolTip ??= "Klicken für die Detailangaben"; card.MouseLeftButtonUp += (_, e) => { if (!e.Handled) DetailRequested?.Invoke(d); }; }
+
     readonly StackPanel _p = new() { Margin = new Thickness(0, 4, 4, 12) };
     readonly TextBox _price = new() { Width = 80, Height = 30, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(6, 0, 6, 0), HorizontalContentAlignment = HorizontalAlignment.Right };
     List<SmartDevice> _smart = new();
@@ -154,7 +158,7 @@ public class PowerView : ScrollViewer
                 sp.Children.Add(g2);
                 if (z.PowerW is double w1) sp.Children.Add(new TextBlock { Text = $"jetzt ≈ {Money(w1 / 1000 * price)} pro Stunde", Foreground = Muted, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0) });
                 if (z.Note.Length > 0) sp.Children.Add(new TextBlock { Text = z.Note, Foreground = Muted, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
-                var card = Ui.Card(sp, edge, 14, new Thickness(4)); card.Width = 292; hw.Children.Add(card);
+                var card = Ui.Card(sp, edge, 14, new Thickness(4)); card.Width = 292; Clickable(card, z); hw.Children.Add(card);
             }
             _p.Children.Add(hw);
         }
@@ -229,7 +233,7 @@ public class PowerView : ScrollViewer
             sp.Children.Add(g3);
             var cost = new TextBlock { Text = $"jetzt ≈ {Money(r.Now / 1000 * price)} pro Stunde · 30 Tage ≈ {Money(r.W30 * price)}", Foreground = Muted, FontSize = 11.5, Margin = new Thickness(0, 4, 0, 0), ToolTip = "Kosten der letzten 30 Tage: Verbrauch × Strompreis." };
             sp.Children.Add(cost);
-            var card = Ui.Card(sp, edge, 14, new Thickness(4)); card.Width = 292; tiles.Children.Add(card);
+            var card = Ui.Card(sp, edge, 14, new Thickness(4)); card.Width = 292; Clickable(card, r.m); tiles.Children.Add(card);
         }
         _p.Children.Add(tiles);
 

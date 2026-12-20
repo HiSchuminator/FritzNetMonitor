@@ -183,7 +183,7 @@ public static class MqttMeters
                     Name = nameFor?.Invoke(topic) ?? topic, Radio = "MQTT", Type = "Stromzähler", Product = "MQTT · " + topic, Manufacturer = "MQTT",
                     IsPresent = fresh, HasSwitch = false, PowerW = fresh ? w : null, Caps = w != null ? Cap.PowerMeter : Cap.None,
                     Values = w != null ? $"{w:0.#} W" + (p == null ? " (berechnet)" : "") : $"Zählerstand {e:0.###}", Note = e != null ? $"Zählerstand laut Gerät: {e:0.###}" : ""
-                });
+                }.With(("Thema", topic), ("Letzte Meldung", m.At.ToString("dd.MM.yyyy HH:mm:ss")), ("Nachricht", m.Payload.Length > 400 ? m.Payload[..400] + " …" : m.Payload), ("Zählerstand laut Gerät", e != null ? $"{e:0.###}" : null), ("Leistung", p == null && w != null ? $"{w:0.#} W (aus dem Zählerstand berechnet)" : null)));
             }
         return list;
     }

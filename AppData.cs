@@ -186,6 +186,9 @@ public class AppSettings
     public string MqttTopics { get; set; } = "obi/#, tele/+/SENSOR";
     public bool MqttInsecure { get; set; }                  // Zertifikat des Servers nicht prüfen (eigene Zertifizierungsstelle im Heimnetz)
     public double MqttEnergyToWh { get; set; } = 1;         // Faktor, um einen reinen Zählerstand in Wattstunden umzurechnen
+    public string HiddenRadios { get; set; } = "";          // ausgeblendete Funkarten auf der Smart-Home-Seite
+    public string HiddenConnTypes { get; set; } = "";       // ausgeblendete Verbindungsarten (LAN, WLAN, …) in der Geräteliste
+    public string HiddenEventTypes { get; set; } = "";      // ausgeblendete Ereignisarten im Protokoll (Komma-getrennt)
     public string ObiUser { get; set; } = "";               // E-Mail des OBI-Kontos (heyOBI); Kennwort im Tresor
     public string MeterIps { get; set; } = "";            // Adressen von Stromzählern (Shelly, Tasmota/Hichi), die sich nicht am Namen erkennen lassen
     public string TapoIps { get; set; } = "";            // zusätzliche Adressen von Tapo-Geräten, die sich nicht am Namen erkennen lassen

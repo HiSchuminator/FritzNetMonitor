@@ -10,6 +10,42 @@ public partial class MainWindow
     readonly Dictionary<RadioButton, (Border Box, TextBlock Txt)> _badges = new();
 
     /// <summary>Kachelansicht für Geräte und Smart Home (umschaltbar auf die Tabelle) sowie Status-Anzeigen in der Seitenleiste.</summary>
+    // ---------- Smart-Home-Seite: Suche und Chips für die Funkart (DECT, Zigbee, WLAN …) ----------
+    readonly TextBox _zigSearch = new();
+    readonly WrapPanel _zigChips = new();
+    readonly HashSet<string> _hiddenRadio = new(AppSettingsStore.Current.HiddenRadios.Split('|', StringSplitOptions.RemoveEmptyEntries));
+    readonly Dictionary<string, System.Windows.Controls.Primitives.ToggleButton> _radioChips = new();
+    bool _zigOnlyProblems, _zigBusy;
+
+    void SaveRadios() { AppSettingsStore.Current.HiddenRadios = string.Join('|', _hiddenRadio); AppSettingsStore.Save(); }
+
+    void ApplyZigFilter()
+    {
+        if (_zigSearch == null) return;
+        var radios = _zigAll.Select(d => d.Radio).Where(r => r.Length > 0).Distinct().OrderBy(r => r == "DECT" ? 0 : r.StartsWith("Zigbee") ? 1 : 2).ThenBy(r => r).ToList();
+        if (!radios.SequenceEqual(_radioChips.Keys))
+        {
+            _zigChips.Children.Clear(); _radioChips.Clear();
+            foreach (var r in radios)
+            {
+                var name = r; var tb = Chips.Make("", !_hiddenRadio.Contains(name), on => { if (_zigBusy) return; if (on) _hiddenRadio.Remove(name); else _hiddenRadio.Add(name); SaveRadios(); ApplyZigFilter(); }, ConnTypes.ColorHex(ConnTypes.Normalize(name)), "Anklicken blendet diese Funkart aus oder wieder ein");
+                _radioChips[name] = tb; _zigChips.Children.Add(tb);
+            }
+            var prob = Chips.Make("Nur Probleme", _zigOnlyProblems, on => { if (_zigBusy) return; _zigOnlyProblems = on; ApplyZigFilter(); }, "#E5484D", "Zeigt nur Geräte, die nicht erreichbar sind oder eine schwache Batterie haben");
+            _zigChips.Children.Add(prob);
+            var all = new Button { Content = "Alle anzeigen", Style = (Style)FindResource("Ghost"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(4, 0, 0, 6) };
+            all.Click += (_, _) => { _zigBusy = true; _hiddenRadio.Clear(); SaveRadios(); _zigOnlyProblems = false; _zigSearch.Text = ""; foreach (var c in _zigChips.Children.OfType<System.Windows.Controls.Primitives.ToggleButton>()) c.IsChecked = c.Content as string != "Nur Probleme"; _zigBusy = false; ApplyZigFilter(); };
+            _zigChips.Children.Add(all);
+        }
+        foreach (var r in radios) _radioChips[r].Content = $"{ConnTypes.Glyph(ConnTypes.Normalize(r))} {r} · {_zigAll.Count(d => d.Radio == r)}";
+        _zigChips.Visibility = _zigAll.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var q = _zigSearch.Text.Trim();
+        var list = _zigAll.Where(d => !_hiddenRadio.Contains(d.Radio) && (!_zigOnlyProblems || !d.IsPresent || d.BatteryLow)
+            && (q.Length == 0 || d.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase) || d.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || d.Room.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || d.Type.Contains(q, StringComparison.OrdinalIgnoreCase) || d.Product.Contains(q, StringComparison.OrdinalIgnoreCase) || d.Ain.Contains(q, StringComparison.OrdinalIgnoreCase))).ToList();
+        ZigGrid.ItemsSource = list; _zigTiles?.Update(list);
+    }
+
     void InitTiles()
     {
         _netTiles = new DeviceTiles
@@ -36,10 +72,21 @@ public partial class MainWindow
         {
             int i = zp.Children.IndexOf(ZigGrid); zp.Children.Remove(ZigGrid);
             var host = new Grid(); host.Children.Add(ZigGrid); host.Children.Add(_zigTiles); zp.Children.Insert(i, host);
-            _zigToggle = Ui.ToggleBtn("", "Zwischen Kacheln und Tabelle wechseln", ToggleTiles); _zigToggle.HorizontalAlignment = HorizontalAlignment.Right; _zigToggle.Margin = new Thickness(0, 0, 0, 8);
-            DockPanel.SetDock(_zigToggle, Dock.Top); zp.Children.Insert(0, _zigToggle);
+            _zigToggle = Ui.ToggleBtn("", "Zwischen Kacheln und Tabelle wechseln", ToggleTiles);
+            var zbar = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            DockPanel.SetDock(_zigToggle, Dock.Right); zbar.Children.Add(_zigToggle);
+            _zigSearch.ToolTip = "Suchen: Name, Raum, Typ, Modell oder Kennung"; _zigSearch.Height = 34; _zigSearch.VerticalContentAlignment = VerticalAlignment.Center; _zigSearch.TextChanged += (_, _) => ApplyZigFilter();
+            zbar.Children.Add(_zigSearch);
+            DockPanel.SetDock(zbar, Dock.Top); zp.Children.Insert(0, zbar);
+            DockPanel.SetDock(_zigChips, Dock.Top); _zigChips.Margin = new Thickness(0, 0, 0, 6); zp.Children.Insert(1, _zigChips);
         }
         ApplyTileMode();
+        // Verlauf: Zeitraum als Chip-Gruppe statt Auswahlfeld
+        if (HistRange.Parent is DockPanel hp)
+        {
+            var seg = Chips.Segment(new[] { "24 Stunden", "7 Tage", "30 Tage" }, HistRange.SelectedIndex, ix => HistRange.SelectedIndex = ix);
+            hp.Children.Remove(HistRange); DockPanel.SetDock(seg, Dock.Right); hp.Children.Insert(0, seg);
+        }
 
         var tips = new Dictionary<RadioButton, string>
         {

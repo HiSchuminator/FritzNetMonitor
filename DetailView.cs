@@ -104,6 +104,17 @@ public static class DetailBuilder
             Title = s.DisplayName, Subtitle = (s.Room.Length > 0 ? s.Room + " · " : "") + s.Radio + " · " + s.Type,
             Status = s.StatusText, Level = s.Level, IconNode = node, Key = s.Ain, Kind = "smart", Smart = s
         };
+        {   // Auf einen Blick: die wichtigsten Werte und Kosten
+            double price = AppSettingsStore.Current.PricePerKwh; var gl = new List<(string, string?)>();
+            if (s.PowerW is double pw) gl.Add(("Leistung jetzt", $"{pw:0.#} W" + (price > 0 ? $"  ·  ≈ {PowerView.Money(pw / 1000 * price)} pro Stunde" : "")));
+            double? kd = s.KwhToday ?? (s.PowerW != null ? PowerView.Kwh(s.Key, DateTime.Today, DateTime.Now) : null);
+            if (kd != null) gl.Add(("Verbrauch heute", $"{kd:0.00} kWh" + (price > 0 ? $"  ·  {PowerView.Money(kd.Value * price)}" : "")));
+            if (s.KwhMonth is double km) gl.Add(("Verbrauch diesen Monat", $"{km:0.0} kWh" + (price > 0 ? $"  ·  {PowerView.Money(km * price)}" : "")));
+            if (s.PowerW != null && s.Type != "Stromzähler") { var k30 = PowerView.Kwh(s.Key, DateTime.Now.AddDays(-30), DateTime.Now); if (k30 > 0) gl.Add(("Letzte 30 Tage", $"{k30:0.0} kWh" + (price > 0 ? $"  ·  {PowerView.Money(k30 * price)}" : ""))); }
+            if (s.TIst is double ti) gl.Add(("Temperatur", $"{ti:0.0} °C"));
+            if (s.Battery.Length > 0) gl.Add(("Batterie", s.Battery + (s.BatteryLow ? " – schwach" : "")));
+            info.Add("Auf einen Blick", gl.ToArray());
+        }
         info.Add("Eigene Angaben", ("Eigener Name", s.Alias), ("Raum", s.Room), ("Notiz", s.Note),
             ("Erstmals gesehen", s.FirstSeen == default ? null : s.FirstSeen.ToString("dd.MM.yyyy HH:mm")),
             ("Hinweis", s.IsNew ? "Neues Gerät – noch nicht als bekannt markiert" : null));
@@ -123,6 +134,7 @@ public static class DetailBuilder
             if (s.NextChange != null) vals.Add(("Nächster Wechsel (Heizplan)", s.NextChange.Value.ToString("ddd HH:mm") + (s.NextTemp != null ? " auf " + s.NextTemp.Value.ToString("0.0") + " °C" : "")));
         }
         info.Add("Zustand", vals.ToArray());
+        if (s.Details.Count > 0) info.Add(s.Radio == "OBI-Cloud" ? "Angaben aus dem OBI-Konto" : "Weitere Angaben", s.Details.Select(x => (x.Label, (string?)x.Value)).ToArray());
         return info;
     }
 

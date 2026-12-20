@@ -259,6 +259,7 @@
                                 </ComboBox>
                                 <TextBox x:Name="NetFilter" Height="34" VerticalContentAlignment="Center" TextChanged="Filter_Changed" ToolTip="Filter: Name, Raum, IP oder MAC"/>
                             </DockPanel>
+                            <WrapPanel x:Name="NetConnChips" DockPanel.Dock="Top" Margin="0,0,0,6"/>
                             <TextBlock DockPanel.Dock="Bottom" Margin="2,8,0,0" Foreground="{DynamicResource Muted}" FontSize="12"
                                        Text="Tipp: Doppelklick auf ein Gerät hinterlegt Zugangsdaten für dessen Dateifreigaben (z. B. NAS)."/>
                             <DataGrid x:Name="NetGrid" HorizontalScrollBarVisibility="Auto" MouseDoubleClick="NetGrid_DoubleClick" SelectionChanged="NetGrid_SelectionChanged">
@@ -399,7 +400,8 @@
             </TabControl>
 
             <!-- Detailfenster -->
-            <Border x:Name="DetailPanel" Grid.Column="1" Style="{StaticResource CardBorder}" Width="360" Margin="14,40,0,0" Visibility="Collapsed">
+            <Border x:Name="DetailPanel" Grid.Column="0" Grid.ColumnSpan="2" Panel.ZIndex="20" HorizontalAlignment="Right" VerticalAlignment="Stretch" Style="{StaticResource CardBorder}" Width="440" Margin="0,40,6,10" Visibility="Collapsed">
+                <Border.Effect><DropShadowEffect BlurRadius="28" ShadowDepth="4" Direction="270" Opacity="0.22" Color="#142032"/></Border.Effect>
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" Margin="18,16,12,0">
                         <Grid.ColumnDefinitions>

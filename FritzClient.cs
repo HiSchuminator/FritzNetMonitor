@@ -183,7 +183,7 @@ public class FritzClient : IDisposable
             var hd = hkr != null ? Hkr.Parse(hkr) : null;
             double? tsoll = hd?.Soll;
             var swState = d.Element("switch")?.Element("state")?.Value ?? d.Element("simpleonoff")?.Element("state")?.Value;
-            list.Add(new SmartDevice
+            var sdev = new SmartDevice
             {
                 HasSwitch = d.Element("switch") != null || (mask & (1L << 9)) != 0,
                 SwitchOn = swState == null || swState == "" ? null : swState == "1",
@@ -203,9 +203,50 @@ public class FritzClient : IDisposable
                 Radio = dect ? "DECT" : "Zigbee / HAN-FUN",
                 Type = TypeFromMask(mask),
                 Values = string.Join(" · ", sb)
-            });
+            };
+            AddExtras(sdev, d); list.Add(sdev);
         }
         return list.OrderBy(d => d.Radio).ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    static string Ts(string? v) => long.TryParse(v, out var x) && x > 0 ? DateTimeOffset.FromUnixTimeSeconds(x).LocalDateTime.ToString("dd.MM.yyyy HH:mm") : "";
+    static string Yn(string? v) => v == "1" ? "Ja" : v == "0" ? "Nein" : "";
+
+    /// <summary>Alles, was die FRITZ!Box zu einem Smart-Home-Gerät meldet, für die Detailansicht.</summary>
+    static void AddExtras(SmartDevice s, XElement d)
+    {
+        void A(string label, string? v) { if (!string.IsNullOrWhiteSpace(v)) s.Details.Add((label, v!)); }
+        A("Geräte-Nr. in der Box", (string?)d.Attribute("id"));
+        A("Funk gerade belegt", Yn(d.Element("txbusy")?.Value));
+        var tmp = d.Element("temperature");
+        if (int.TryParse(tmp?.Element("celsius")?.Value, out var c10)) A("Temperatur", (c10 / 10.0).ToString("0.0", De) + " °C");
+        if (int.TryParse(tmp?.Element("offset")?.Value, out var o10) && o10 != 0) A("Temperatur-Korrektur", (o10 / 10.0).ToString("+0.0;-0.0", De) + " °C");
+        A("Luftfeuchte", d.Element("humidity")?.Element("rel_humidity")?.Value is { Length: > 0 } rh ? rh + " %" : "");
+        var pm = d.Element("powermeter");
+        if (pm != null)
+        {
+            if (int.TryParse(pm.Element("voltage")?.Value, out var mv)) A("Spannung", (mv / 1000.0).ToString("0.0", De) + " V");
+            if (int.TryParse(pm.Element("power")?.Value, out var mw)) A("Leistung", (mw / 1000.0).ToString("0.0", De) + " W");
+            if (int.TryParse(pm.Element("energy")?.Value, out var wh)) A("Zählerstand (seit Inbetriebnahme)", (wh / 1000.0).ToString("0.00", De) + " kWh");
+        }
+        var al = d.Element("alert");
+        if (al != null) { A("Alarm-Zustand", al.Element("state")?.Value == "1" ? "Alarm aktiv" : "ruhig"); A("Letzter Alarm", Ts(al.Element("lastalarmtimestamp")?.Value)); }
+        foreach (var b in d.Elements("button")) A("Taster" + (b.Element("name")?.Value is { Length: > 0 } bn ? " „" + bn + "“" : "") + " zuletzt gedrückt", Ts(b.Element("lastpressedtimestamp")?.Value));
+        var hk = d.Element("hkr");
+        if (hk != null)
+        {
+            A("Tastensperre am Gerät", Yn(hk.Element("lock")?.Value)); A("Sperre über App/Box", Yn(hk.Element("devicelock")?.Value));
+            A("Sommerpause aktiv", Yn(hk.Element("summeractive")?.Value)); A("Urlaubsmodus aktiv", Yn(hk.Element("holidayactive")?.Value));
+            A("Fenster-offen bis", Ts(hk.Element("windowopenactiveendtime")?.Value)); A("Boost bis", Ts(hk.Element("boostactiveendtime")?.Value));
+            if (int.TryParse(hk.Element("errorcode")?.Value, out var ec))
+                A("Fehlercode", ec == 0 ? "kein Fehler" : ec switch { 1 => "1 – Montage prüfen (Adaption fehlgeschlagen)", 2 => "2 – Ventilhub zu kurz", 3 => "3 – Ventil klemmt", 4 => "4 – Ventilstellung nicht erreicht", 5 => "5 – Montage prüfen", 6 => "6 – Batterie leer, Gerät fährt Ventil auf", _ => ec.ToString() });
+        }
+        var lc = d.Element("levelcontrol");
+        if (lc != null) A("Helligkeit / Stufe", lc.Element("levelpercentage")?.Value is { Length: > 0 } lp ? lp + " %" : lc.Element("level")?.Value);
+        var cc = d.Element("colorcontrol");
+        if (cc != null) { A("Farbton", cc.Attribute("hue")?.Value); A("Sättigung", cc.Attribute("saturation")?.Value); A("Farbtemperatur", cc.Attribute("temperature")?.Value is { Length: > 0 } ct ? ct + " K" : ""); }
+        var bl = d.Element("blind");
+        if (bl != null) { A("Rollladen-Modus", bl.Element("mode")?.Value); A("Endlagen eingelernt", Yn(bl.Element("endpositionsset")?.Value)); }
     }
 
     // ---------- Allgemeiner TR-064-Aufruf ----------

@@ -92,28 +92,19 @@ public static class EventLog
 public class LogView : Grid
 {
     readonly DataGrid _grid = new() { AutoGenerateColumns = false, IsReadOnly = true, HeadersVisibility = DataGridHeadersVisibility.Column, GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, CanUserAddRows = false, SelectionMode = DataGridSelectionMode.Single };
-    readonly ComboBox _kind = new() { Width = 150, Margin = new Thickness(0, 0, 10, 0) };
-    readonly ComboBox _range = new() { Width = 130, Margin = new Thickness(0, 0, 10, 0) };
+    readonly ComboBox _kind = new() { Width = 150, Height = 34, Margin = new Thickness(10, 0, 10, 0) };
+    int _rangeIdx = 1;
     readonly TextBlock _sum = new() { Foreground = (Brush)Application.Current.FindResource("Muted"), Margin = new Thickness(0, 8, 0, 8), TextWrapping = TextWrapping.Wrap };
     public Window? OwnerWindow;
-    readonly HashSet<string> _types = new();                       // leer = alle Ereignisarten
+    readonly HashSet<string> _hidden = new(AppSettingsStore.Current.HiddenEventTypes.Split(',', StringSplitOptions.RemoveEmptyEntries));   // ausgeblendete Ereignisarten
     readonly Dictionary<string, System.Windows.Controls.Primitives.ToggleButton> _chips = new();
-    readonly TextBox _search = new() { Width = 200, Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(0, 0, 10, 0), ToolTip = "Im Text der Ereignisse suchen" };
+    readonly TextBox _search = new() { Width = 220, Height = 34, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0), ToolTip = "Im Text der Ereignisse suchen" };
     bool _busy;
 
-    System.Windows.Controls.Primitives.ToggleButton Chip(string label)
-    {
-        var tb = new System.Windows.Controls.Primitives.ToggleButton { Margin = new Thickness(0, 0, 6, 6), Cursor = System.Windows.Input.Cursors.Hand, Tag = label };
-        var tpl = (ControlTemplate)System.Windows.Markup.XamlReader.Parse(
-            "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ToggleButton'>" +
-            "<Border x:Name='b' CornerRadius='14' Padding='12,4' BorderThickness='1' BorderBrush='#E4E9F0' Background='White'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>" +
-            "<ControlTemplate.Triggers><Trigger Property='IsChecked' Value='True'><Setter TargetName='b' Property='Background' Value='#0A84FF'/><Setter TargetName='b' Property='BorderBrush' Value='#0A84FF'/><Setter Property='Foreground' Value='White'/></Trigger>" +
-            "<Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='BorderBrush' Value='#0A84FF'/></Trigger></ControlTemplate.Triggers></ControlTemplate>");
-        tb.Template = tpl; tb.Foreground = (Brush)Application.Current.FindResource("Text");
-        tb.Checked += (_, _) => { if (!_busy) { _types.Add(label); Refresh(); } };
-        tb.Unchecked += (_, _) => { if (!_busy) { _types.Remove(label); Refresh(); } };
-        return tb;
-    }
+    System.Windows.Controls.Primitives.ToggleButton Chip(string label) =>
+        Chips.Make(label, !_hidden.Contains(label), on => { if (_busy) return; if (on) _hidden.Remove(label); else _hidden.Add(label); SaveHidden(); Refresh(); }, null, "Anklicken blendet diese Ereignisart aus oder wieder ein");
+
+    void SaveHidden() { AppSettingsStore.Current.HiddenEventTypes = string.Join(',', _hidden); AppSettingsStore.Save(); }
 
     public LogView()
     {
@@ -122,18 +113,17 @@ public class LogView : Grid
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         foreach (var s in new[] { "Alle Arten", "Internet", "Gerät", "Smart Home", "Kamera", "Sicherheit", "Neu" }) _kind.Items.Add(s);
-        foreach (var s in new[] { "24 Stunden", "7 Tage", "30 Tage", "90 Tage" }) _range.Items.Add(s);
-        _kind.SelectedIndex = 0; _range.SelectedIndex = 1;
+        _kind.SelectedIndex = 0;
         var bar = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
         var exp = new Button { Content = "⭳ CSV", Style = (Style)Application.Current.FindResource("Ghost"), Padding = new Thickness(12, 6, 12, 6) };
         exp.Click += (_, _) => Export();
         DockPanel.SetDock(exp, Dock.Right); bar.Children.Add(exp);
-        var sp = new StackPanel { Orientation = Orientation.Horizontal }; sp.Children.Add(_kind); sp.Children.Add(_range); sp.Children.Add(_search); bar.Children.Add(sp);
+        var sp = new StackPanel { Orientation = Orientation.Horizontal }; sp.Children.Add(Chips.Segment(new[] { "24 Stunden", "7 Tage", "30 Tage", "90 Tage" }, 1, i => { _rangeIdx = i; Refresh(); })); sp.Children.Add(_kind); sp.Children.Add(_search); bar.Children.Add(sp);
         Children.Add(bar);
         var chips = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
         foreach (var ty in LogEntry.Types) { var c = Chip(ty); _chips[ty] = c; chips.Children.Add(c); }
-        var clear = new Button { Content = "Filter zurücksetzen", Style = (Style)Application.Current.FindResource("Ghost"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 6) };
-        clear.Click += (_, _) => { _busy = true; _types.Clear(); foreach (var c in _chips.Values) c.IsChecked = false; _kind.SelectedIndex = 0; _search.Text = ""; _busy = false; Refresh(); };
+        var clear = new Button { Content = "Alle anzeigen", Style = (Style)Application.Current.FindResource("Ghost"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(6, 0, 0, 6) };
+        clear.Click += (_, _) => { _busy = true; _hidden.Clear(); SaveHidden(); foreach (var c in _chips.Values) c.IsChecked = true; _kind.SelectedIndex = 0; _search.Text = ""; _busy = false; Refresh(); };
         chips.Children.Add(clear);
         SetRow(chips, 1); Children.Add(chips);
         SetRow(_sum, 2); Children.Add(_sum);
@@ -151,18 +141,18 @@ public class LogView : Grid
         trig.Setters.Add(new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(0xB9, 0x1C, 0x1C))));
         _grid.RowStyle.Triggers.Add(trig);
         SetRow(_grid, 3); Children.Add(_grid);
-        _kind.SelectionChanged += (_, _) => Refresh(); _range.SelectionChanged += (_, _) => Refresh();
+        _kind.SelectionChanged += (_, _) => Refresh();
         EventLog.Changed += () => Dispatcher.Invoke(Refresh);
         Refresh();
     }
 
-    TimeSpan Range => _range.SelectedIndex switch { 0 => TimeSpan.FromHours(24), 1 => TimeSpan.FromDays(7), 2 => TimeSpan.FromDays(30), _ => TimeSpan.FromDays(90) };
+    TimeSpan Range => _rangeIdx switch { 0 => TimeSpan.FromHours(24), 1 => TimeSpan.FromDays(7), 2 => TimeSpan.FromDays(30), _ => TimeSpan.FromDays(90) };
 
     List<LogEntry> Filtered()
     {
         var from = DateTime.Now - Range; string? k = _kind.SelectedIndex > 0 ? (string)_kind.SelectedItem : null;
         var q = _search.Text.Trim();
-        return EventLog.All.Where(e => e.T >= from && (k == null || e.Kind == k) && (_types.Count == 0 || _types.Contains(e.Type)) && (q.Length == 0 || e.Text.Contains(q, StringComparison.CurrentCultureIgnoreCase))).OrderByDescending(e => e.T).ToList();
+        return EventLog.All.Where(e => e.T >= from && (k == null || e.Kind == k) && !_hidden.Contains(e.Type) && (q.Length == 0 || e.Text.Contains(q, StringComparison.CurrentCultureIgnoreCase))).OrderByDescending(e => e.T).ToList();
     }
 
     public void Refresh()
@@ -171,7 +161,7 @@ public class LogView : Grid
         // Zähler an den Filtern: wie viele Ereignisse der Auswahl (Zeitraum, Art, Suche) gehören zu welcher Ereignisart
         { var from = DateTime.Now - Range; string? k2 = _kind.SelectedIndex > 0 ? (string)_kind.SelectedItem : null; var q2 = _search.Text.Trim();
           var basis = EventLog.All.Where(e => e.T >= from && (k2 == null || e.Kind == k2) && (q2.Length == 0 || e.Text.Contains(q2, StringComparison.CurrentCultureIgnoreCase))).ToList();
-          foreach (var (ty, ch) in _chips) { int n = basis.Count(e => e.Type == ty); ch.Content = n > 0 ? $"{ty} · {n}" : ty; ch.Opacity = n == 0 && ch.IsChecked != true ? 0.5 : 1; } }
+          foreach (var (ty, ch) in _chips) { int n = basis.Count(e => e.Type == ty); ch.Content = n > 0 ? $"{ty} · {n}" : ty; ch.Opacity = ch.IsChecked != true ? 0.5 : n == 0 ? 0.6 : 1; } }
         var ins = l.Where(e => e.Kind == "Internet" && e.Bad).ToList();
         // Ausfalldauer: getrennt → wieder verbunden
         TimeSpan total = TimeSpan.Zero; int pairs = 0; TimeSpan longest = TimeSpan.Zero;

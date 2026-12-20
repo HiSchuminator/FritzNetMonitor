@@ -96,7 +96,7 @@ public static class MeterSources
         {
             Ain = "meter-" + id, Name = name.Length > 0 ? name : kind + " " + ip, Radio = "WLAN (Zähler)", Type = "Stromzähler", Product = (kind + " " + model).Trim(), Manufacturer = kind,
             IsPresent = true, HasSwitch = false, SwitchOn = null, PowerW = w, Caps = Cap.PowerMeter, Values = $"{w:0.#} W", Note = ""
-        };
+        }.With(("IP-Adresse", ip), ("Weboberfläche", "http://" + ip), ("Typ", kind), ("Modell", model), ("Kennung", id), ("Auslesen", "nur lesend, alle paar Sekunden über das Heimnetz"));
     }
 
     public static async Task<List<SmartDevice>> PollAsync(IEnumerable<NetDevice> net)

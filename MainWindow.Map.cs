@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
@@ -179,7 +179,7 @@ public partial class MainWindow
                 catch (Exception ex) { AppEnv.Log("MQTT: " + ex.Message); }
                 try { if (!_demo) { MeterSources.IpsFn = () => AppSettingsStore.Current.MeterIps; var mt = await MeterSources.PollAsync(_netAll); zig = zig.Concat(mt).ToList(); if (MeterSources.LastError.Length > 0) AppEnv.Log("Zähler: " + MeterSources.LastError); } } catch (Exception ex) { AppEnv.Log("Zähler: " + ex.Message); }
                 _zigAll = zig;
-                ZigGrid.ItemsSource = zig; _zigTiles?.Update(zig);
+                ApplyZigFilter();
                 ZigMessage.Visibility = zig.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 ZigMessage.Foreground = System.Windows.Media.Brushes.Gray;
                 ZigMessage.Text = zig.Count == 0 ? "Keine Smart-Home-Geräte an der FRITZ!Box angelernt." : "";
@@ -253,10 +253,37 @@ public partial class MainWindow
 
     void Filter_Changed(object sender, RoutedEventArgs e) { if (IsLoaded) { SaveGroupFlag(); ApplyNetFilter(); } }
 
+    // ---------- Verbindungsarten als Chips (gleiche Farben und Linienzeichen wie die Legende der Netzwerk-Karte) ----------
+    readonly HashSet<string> _hiddenConn = new(AppSettingsStore.Current.HiddenConnTypes.Split('|', StringSplitOptions.RemoveEmptyEntries));
+    readonly Dictionary<string, System.Windows.Controls.Primitives.ToggleButton> _connChips = new();
+    bool _connBusy;
+
+    void UpdateConnChips()
+    {
+        var counts = _netAll.GroupBy(d => ConnTypes.Normalize(d.Connection)).Where(g => g.Key.Length > 0).OrderBy(g => ConnTypes.Order(g.Key)).ToList();
+        if (!counts.Select(g => g.Key).SequenceEqual(_connChips.Keys))
+        {
+            NetConnChips.Children.Clear(); _connChips.Clear();
+            foreach (var g in counts)
+            {
+                var hex = ConnTypes.ColorHex(g.Key); var name = g.Key;
+                var tb = Chips.Make("", !_hiddenConn.Contains(name), on => { if (_connBusy) return; if (on) _hiddenConn.Remove(name); else _hiddenConn.Add(name); SaveConn(); ApplyNetFilter(); }, hex, "Anklicken blendet diese Verbindungsart in der Liste aus oder wieder ein");
+                _connChips[name] = tb; NetConnChips.Children.Add(tb);
+            }
+            var all = new Button { Content = "Alle anzeigen", Style = (Style)FindResource("Ghost"), Padding = new Thickness(10, 3, 10, 3), Margin = new Thickness(4, 0, 0, 6) };
+            all.Click += (_, _) => { _connBusy = true; _hiddenConn.Clear(); SaveConn(); foreach (var c in _connChips.Values) c.IsChecked = true; _connBusy = false; ApplyNetFilter(); };
+            NetConnChips.Children.Add(all);
+        }
+        foreach (var g in counts) _connChips[g.Key].Content = $"{ConnTypes.Glyph(g.Key)} {g.Key} · {g.Count()}";
+        NetConnChips.Visibility = _connChips.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+    }
+    void SaveConn() { AppSettingsStore.Current.HiddenConnTypes = string.Join('|', _hiddenConn); AppSettingsStore.Save(); }
+
     void ApplyNetFilter()
     {
         AssignUplinks();
-        IEnumerable<NetDevice> q = _netAll;
+        UpdateConnChips();
+        IEnumerable<NetDevice> q = _netAll.Where(d => !_hiddenConn.Contains(ConnTypes.Normalize(d.Connection)));
         if (OnlyOnline.IsChecked == true) q = q.Where(d => d.IsOnline);
         switch (NetStatus.SelectedIndex)
         {

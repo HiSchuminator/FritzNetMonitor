@@ -278,6 +278,22 @@ public static class TapoPlugs
     static bool? Bool(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind is JsonValueKind.True or JsonValueKind.False ? v.GetBoolean() : null;
     static double? Num(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : null;
 
+    static string Mins(double m) => m >= 60 ? $"{(int)(m / 60)} h {(int)(m % 60)} min" : $"{(int)m} min";
+
+    /// <summary>Alles, was das Tapo-Gerät über sich verrät, für die Detailansicht.</summary>
+    static void AddDetails(SmartDevice d, JsonElement info, string ip, double? rtToday, double? rtMonth)
+    {
+        void A(string l, string? v) { if (!string.IsNullOrWhiteSpace(v)) d.Details.Add((l, v!)); }
+        A("IP-Adresse", ip); A("MAC-Adresse", Str(info, "mac")); A("Hardware-Version", Str(info, "hw_ver"));
+        A("Verbindungsverfahren", _tpap.Contains(ip) ? "TPAP (neue Firmware)" : _legacy.Contains(ip) ? "älteres Verfahren (Passthrough)" : "KLAP");
+        A("WLAN-Netz (SSID)", B64(Str(info, "ssid")));
+        if (Num(info, "rssi") is double rs) A("WLAN-Signal", $"{rs:0} dBm" + (Num(info, "signal_level") is double sl ? $" (Stufe {sl:0} von 3)" : ""));
+        if (Bool(info, "overheated") is bool oh) A("Überhitzt", oh ? "Ja" : "Nein");
+        if (Bool(info, "device_on") == true && Num(info, "on_time") is double ot) A("Eingeschaltet seit", Mins(ot / 60));
+        A("Überlastschutz", Str(info, "power_protection_status")); A("Region", Str(info, "region"));
+        if (rtToday != null) A("Laufzeit heute", Mins(rtToday.Value)); if (rtMonth != null) A("Laufzeit diesen Monat", Mins(rtMonth.Value));
+    }
+
     static SmartDevice Make(string ain, string name, string model, string type, string fw, bool? on, double? watt, string ip)
     {
         bool lamp = type.Contains("BULB", StringComparison.OrdinalIgnoreCase) || model.StartsWith("L", StringComparison.OrdinalIgnoreCase);
@@ -335,14 +351,14 @@ public static class TapoPlugs
         bool? on = Bool(info, "device_on");
         if (on != null)
         {
-            double? w = null, kToday = null, kMonth = null;
+            double? w = null, kToday = null, kMonth = null, rtToday = null, rtMonth = null;
             if (!_noEnergy.Contains(ip) && type.Contains("PLUG", StringComparison.OrdinalIgnoreCase))
             {
                 var en = await cl.CallAsync("get_energy_usage");
-                if (en is JsonElement e && Num(e, "current_power") is double mw) { w = mw / 1000.0; kToday = Num(e, "today_energy") / 1000.0; kMonth = Num(e, "month_energy") / 1000.0; } else _noEnergy.Add(ip);   // z. B. P100/P105 ohne Messung
+                if (en is JsonElement e && Num(e, "current_power") is double mw) { w = mw / 1000.0; kToday = Num(e, "today_energy") / 1000.0; kMonth = Num(e, "month_energy") / 1000.0; rtToday = Num(e, "today_runtime"); rtMonth = Num(e, "month_runtime"); } else _noEnergy.Add(ip);   // z. B. P100/P105 ohne Messung
             }
             var ain = "tapo-" + id; _map[ain] = (ip, null);
-            var dev0 = Make(ain, name, model, type, fw, on, w, ip); dev0.KwhToday = kToday; dev0.KwhMonth = kMonth;
+            var dev0 = Make(ain, name, model, type, fw, on, w, ip); dev0.KwhToday = kToday; dev0.KwhMonth = kMonth; AddDetails(dev0, info, ip, rtToday, rtMonth);
             list.Add(dev0);
         }
         // Steckdosenleisten (P300 …) und Hubs: Unter-Geräte mit Schalter einzeln aufführen

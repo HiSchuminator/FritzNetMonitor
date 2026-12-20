@@ -46,17 +46,17 @@ public static class ObiCloud
     public sealed record Pt(DateTime T, double V);
 
     /// <summary>Zählerverlauf (Rohwerte der Anzeige 1.8.0, hier als Wattstunden gelesen) eines Sensors im Zeitraum.</summary>
-    public static async Task<List<Pt>> HistoryAsync(HttpClient h, string token, string bridge, string sensor, DateTime fromUtc, DateTime toUtc)
+    public static async Task<List<Pt>> HistoryAsync(HttpClient h, string token, string bridge, string sensor, DateTime fromUtc, DateTime toUtc, string measure = "energy")
     {
         var hours = Math.Max(1, (int)Math.Ceiling((toUtc - fromUtc).TotalHours));
-        var path = $"/historical-data/{Uri.EscapeDataString(bridge)}/{Uri.EscapeDataString(sensor)}/meter?duration={Uri.EscapeDataString(fromUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") + "/PT" + hours + "H")}&measures=energy";
+        var path = $"/historical-data/{Uri.EscapeDataString(bridge)}/{Uri.EscapeDataString(sensor)}/meter?duration={Uri.EscapeDataString(fromUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'") + "/PT" + hours + "H")}&measures=energy,negative_energy";
         var body = await GetAsync(h, token, path, "historical-record");
         if (body.StartsWith("(HTTP")) throw new HttpRequestException("OBI: " + body);
         var l = new List<Pt>();
         using var d = JsonDocument.Parse(body);
         if (d.RootElement.ValueKind == JsonValueKind.Array)
             foreach (var e in d.RootElement.EnumerateArray())
-                if (e.TryGetProperty("time", out var t) && e.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number && DateTime.TryParse(t.GetString(), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var tm))
+                if ((!e.TryGetProperty("measure", out var ms0) || ms0.GetString() == measure) && e.TryGetProperty("time", out var t) && e.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.Number && DateTime.TryParse(t.GetString(), null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var tm))
                     l.Add(new Pt(tm, v.GetDouble()));
         return l.OrderBy(x => x.T).ToList();
     }
@@ -108,6 +108,9 @@ public static class ObiCloud
                             }
                             catch (Exception ex) { AppEnv.Log("OBI Monat: " + ex.Message); _monthAt = DateTime.Now; }
                         }
+                        // Einspeisung (falls der Zähler sie meldet) und alle Angaben, die OBI zu Brücke und Sensor liefert
+                        double? feedIn = null; try { var np = await HistoryAsync(h, _token, bid, sid, now.AddHours(-3), now.AddHours(1), "negative_energy"); if (np.Count > 0 && np[^1].V > 0) feedIn = np[^1].V; } catch { }
+                        var det = new List<(string, string)>(); Flatten(b, "Brücke", det, new[] { "sensors", "outlets", "gasSensors" }); Flatten(s, "Sensor", det, Array.Empty<string>());
                         bool fresh = last != null && now - last.Value < TimeSpan.FromMinutes(25);
                         res.Add(new SmartDevice
                         {
@@ -117,12 +120,44 @@ public static class ObiCloud
                             Values = (w != null ? $"{w:0} W" : "–") + (pts.Count > 0 ? $" · Zählerstand {pts[^1].V / 1000:0.0} kWh" : ""),
                             Note = last != null ? "Letzte Meldung: " + last.Value.ToLocalTime().ToString("HH:mm") + " Uhr (Zählerstand in Wh angenommen; Leistung aus dem Unterschied der letzten beiden Meldungen, alle 5 Minuten)" : ""
                         });
+                        var dv = res[^1];
+                        if (pts.Count > 0) dv.Details.Insert(0, ("Zählerstand Bezug (1.8.0)", $"{pts[^1].V / 1000:0.000} kWh  (Rohwert {pts[^1].V:0}, als Wh gelesen)"));
+                        if (feedIn != null) dv.Details.Insert(1, ("Zählerstand Einspeisung (2.8.0)", $"{feedIn.Value / 1000:0.000} kWh"));
+                        if (pts.Count > 1) dv.Details.Insert(0, ("Messwerte heute", $"{pts.Count} Meldungen seit Mitternacht"));
+                        dv.Details.AddRange(det);
                     }
                 }
                 _last = res; LastError = ""; return res;
             }
         }
         catch (Exception ex) { LastError = ex.Message; _token = null; return _last; }
+    }
+
+    static readonly Dictionary<string, string> Labels = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["label"] = "Bezeichnung", ["wifiSSID"] = "WLAN", ["claimedAt"] = "Mit dem Konto verbunden seit", ["hardwareVersion"] = "Hardware-Version", ["firmwareVersion"] = "Firmware-Version",
+        ["otaStatus"] = "Firmware-Update", ["otaProgress"] = "Update-Fortschritt", ["displayName"] = "Anzeigename", ["btChallengeId"] = "Bluetooth-Kennung", ["isOnline"] = "Online",
+        ["batteryLevel"] = "Batterie (%)", ["uploadInterval"] = "Meldeintervall (Sekunden)", ["connectionStrength"] = "Verbindungsqualität", ["lastRecordReceivedAt"] = "Letzte Meldung",
+        ["dataVisibleSince"] = "Daten sichtbar seit", ["createdAt"] = "Gerät registriert am", ["updatedAt"] = "Zuletzt geändert", ["description"] = "Beschreibung", ["model"] = "Modell", ["type"] = "Typ",
+        ["thingName"] = "Gerätename (Cloud)", ["id"] = "Kennung"
+    };
+    static string Pretty(JsonElement v, string key)
+    {
+        if (v.ValueKind == JsonValueKind.True) return "Ja"; if (v.ValueKind == JsonValueKind.False) return "Nein";
+        var s = v.ToString();
+        if (key.EndsWith("At", StringComparison.Ordinal) && DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out var dt)) return dt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+        return key switch { "otaStatus" when s == "NOT_UPDATING" => "kein Update aktiv", "connectionStrength" when s == "GOOD_CONNECTION" => "gut", "connectionStrength" when s == "MEDIUM_CONNECTION" => "mittel", "connectionStrength" when s == "BAD_CONNECTION" => "schwach", _ => s };
+    }
+    static void Flatten(JsonElement el, string prefix, List<(string, string)> into, string[] skip)
+    {
+        if (el.ValueKind != JsonValueKind.Object) return;
+        foreach (var p in el.EnumerateObject())
+        {
+            if (skip.Contains(p.Name) || p.Value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) continue;
+            if (p.Value.ValueKind is JsonValueKind.Object) { Flatten(p.Value, prefix, into, skip); continue; }
+            if (p.Value.ValueKind is JsonValueKind.Array) { if (p.Value.GetArrayLength() == 0) continue; into.Add((prefix + ": " + (Labels.TryGetValue(p.Name, out var la) ? la : p.Name), p.Value.GetArrayLength() + " Einträge")); continue; }
+            into.Add((prefix + ": " + (Labels.TryGetValue(p.Name, out var l) ? l : p.Name), Pretty(p.Value, p.Name)));
+        }
     }
 
     /// <summary>Für „Verbindung testen“: meldet an und zeigt gekürzt, was OBI zu Brücken und Sensoren liefert (für die Weiterentwicklung der Auswertung). Das Anmelde-Token wird nie angezeigt.</summary>

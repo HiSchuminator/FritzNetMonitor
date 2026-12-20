@@ -69,6 +69,7 @@ public partial class MainWindow
     bool _fullscreen;
     void Window_KeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && !_fullscreen && DetailPanel.Visibility == Visibility.Visible && Keyboard.FocusedElement is not TextBox) { DetailClose_Click(sender, e); e.Handled = true; return; }
         if (e.Key == Key.F1) { ShowHelp(); e.Handled = true; return; }
         if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) { OpenSearch(); e.Handled = true; return; }
         if (e.Key == Key.F11 || (e.Key == Key.Escape && _fullscreen))
